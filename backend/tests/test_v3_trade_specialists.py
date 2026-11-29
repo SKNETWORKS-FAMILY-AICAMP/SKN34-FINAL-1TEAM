@@ -68,17 +68,9 @@ def test_dobae_turn_uses_question_prompt_instead_of_rewriting(monkeypatch):
         ("floor", "작은방 벽 한 면만 도배하고, 바닥은 강마루와 강화마루 중 뭐가 달라요?"),
     ],
 )
-def test_mixed_turn_interprets_only_opted_in_trades(tmp_path, monkeypatch, code, question):
-    from app.agent.v3 import specialists, trades
+def test_mixed_turn_interprets_only_opted_in_trades(monkeypatch, code, question):
+    from app.agent.v3 import trades
 
-    folder = tmp_path / code
-    folder.mkdir()
-    (folder / "agent.py").write_text(
-        "async def interpret_question(question, *, context=''):\n"
-        f"    return ({code!r}, question)\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(specialists, "__path__", [*specialists.__path__, str(tmp_path)])
     kb = repo_kb()
     ctx = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 11, 19), mode="llm")
     rewrites, calls, seen = [], [], []
@@ -111,8 +103,13 @@ def test_mixed_turn_interprets_only_opted_in_trades(tmp_path, monkeypatch, code,
     assert dict(seen)[code] is None
     assert rewrites == [code]
 
-    loaded = specialists.load_specialists(tmp_path, trades.BY_CODE)
-    monkeypatch.setitem(registered(), code, loaded[code])
+    async def interpret_second_trade(question, *, context=""):
+        return (code, question)
+
+    specialist = registered().get(code, Specialist())
+    monkeypatch.setitem(
+        registered(), code, replace(specialist, interpret_question=interpret_second_trade)
+    )
     rewrites.clear()
     calls.clear()
     seen.clear()
