@@ -157,7 +157,7 @@ def shape(
         ln = match_line(TRADE_WORD.sub(" ", task.text), task.facts.standard.lines)
     # 칸 답 턴('네' · '거실')은 되물은 원래 질문과 합쳐 부탁 줄을 고른다
     question = f"{task.asked} {task.text}" if task.slot else task.text
-    if vendor_request is not None and ln is None and not PERIOD.search(question):
+    if vendor_request is not None and ln is None:
         vendor = vendor_request
     else:
         vendor = _vendor(question, ln) if has_house_rules else ()

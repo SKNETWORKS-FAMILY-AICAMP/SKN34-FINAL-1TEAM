@@ -2,7 +2,7 @@
 
 import re
 
-from test_v3_agent_turn import FACTS, turn
+from test_v3_agent_turn import CTX, FACTS, turn
 
 from app.agent.v3 import gate
 
@@ -48,6 +48,19 @@ def test_problem_question_asks_cause_first_without_verdict():
     assert not [
         c for c in a.cards if c.kind == "house"
     ]  # '벽지' 낱말만으로 견적서 줄을 붙이지 않아요
+
+
+def test_shape_keeps_resolved_vendor_request_even_when_period_is_mentioned():
+    from app.agent.v3 import house
+    from app.agent.v3.answer import Task
+
+    text = "도배 들뜸 보수 기간이랑 바탕 상태도 같이 확인하고 싶어요."
+    task = Task(text=text, route="trade", trades=["dobae"], policy=[], ctx=CTX)
+    original = turn("몰딩은 어떤 종류가 있어요?").answer
+    assert original.sections
+    vendor = ("실측 때 들뜬 곳의 바탕 상태를 확인해 주세요.",)
+    shaped = house.shape(original, task, "dobae", vendor_request=vendor)
+    assert shaped.vendor == list(vendor)
 
 
 def test_guide_question_keeps_old_shape():

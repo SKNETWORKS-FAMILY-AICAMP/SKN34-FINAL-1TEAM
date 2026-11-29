@@ -124,6 +124,61 @@ def test_mixed_turn_interprets_only_opted_in_trades(tmp_path, monkeypatch, code,
     assert not kb.interpretations
 
 
+@pytest.mark.parametrize(
+    ("question", "roles", "expected"),
+    [
+        (
+            "타일은 남겨 두고 바닥만 새로 시공해 주세요.",
+            {"floor": (set(), {"tile"})},
+            ["floor"],
+        ),
+        (
+            "목공하고 바닥 공사는 둘 다 할 거예요. 어떤 작업을 먼저 해요?",
+            {"floor": (set(), {"mokgong"}), "mokgong": ({"mokgong"}, set())},
+            ["mokgong", "floor"],
+        ),
+        (
+            "목공하고 바닥 공사는 둘 다 할 거예요. 어떤 작업을 먼저 해요?",
+            {"floor": (set(), {"mokgong", "floor"})},
+            ["mokgong", "floor"],
+        ),
+    ],
+)
+def test_mixed_trade_roles_work_without_dobae(monkeypatch, question, roles, expected):
+    ctx = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 11, 19), mode="llm")
+    calls = []
+    seen = {}
+
+    def interpreter(code, requested, contextual):
+        async def interpret(text, *, context=""):
+            calls.append((code, text))
+            return SimpleNamespace(
+                lookup_text=text, requested_trades=requested, contextual_trades=contextual
+            )
+
+        return interpret
+
+    def run(task, kb, run_common):
+        code = task.trades[0]
+        seen[code] = kb.interpretations.get((code, task.search_text))
+        return answer.Part(route="trade", trade=code)
+
+    for code, (requested, contextual) in roles.items():
+        monkeypatch.setitem(
+            registered(),
+            code,
+            Specialist(interpret_question=interpreter(code, requested, contextual), run=run),
+        )
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb())).answer
+
+    assert result.trace.trades == expected
+    assert result.trace.route == ("trade" if len(expected) == 1 else "multi")
+    assert len(calls) == len(roles)
+    assert dict(calls) == {code: question for code in roles}
+    assert set(seen) == set(roles)
+    assert all(item is not None and item.lookup_text == question for item in seen.values())
+
+
 def test_dobae_turn_dispatches_to_specialist_and_mokgong_keeps_common_flow(monkeypatch):
     kb = repo_kb()
     ctx = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 11, 19))

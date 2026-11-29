@@ -21,11 +21,11 @@ from app.agent.v3.schemas import (
     GateResult,
     ProjectFacts,
     Trace,
+    TradeCode,
     TurnContext,
     UiCard,
 )
 from app.agent.v3.specialists import registered
-from app.agent.v3.specialists.dobae.question import Conditions
 from app.agent.v3.trades import BY_CODE, TRADE_CODES, trades_in
 from app.config import settings
 
@@ -103,12 +103,59 @@ async def _llm(part: Part, kb: KB, question: str) -> tuple[Part, list[str]]:
 type VectorLookup = Callable[[str], Awaitable[tuple[str, ...]]]
 
 
-async def _interpret(tasks: list[Task], kb: KB, masked: str, button: Button | None) -> KB:
+async def _interpret_before_split(
+    trades: list[TradeCode], question: str, *, context: str = ""
+) -> dict[TradeCode, object | None]:
+    results: dict[TradeCode, object | None] = {}
+    for code in dict.fromkeys(trades):
+        specialist = registered().get(code)
+        if specialist is None or specialist.interpret_question is None:
+            continue
+        try:
+            results[code] = await specialist.interpret_question(question, context=context)
+        except llm.LLMError:
+            results[code] = None
+        if len(results) == orchestrator.MAX_PARTS:
+            break
+    return results
+
+
+async def _interpret(
+    tasks: list[Task],
+    kb: KB,
+    masked: str,
+    button: Button | None,
+    *,
+    before_split: dict[TradeCode, object | None],
+) -> KB:
     results: dict[tuple[str, str], object | None] = {}
     for task in tasks:
+        if (
+            task.route == "quote_explanation"
+            and button is None
+            and settings.jev_enabled
+            and task.facts
+            and task.facts.standard
+        ):
+            choice, _ = await _route_choice(
+                task.text,
+                "견적 질문 전체에서 고객이 마지막으로 확인하려는 금액의 범위를 고르세요. "
+                "특정 항목을 언급해도 여러 항목을 합산한 값이나 전체 계산 근거를 물으면 standard_total, "
+                "그 항목 한 줄 자체를 물으면 standard_line입니다. 금액은 계산하지 마세요.",
+                {
+                    "standard_total": "표준견적서의 여러 항목을 모두 합한 값 또는 전체 합계의 근거",
+                    "standard_line": "표준견적서에서 특정 항목 한 줄만의 금액 또는 포함 여부",
+                    "other": "업체 가견적 차이 또는 실측 견적서 비교",
+                    "unclear": "어떤 금액이나 비교를 원하는지 불명확함",
+                },
+            )
+            results["quote_explanation", task.text] = choice or "unclear"
         if task.route != "trade" or not task.trades:
             continue
         code = task.trades[0]
+        if code in before_split:
+            results[code, task.search_text] = before_split[code]
+            continue
         specialist = registered().get(code)
         if specialist is None or specialist.interpret_question is None:
             continue
@@ -263,44 +310,41 @@ async def run_turn(
             g = g.model_copy(update={"trades": [code], "source": "model", "confidence": confidence})
         else:
             g = g.model_copy(update={"route": "ask_back", "candidates": []})
-    dobae_interpretation = None
-    dobae_interpreted = False
-    check_dobae_split = g.route in ("trade", "multi") and {"dobae"} < set(g.trades)
-    excluded_trades = frozenset()
-    check_dobae_followup = (
-        g.route == "guide"
-        and waiting is not None
-        and waiting.get("trade") == "dobae"
-        and waiting.get("slot") == "dobae.mold"
-    )
-    if ctx.mode == "llm" and button is None and (check_dobae_split or check_dobae_followup):
-        specialist = registered().get("dobae")
-        if specialist and specialist.interpret_question:
-            try:
-                previous = ""
-                if check_dobae_followup and waiting:
-                    slot_question = next(
-                        slot.question for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold"
-                    )
-                    previous = f"{waiting.get('q', '')}\n확인 중인 질문: {slot_question}"
-                dobae_interpreted = True
-                dobae_interpretation = await specialist.interpret_question(
-                    masked, context=check.mask(previous)
-                )
-            except llm.LLMError:
-                pass
-        dobae_conditions = (
-            dobae_interpretation if isinstance(dobae_interpretation, Conditions) else None
-        )
-        if check_dobae_followup and dobae_conditions and dobae_conditions.inspection_location:
-            g = g.model_copy(update={"route": "trade", "trades": ["dobae"], "source": "waiting"})
-        elif check_dobae_split and dobae_conditions and dobae_conditions.lookup_text:
-            excluded_trades = dobae_conditions.contextual_trades.intersection(g.trades)
-            if dobae_conditions.requested_trades.intersection(g.trades):
-                g = g.model_copy(update={"route": "multi"})
-            if excluded_trades:
+    before_split: dict[TradeCode, object | None] = {}
+    excluded_trades: set[TradeCode] = set()
+    if ctx.mode == "llm" and button is None:
+        if g.route in ("trade", "multi") and len(g.trades) > 1:
+            before_split = await _interpret_before_split(g.trades, masked)
+            requested: set[TradeCode] = set()
+            contextual: set[TradeCode] = set()
+            for interpretation in before_split.values():
+                if getattr(interpretation, "lookup_text", None):
+                    requested.update(getattr(interpretation, "requested_trades", ()))
+                    contextual.update(getattr(interpretation, "contextual_trades", ()))
+            # 다른 담당이 실제 요청으로 확인한 공종은 한쪽의 배경 판단으로 빼지 않는다.
+            excluded_trades = contextual.intersection(g.trades) - requested
+            remaining = [code for code in g.trades if code not in excluded_trades]
+            if not remaining:
+                excluded_trades.clear()
+                remaining = g.trades
+            route = "multi" if requested.intersection(remaining) else g.route
+            g = g.model_copy(update={"route": route, "trades": remaining})
+        elif (
+            g.route == "guide"
+            and waiting is not None
+            and waiting.get("trade") == "dobae"
+            and waiting.get("slot") == "dobae.mold"
+        ):
+            slot_question = next(
+                slot.question for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold"
+            )
+            previous = f"{waiting.get('q', '')}\n확인 중인 질문: {slot_question}"
+            before_split = await _interpret_before_split(
+                ["dobae"], masked, context=check.mask(previous)
+            )
+            if getattr(before_split.get("dobae"), "inspection_location", False):
                 g = g.model_copy(
-                    update={"trades": [trade for trade in g.trades if trade not in excluded_trades]}
+                    update={"route": "trade", "trades": ["dobae"], "source": "waiting"}
                 )
     slot = value = None
     asked = ""
@@ -319,29 +363,14 @@ async def run_turn(
             for subtask in tasks
             if not (subtask.route == "trade" and set(subtask.trades) & excluded_trades)
         ]
-        if g.trades == ["dobae"] and all(
-            subtask.route == "trade" and subtask.trades == ["dobae"] for subtask in tasks
+        if len(g.trades) == 1 and all(
+            subtask.route == "trade" and subtask.trades == g.trades for subtask in tasks
         ):
             g = g.model_copy(update={"route": "trade"})
             task = replace(task, route="trade")
             tasks = [task]
     if ctx.mode == "llm":
-        if not dobae_interpreted:
-            kb = await _interpret(tasks, kb, masked, button)
-        else:
-            # 분류할 때 얻은 도배 해석을 같은 턴의 검색·답변에서 다시 쓴다.
-            dobae_tasks = [
-                t for t in tasks if t.route == "trade" and t.trades and t.trades[0] == "dobae"
-            ]
-            kb = await _interpret([t for t in tasks if t not in dobae_tasks], kb, masked, button)
-            if dobae_tasks:
-                kb = replace(
-                    kb,
-                    interpretations={
-                        **kb.interpretations,
-                        **{("dobae", t.search_text): dobae_interpretation for t in dobae_tasks},
-                    },
-                )
+        kb = await _interpret(tasks, kb, masked, button, before_split=before_split)
         if load_vectors is not None:
             kb = await _prepare_search(tasks, kb, load_vectors)
     names: list[str] = []

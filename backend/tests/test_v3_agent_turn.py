@@ -577,6 +577,37 @@ def test_standard_quote_total_does_not_add_an_item_card_for_a_material_mention()
 
 
 @pytest.mark.parametrize(
+    ("text", "decision", "ref"),
+    [
+        (
+            "표준견적서 안에 적힌 도배 인건비까지 전부 더한 값은 얼마예요?",
+            "standard_total",
+            "standard.total",
+        ),
+        (
+            "표준견적서에서 전체 중 기존 벽지 철거 한 줄은 얼마예요?",
+            "standard_line",
+            "standard.lines.demolish",
+        ),
+        ("이 표준견적서의 도배 금액을 설명해 주세요.", None, None),
+    ],
+)
+def test_live_standard_quote_uses_meaning_to_choose_scope(monkeypatch, text, decision, ref):
+    async def choose(question, instructions, criteria):
+        assert question == text
+        assert {"standard_total", "standard_line"} <= criteria.keys()
+        return decision, 0.98 if decision else 0.0
+
+    monkeypatch.setattr(llm, "jev_choice", choose)
+    result = turn(text, facts=FACTS, view="standard", mode="llm").answer
+
+    assert result.trace.route == "quote_explanation"
+    assert [calc.ref for calc in result.calc] == ([ref] if ref else [])
+    if ref != "standard.lines.demolish":
+        assert all(card.kind != "house" for card in result.cards)
+
+
+@pytest.mark.parametrize(
     ("text", "decision", "confidence", "route"),
     [
         ("서울에서 부산까지 당일치기 여행 일정 짜줘.", "outside", 0.95, "out_of_scope"),
@@ -618,7 +649,12 @@ def test_live_waiting_distinguishes_a_followup_from_a_new_request(
     monkeypatch.setattr("app.agent.v3.turn.settings.jev_enabled", True)
 
     async def classify(question, instructions, criteria):
-        assert question == text and waiting["q"] in instructions and decision in criteria
+        assert question == text
+        if "standard_total" in criteria:
+            assert decision == "new" and route == "quote_explanation"
+            assert waiting["q"] not in instructions
+            return "standard_total", 0.95
+        assert waiting["q"] in instructions and decision in criteria
         return decision, 0.95
 
     monkeypatch.setattr(llm, "jev_choice", classify)

@@ -81,6 +81,7 @@ class Conditions:
     lookup_text: str | None = None
     preferred_cards: tuple[str, ...] = ()
     definition_only: bool = False
+    duration_only: bool = False
     requested_trades: frozenset[TradeCode] = frozenset()
     contextual_trades: frozenset[TradeCode] = frozenset()
     inspection_location: bool = False
@@ -95,6 +96,8 @@ class Conditions:
 
     @property
     def vendor_request(self) -> tuple[str, ...] | None:
+        if self.duration_only:
+            return ()
         symptoms = (
             ("lifting", self.lifting, "벽지가 들뜬 부분의 바탕 상태를", "벽지가 들뜬 곳이 있는지"),
             ("mold", self.mold, "곰팡이가 보이는 부분의 원인을", "곰팡이 흔적이 있는지"),
@@ -155,6 +158,10 @@ class Request(BaseModel):
     quote: str
     card_indices: list[int]
     definition_only: bool = False
+    duration_only: bool = False
+    tile_surface: bool | None = None
+    inspection_location: bool = False
+    furniture_handling: bool = False
     existing_wallpaper: Literal["합지", "실크", "발포"] | None = None
     new_wallpaper: Literal["합지", "실크", "발포"] | None = None
     surface_preparation: Literal["retain", "remove"] | None = None
@@ -168,10 +175,19 @@ class TradeMention(BaseModel):
     quote: str
 
 
+class SymptomGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    symptoms: list[Literal["lifting", "mold", "water_mark", "moisture"]]
+    value: bool | Literal["uncertain"]
+    quote: str
+
+
 class QuestionOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     facts: list[Observation]
+    symptom_groups: list[SymptomGroup] = []
     request: Request | None
     trade_mentions: list[TradeMention] = []
     comparison: MaterialComparison | None = None
@@ -195,7 +211,10 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
             candidates = cards.find(index, questions[0], trades=["dobae"], k=8) or candidates
     examples = [(match.card.keys[0][:42], match.card.answer[0].text[:32]) for match in candidates]
     payload: dict[str, object] = {"질문": question}
-    trade_candidates = {code: BY_CODE[code].ko for code in trades_in(question) if code != "dobae"}
+    detected_trades = trades_in(question)
+    trade_candidates = (
+        {code: BY_CODE[code].ko for code in detected_trades} if len(detected_trades) > 1 else {}
+    )
     if trade_candidates:
         payload["검토할 공종"] = trade_candidates
     if context:
@@ -211,15 +230,20 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         and (quote in question or (claim.field != "inspection_location" and quote in context))
     }
     facts = {field: claim.value for field, claim in claims.items()}
-    for field in ("mold", "water_mark"):
-        claim = claims.get(field)
-        if claim is None or claim.value is not False or claim.quote.strip() not in question:
+    groups: dict[str, tuple[bool | Literal["uncertain"], bool]] = {}
+    for group in parsed.symptom_groups:
+        quote = group.quote.strip()
+        if not quote or (quote not in question and quote not in context):
             continue
-        # 하나의 부정 구절이 여러 증상을 가리키면 모델이 빠뜨린 증상도 반영한다.
-        denied = read_conditions(claim.quote)
-        for sign in ("mold", "water_mark"):
-            if getattr(denied, sign) is False:
-                facts.setdefault(sign, False)
+        current = quote in question
+        for symptom in group.symptoms:
+            if symptom not in groups or current:
+                groups[symptom] = group.value, current
+    for symptom, (value, current) in groups.items():
+        claim = claims.get(symptom)
+        # 이번 메시지의 관찰은 이전 메시지에서 가져온 관찰보다 우선한다.
+        if claim is None or (current and claim.quote.strip() not in question):
+            facts[symptom] = value
     values = {field: value for field, value in facts.items() if isinstance(value, bool)}
     roles: dict[TradeCode, set[str]] = {code: set() for code in trade_candidates}
     trade_names = {name: code for code, name in trade_candidates.items()}
@@ -234,16 +258,25 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         if facts.get(field) == "uncertain"
     )
     ceiling_excluded = values.get("ceiling_excluded")
+    tile_surface = values.get("tile_surface")
+    furniture = values.get("furniture")
+    inspection_location = values.get("inspection_location", False)
     request = parsed.request
     lookup_text = None
     preferred_cards = ()
-    definition_only = False
+    definition_only = duration_only = False
     old_material = new_material = None
     surface_preparation = None
     if request and (quote := request.quote.strip()) and quote in question:
         lookup_text = " ".join(request.question.split())[:80] or None
         if lookup_text:
             definition_only = request.definition_only
+            duration_only = request.duration_only
+            if tile_surface is None:
+                tile_surface = request.tile_surface
+            if furniture is None and request.furniture_handling:
+                furniture = True
+            inspection_location |= request.inspection_location
             surface_preparation = request.surface_preparation
             if request.existing_wallpaper and request.existing_wallpaper in question:
                 old_material = request.existing_wallpaper
@@ -285,13 +318,13 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         water_mark=values.get("water_mark"),
         mold=values.get("mold"),
         moisture=any(values.get(key) is True for key in ("moisture", "mold", "water_mark")),
-        furniture="가구" if values.get("furniture") else None,
+        furniture="가구" if furniture else None,
         one_wall=values.get("one_wall", False),
         ceiling_excluded=ceiling_excluded is True,
         ceiling_included=ceiling_excluded is False,
         small_room=values.get("small_room", False),
-        tile_surface=values.get("tile_surface", False),
-        tile_excluded=values.get("tile_surface") is False,
+        tile_surface=tile_surface is True,
+        tile_excluded=tile_surface is False,
         existing_wallpaper_kept=keeps_wallpaper,
         existing_wallpaper=old_material,
         new_wallpaper=new_material,
@@ -299,13 +332,14 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         lookup_text=lookup_text,
         preferred_cards=preferred_cards,
         definition_only=definition_only,
+        duration_only=duration_only,
         requested_trades=frozenset(
             code for code, evidence in roles.items() if "requested" in evidence
         ),
         contextual_trades=frozenset(
             code for code, evidence in roles.items() if evidence == {"context"}
         ),
-        inspection_location=values.get("inspection_location", False),
+        inspection_location=inspection_location,
         comparison=comparison,
         needs_clarification=not (lookup_text or facts or comparison),
     )

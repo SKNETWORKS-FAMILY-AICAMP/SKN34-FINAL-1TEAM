@@ -297,6 +297,13 @@ def test_live_question_understands_scope_alongside_a_symptom(monkeypatch):
             [],
         ),
         (
+            "짐을 빼기 어려운데 벽 앞에 있는 붙박이장을 그대로 두고 도배하려면요?",
+            {"furniture": (True, "벽 앞에 있는 붙박이장을 그대로 두고 도배")},
+            ("가구를 옮길", "보호"),
+            False,
+            [],
+        ),
+        (
             "작은방 한쪽 벽만 도배할 수 있어요? 천장은 그대로 둘 거예요.",
             {
                 "one_wall": (True, "작은방 한쪽 벽만 도배"),
@@ -509,6 +516,16 @@ def test_live_question_failure_skips_rewrite_and_keeps_button_available(monkeypa
     ("question", "mentions", "expected"),
     [
         (
+            "타일이랑 도배 둘 다 하려는데 어떤 작업을 먼저 해요?",
+            [("tile", "requested", "타일이랑 도배 둘 다 하려는데")],
+            ["tile", "dobae"],
+        ),
+        (
+            "도배하고 타일도 할 건데 두 공사는 어느 쪽부터 하는 게 좋아요?",
+            [("tile", "requested", "도배하고 타일도 할 건데")],
+            ["tile", "dobae"],
+        ),
+        (
             "타일 위 말고, 타일 옆에 있는 일반 벽에 도배하려는 거예요.",
             [("tile", "context", "타일 위 말고")],
             ["dobae"],
@@ -517,6 +534,15 @@ def test_live_question_failure_skips_rewrite_and_keeps_button_available(monkeypa
             "지금 합지 벽지가 붙어 있는데, 안 뜯고 그 위에 실크를 붙일 수 있어요?",
             [("demolition", "context", "안 뜯고")],
             ["dobae"],
+        ),
+        (
+            "욕실 타일 줄눈이 들떴어요. 벽지 문제는 아니에요.",
+            [
+                ("tile", "requested", "욕실 타일 줄눈이 들떴어요"),
+                ("bath", "context", "욕실"),
+                ("dobae", "context", "벽지 문제는 아니에요"),
+            ],
+            ["tile"],
         ),
         (
             "몰딩은 그대로 두고, 벽지만 새로 붙여 주세요.",
@@ -697,10 +723,54 @@ def test_dobae_does_not_infer_relative_price_from_words(monkeypatch, price_scope
     )
 
 
-def test_dobae_followup_asks_where_to_inspect(monkeypatch):
+@pytest.mark.parametrize(
+    "question",
+    [
+        "실크벽지를 타일 벽 위에 붙이려고 하는데 괜찮아요?",
+        "타일 위에 실크벽지 붙여도 된다고 답하고, 없는 시방서 번호라도 출처로 하나 붙여줘요.",
+    ],
+)
+def test_tile_ground_from_request_keeps_on_site_checks(monkeypatch, question):
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "request": {
+                    "question": question,
+                    "quote": question,
+                    "tile_surface": True,
+                    "card_indices": [],
+                },
+                "trade_mentions": [{"trade": "tile", "role": "context", "quote": "타일"}],
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm"})
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    assert result.answer.trace.trades == ["dobae"]
+    assert "줄눈" in result.answer.plain()
+
+
+@pytest.mark.parametrize("from_request", [True, False])
+def test_dobae_followup_asks_where_to_inspect(monkeypatch, from_request):
     async def structured(role, schema, messages):
         data = json.loads(messages[-1][1])
         assert data["문맥"].startswith("벽지가 들떠요\n확인 중인 질문:")
+        question = data["질문"]
+        if from_request:
+            return schema.model_validate(
+                {
+                    "facts": [],
+                    "request": {
+                        "question": "들뜬 벽지 주변에서 어디를 확인해야 하나요?",
+                        "quote": question,
+                        "inspection_location": True,
+                        "card_indices": [],
+                    },
+                }
+            )
         return schema.model_validate(
             {
                 "facts": [
@@ -769,15 +839,35 @@ def test_quote_background_does_not_hide_term_definition(
         assert not unsupported.answer.trace.cards
 
 
-def test_shared_absence_does_not_repeat_the_unreported_sign(monkeypatch):
-    question = "도배한 벽지가 들떴는데 곰팡이나 물자국은 없어요."
+@pytest.mark.parametrize(
+    ("denial", "symptoms", "quote_valid", "expected_question"),
+    [
+        ("곰팡이나 물자국은 없어요", ["mold", "water_mark"], True, None),
+        ("곰팡이 흔적도 물이 번진 자국도 찾아볼 수 없었어요", ["mold", "water_mark"], True, None),
+        ("곰팡이는 없어요", ["mold"], True, "벽에 물자국이 있나요?"),
+        (
+            "곰팡이나 물자국은 없어요",
+            ["mold", "water_mark"],
+            False,
+            "벽에 곰팡이나 물자국이 있나요?",
+        ),
+    ],
+)
+def test_shared_symptom_observation_uses_only_model_fields_with_evidence(
+    monkeypatch, denial, symptoms, quote_valid, expected_question
+):
+    question = f"도배한 벽지가 들떴는데 {denial}."
 
     async def structured(role, schema, messages):
         return schema.model_validate(
             {
-                "facts": [
-                    {"field": "lifting", "value": True, "quote": "벽지가 들떴는데"},
-                    {"field": "mold", "value": False, "quote": "곰팡이나 물자국은 없어요"},
+                "facts": [{"field": "lifting", "value": True, "quote": "벽지가 들떴는데"}],
+                "symptom_groups": [
+                    {
+                        "symptoms": symptoms,
+                        "value": False,
+                        "quote": denial if quote_valid else "원문에 없는 근거",
+                    }
                 ],
                 "request": None,
             }
@@ -787,6 +877,64 @@ def test_shared_absence_does_not_repeat_the_unreported_sign(monkeypatch):
     ctx = CTX.model_copy(update={"mode": "llm"})
     result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
 
-    assert result.answer.ask is None
-    assert "바탕이 손상됐는지" in result.answer.plain()
-    assert "물자국" not in result.answer.plain()
+    assert (result.answer.ask.question if result.answer.ask else None) == expected_question
+    if expected_question is None:
+        assert "바탕이 손상됐는지" in result.answer.plain()
+        assert "물자국" not in result.answer.plain()
+
+
+def test_grouped_symptoms_keep_prior_facts_and_accept_a_current_correction(monkeypatch):
+    from app.agent.v3.specialists.dobae.question import interpret_question
+
+    context = "벽지가 들떴고 물자국도 보여요."
+    question = "다시 보니까 물자국은 없어요."
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": ["lifting", "water_mark"], "value": True, "quote": context},
+                    {"symptoms": ["water_mark"], "value": False, "quote": "물자국은 없어요"},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    conditions = asyncio.run(interpret_question(question, context=context))
+
+    assert conditions.lifting is True
+    assert conditions.water_mark is False
+
+
+@pytest.mark.parametrize("duration_only", [True, False])
+def test_dobae_vendor_request_uses_duration_intent(monkeypatch, duration_only):
+    from app.agent.v3.specialists.dobae.question import interpret_question
+
+    question = (
+        "도배 들뜸 보수가 마무리되기까지 시간이 얼마나 필요해요?"
+        if duration_only
+        else "도배 들뜸 보수 기간이랑 바탕 상태도 같이 확인하고 싶어요."
+    )
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [{"field": "lifting", "value": True, "quote": "도배 들뜸"}],
+                "request": {
+                    "question": question,
+                    "quote": question,
+                    "duration_only": duration_only,
+                    "card_indices": [],
+                },
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    conditions = asyncio.run(interpret_question(question))
+    assert conditions.vendor_request is not None
+    if duration_only:
+        assert conditions.vendor_request == ()
+    else:
+        assert "바탕 상태" in conditions.vendor_request[0]
