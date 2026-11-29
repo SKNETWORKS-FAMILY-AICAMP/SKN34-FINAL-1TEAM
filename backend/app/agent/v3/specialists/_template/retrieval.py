@@ -14,4 +14,6 @@ if TYPE_CHECKING:
 
 def retrieve(kb: KB, question: str) -> Result:
     code = Path(__file__).parent.name
-    return search3.search(kb.ix, question, trades=[code], tags=kb.tags, k=8)
+    interpretation = kb.interpretations.get((code, question))
+    query = getattr(interpretation, "lookup_text", None) or question
+    return search3.search(kb.ix, query, trades=[code], tags=kb.tags, k=8, policy_text=question)
