@@ -142,9 +142,13 @@ def shape(
     if ans.failed or ans.ask is not None or not ans.sections or not ans.sections[0].sentences:
         return ans  # 되묻는 턴은 결론 · 부탁 줄을 붙이지 않는다
     ln = None
+    shows_quote_total = task.route == "quote_explanation" and any(
+        box.ref == "standard.total" for box in ans.calc
+    )
     # 견적 설명 길이거나 금액 · 수량을 묻는 말이 있을 때만 이 집 견적서 줄을 붙여요(곰팡이 질문에 '벽지' 줄이 붙지 않게)
     if (
         has_house_rules
+        and not shows_quote_total
         and task.facts
         and task.facts.standard
         and (task.route == "quote_explanation" or MONEY.search(task.text))

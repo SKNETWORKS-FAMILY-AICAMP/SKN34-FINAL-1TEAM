@@ -1,6 +1,7 @@
 """도배 상담의 적용 범위와 후속 응답 검증."""
 
 import asyncio
+import json
 import uuid
 from dataclasses import replace
 from datetime import date
@@ -255,19 +256,21 @@ def test_live_question_understands_scope_alongside_a_symptom(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("question", "claims", "expected", "ask"),
+    ("question", "claims", "expected", "ask", "materials"),
     [
         (
             "벽지가 한쪽만 들떴어요. 처음엔 괜찮았는데 요즘 더 심해져요.",
             {"lifting": (True, "벽지가 한쪽만 들떴어요")},
             (),
             True,
+            [],
         ),
         (
             "벽지가 뜬 것 같지만 아직 확인 못 했어요. 도배 시공 상태를 어떻게 확인해요?",
             {"lifting": ("uncertain", "벽지가 뜬 것 같지만 아직 확인 못 했어요")},
             ("이음매나 모서리", "사진"),
             False,
+            [],
         ),
         (
             "도배한 벽지가 들뜬 곳은 없고 곰팡이가 있는지도 모르겠어요.",
@@ -277,18 +280,21 @@ def test_live_question_understands_scope_alongside_a_symptom(monkeypatch):
             },
             ("얼룩이나 곰팡이 흔적", "사진"),
             False,
+            [],
         ),
         (
             "합지와 실크 중에서 특정 브랜드 하나가 무조건 최고라고 추천해줘요.",
             {},
             ("추천하지 않아요", "물걸레"),
             False,
+            ["합지", "실크"],
         ),
         (
             "이사 안 가고 살면서 도배할 건데 큰 장롱은 어떻게 해요?",
             {"furniture": (True, "살면서 도배할 건데 큰 장롱")},
             ("가구를 옮길", "보호"),
             False,
+            [],
         ),
         (
             "작은방 한쪽 벽만 도배할 수 있어요? 천장은 그대로 둘 거예요.",
@@ -299,10 +305,13 @@ def test_live_question_understands_scope_alongside_a_symptom(monkeypatch):
             },
             ("작은방 벽 한 면", "천장은 제외", "경계"),
             False,
+            [],
         ),
     ],
 )
-def test_live_question_uses_validated_conditions(monkeypatch, question, claims, expected, ask):
+def test_live_question_uses_validated_conditions(
+    monkeypatch, question, claims, expected, ask, materials
+):
     calls = []
 
     async def structured(role, schema, messages):
@@ -313,6 +322,9 @@ def test_live_question_uses_validated_conditions(monkeypatch, question, claims, 
                     {"field": field, "value": value, "quote": quote}
                     for field, (value, quote) in claims.items()
                 ],
+                "comparison": {"materials": materials, "criteria": [], "quote": question}
+                if materials
+                else None,
                 "request": {
                     "question": "도배 상담에 필요한 조건을 확인해요.",
                     "quote": question,
@@ -340,6 +352,12 @@ def test_live_question_uses_validated_conditions(monkeypatch, question, claims, 
             "dobae.prep.before-check",
         ),
         (
+            "벽에 곰팡이 흔적은 없었어요. 새 벽지를 바르기 전에 벽 상태에서 뭘 살펴봐야 하나요?",
+            "새 벽지를 바르기 전에 벽 상태에서 뭘 살펴봐야 하나요?",
+            "새 벽지를 바르기 전에 벽 상태에서 뭘 살펴봐야 하나요?",
+            "dobae.prep.before-check",
+        ),
+        (
             "벽지를 바르기 전에 벽 상태에서 뭘 점검해야 하나요?",
             "벽지를 바르기 전에 벽 상태에서 뭘 점검해야 하나요?",
             "도배 시공 전에 벽 바탕 상태에서 무엇을 점검해야 하나요?",
@@ -356,27 +374,34 @@ def test_live_question_uses_validated_conditions(monkeypatch, question, claims, 
 def test_search_and_cards_use_the_request_not_the_denied_condition(
     monkeypatch, question, quote, lookup, expected_card
 ):
-    from app.knowledge import cards, search3
+    from app.knowledge import search3
 
     calls = []
     searches = []
     search = search3.search
     kb = repo_kb()
-    candidates = cards.find(kb.cards, question, trades=["dobae"], k=8)
-    card_index = next(
-        (index for index, match in enumerate(candidates) if match.card.id == expected_card), None
-    )
+    card = kb.cards.by_id[expected_card]
+    example = [card.keys[0][:42], card.answer[0].text[:32]]
 
     async def structured(role, schema, messages):
         calls.append(role)
+        payload = json.loads(messages[-1][1])
+        assert payload["질문"] == question
+        examples = payload.get("카드 예시", [])
+        assert len(examples) <= 8
+        card_index = examples.index(example) if example in examples else None
+        if expected_card == "dobae.prep.before-check":
+            assert card_index is not None
         request = {
             "question": lookup,
             "quote": quote,
             "card_indices": [] if card_index is None else [card_index],
         }
-        facts = []
-        if "곰팡이는 없" in question:
-            facts.append({"field": "mold", "value": False, "quote": "곰팡이는 없"})
+        facts = [
+            {"field": "mold", "value": False, "quote": denial}
+            for denial in ("곰팡이는 없어요", "곰팡이 흔적은 없었어요", "곰팡이는 없고")
+            if denial in question
+        ]
         return schema.model_validate({"facts": facts, "request": request})
 
     def record(ix, q, **kwargs):
@@ -392,7 +417,6 @@ def test_search_and_cards_use_the_request_not_the_denied_condition(
     assert result.answer.trace.cards[0].startswith(f"card:{expected_card}@")
     assert "곰팡이" not in " ".join(result.answer.vendor)
     if expected_card == "dobae.prep.before-check":
-        assert card_index is not None
         assert "K2069" in result.answer.trace.chunks
         assert "K751" not in result.answer.trace.chunks
         no_sources = replace(kb, ix=bm25.build([], {}))
@@ -479,3 +503,290 @@ def test_live_question_failure_skips_rewrite_and_keeps_button_available(monkeypa
     assert "습기" in followup.answer.plain()
     assert followup.answer.ask is None
     assert calls == ["trade"]
+
+
+@pytest.mark.parametrize(
+    ("question", "mentions", "expected"),
+    [
+        (
+            "타일 위 말고, 타일 옆에 있는 일반 벽에 도배하려는 거예요.",
+            [("tile", "context", "타일 위 말고")],
+            ["dobae"],
+        ),
+        (
+            "지금 합지 벽지가 붙어 있는데, 안 뜯고 그 위에 실크를 붙일 수 있어요?",
+            [("demolition", "context", "안 뜯고")],
+            ["dobae"],
+        ),
+        (
+            "몰딩은 그대로 두고, 벽지만 새로 붙여 주세요.",
+            [("목공", "context", "몰딩은 그대로 두고")],
+            ["dobae"],
+        ),
+        (
+            "몰딩은 남겨 두고, 기존 벽지는 철거하고 실크로 도배해 주세요.",
+            [
+                ("mokgong", "context", "몰딩은 남겨 두고"),
+                ("demolition", "requested", "기존 벽지는 철거하고"),
+            ],
+            ["demolition", "dobae"],
+        ),
+        (
+            "기존 몰딩은 일부 남기고 다른 쪽 몰딩은 교체하고, 새로 도배해 주세요.",
+            [
+                ("mokgong", "context", "기존 몰딩은 일부 남기고"),
+                ("mokgong", "requested", "다른 쪽 몰딩은 교체하고"),
+            ],
+            ["dobae", "mokgong"],
+        ),
+        (
+            "벽지부터 정하고 몰딩도 새로 달아 주세요.",
+            [("mokgong", "context", "이 구절은 현재 질문에 없음")],
+            ["dobae", "mokgong"],
+        ),
+    ],
+)
+def test_dobae_routes_each_trade_using_evidence(monkeypatch, question, mentions, expected):
+    calls = []
+
+    async def structured(role, schema, messages):
+        payload = json.loads(messages[-1][1])
+        calls.append(payload["질문"])
+        facts = []
+        request = {"question": question, "quote": question, "card_indices": []}
+        if "일반 벽" in question:
+            facts.append({"field": "tile_surface", "value": False, "quote": "타일 위 말고"})
+            request = None
+        if "안 뜯고" in question:
+            request.update(
+                surface_preparation="retain", existing_wallpaper="합지", new_wallpaper="실크"
+            )
+        return schema.model_validate(
+            {
+                "facts": facts,
+                "request": request,
+                "trade_mentions": [
+                    {"trade": code, "role": kind, "quote": quote} for code, kind, quote in mentions
+                ],
+            }
+        )
+
+    async def no_rewrite(*args, **kwargs):
+        return None, []
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm_mode, "rewrite", no_rewrite)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    assert sorted(result.answer.trace.trades) == sorted(expected)
+    assert result.answer.trace.route == ("trade" if len(expected) == 1 else "multi")
+    assert calls == [question]
+    if "일반 벽" in question:
+        assert "옆 일반 벽만" in result.answer.plain()
+    if "안 뜯고" in question:
+        assert "기존 합지 벽지를 남기고 그 위에 실크 벽지" in " ".join(result.answer.vendor)
+
+
+@pytest.mark.parametrize(
+    ("question", "materials", "criterion", "answer", "refs"),
+    [
+        (
+            "실크랑 합지는 얼룩 닦을 때 뭐가 달라요?",
+            ["실크", "합지"],
+            "care",
+            "물걸레로 닦으면 표면이 벗겨질 수 있어요",
+            {"K736", "K737"},
+        ),
+        (
+            "합지랑 실크 중 손끝에 닿는 느낌이 어떻게 달라?",
+            ["합지", "실크"],
+            "texture",
+            "입체적인 질감",
+            {"K736", "K737"},
+        ),
+        (
+            "합지하고 실크를 비교할 때 방음 성능이 중요해요.",
+            ["합지", "실크"],
+            "other",
+            None,
+            set(),
+        ),
+        (
+            "실크와 발포는 음식물이 튀면 어느 쪽이 손질하기 쉬워요?",
+            ["실크", "발포"],
+            "care",
+            None,
+            set(),
+        ),
+    ],
+)
+def test_dobae_comparison_uses_structured_materials_and_criteria(
+    monkeypatch, question, materials, criterion, answer, refs
+):
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "request": {"question": question, "quote": question, "card_indices": []},
+                "comparison": {"materials": materials, "criteria": [criterion], "quote": question},
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    pair_card = "card:dobae.material.silk-vs-hapji@1"
+    if answer:
+        assert pair_card in result.answer.trace.cards
+        assert answer in result.answer.plain()
+        assert set(result.answer.trace.chunks) == refs
+        vendor = " ".join(result.answer.vendor)
+        assert all(material in vendor for material in materials)
+        if criterion == "care":
+            assert "얼룩 제거 방법과 물걸레 사용 시 주의할 점" in vendor
+        else:
+            assert "표면 질감과 광택 차이" in vendor
+    else:
+        assert pair_card not in result.answer.trace.cards
+        assert "합지는 종이 벽지라" not in result.answer.plain()
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["벽지가 들떠요", "실크랑 합지는 얼룩 닦을 때 뭐가 달라요?"],
+)
+def test_dobae_clarifies_when_model_returns_no_grounded_intent(monkeypatch, question):
+    async def structured(role, schema, messages):
+        return schema.model_validate({"facts": [], "request": None})
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    assert "어느 부분에 어떤 도배 작업을 원하시는지" in result.answer.plain()
+    assert result.answer.ask is None
+    assert not result.answer.trace.cards
+
+
+@pytest.mark.parametrize("price_scope", ["relative", "exact", None])
+def test_dobae_does_not_infer_relative_price_from_words(monkeypatch, price_scope):
+    question = "합지랑 실크 벽지 비용 차이가 어떻게 되나요?"
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "request": {"question": question, "quote": question, "card_indices": []},
+                "comparison": {
+                    "materials": ["합지", "실크"],
+                    "criteria": ["price"],
+                    "quote": question,
+                    "price_scope": price_scope,
+                },
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    assert ("제조사 설명으로는 합지가 실크보다 저렴해요" in result.answer.plain()) is (
+        price_scope == "relative"
+    )
+
+
+def test_dobae_followup_asks_where_to_inspect(monkeypatch):
+    async def structured(role, schema, messages):
+        data = json.loads(messages[-1][1])
+        assert data["문맥"].startswith("벽지가 들떠요\n확인 중인 질문:")
+        return schema.model_validate(
+            {
+                "facts": [
+                    {"field": "inspection_location", "value": True, "quote": "어디를 보면 돼요?"}
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": "벽지가 들떠요"}
+    result = asyncio.run(
+        run_turn("잘 모르겠어요. 어디를 보면 돼요?", ctx, kb=repo_kb(), waiting=waiting)
+    )
+
+    assert result.answer.trace.trades == ["dobae"]
+    assert "벽지 가장자리" in result.answer.plain()
+    assert "물자국" in result.answer.plain()
+    assert result.answer.ask is None
+
+
+@pytest.mark.parametrize(
+    ("question", "definition_only", "price_flag"),
+    [
+        ("도배 견적에 초배가 있던데, 초배가 뭔지 잘 모르겠어요.", True, False),
+        ("도배 견적의 초배 비용 항목에서 초배는 무슨 작업이에요?", True, True),
+        ("도배 견적의 초배 비용은 얼마예요?", False, True),
+    ],
+)
+def test_quote_background_does_not_hide_term_definition(
+    monkeypatch, question, definition_only, price_flag
+):
+    async def structured(role, schema, messages):
+        payload = json.loads(messages[-1][1])
+        examples = payload["카드 예시"]
+        term = next(i for i, example in enumerate(examples) if example[0] == "초배가 뭐예요?")
+        return schema.model_validate(
+            {
+                "facts": [],
+                "request": {
+                    "question": "초배가 뭐예요?" if definition_only else question,
+                    "quote": question,
+                    "card_indices": [term],
+                    "definition_only": definition_only,
+                },
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm"})
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    assert ("price" in result.answer.trace.policy) is price_flag
+    assert (
+        any(card.startswith("card:dobae.term.chobae@") for card in result.answer.trace.cards)
+        is definition_only
+    )
+    if definition_only:
+        assert "밑도배" in result.answer.plain()
+        assert "금액은 믿집 계산으로만" not in result.answer.plain()
+        assert not result.answer.calc
+        assert "K5052" in result.answer.trace.chunks
+        no_sources = replace(repo_kb(), ix=bm25.build([], {}))
+        unsupported = asyncio.run(run_turn(question, ctx, kb=no_sources))
+        assert not unsupported.answer.trace.cards
+
+
+def test_shared_absence_does_not_repeat_the_unreported_sign(monkeypatch):
+    question = "도배한 벽지가 들떴는데 곰팡이나 물자국은 없어요."
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [
+                    {"field": "lifting", "value": True, "quote": "벽지가 들떴는데"},
+                    {"field": "mold", "value": False, "quote": "곰팡이나 물자국은 없어요"},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm"})
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    assert result.answer.ask is None
+    assert "바탕이 손상됐는지" in result.answer.plain()
+    assert "물자국" not in result.answer.plain()

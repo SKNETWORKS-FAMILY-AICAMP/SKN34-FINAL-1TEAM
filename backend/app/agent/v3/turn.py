@@ -18,13 +18,16 @@ from app.agent.v3.schemas import (
     TEXT_MAX,
     AgentAnswer,
     Button,
+    GateResult,
     ProjectFacts,
     Trace,
     TurnContext,
     UiCard,
 )
 from app.agent.v3.specialists import registered
-from app.agent.v3.trades import BY_CODE, trades_in
+from app.agent.v3.specialists.dobae.question import Conditions
+from app.agent.v3.trades import BY_CODE, TRADE_CODES, trades_in
+from app.config import settings
 
 CHITCHAT = re.compile(r"로또|주식|코인|집값|영화|점심|저녁\s*뭐|강아지|번역|날씨|심심|노래|게임")
 
@@ -156,6 +159,16 @@ async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB
     return replace(kb, vector_rids=vectors) if vectors else kb
 
 
+async def _route_choice(
+    text: str, instructions: str, criteria: dict[str, str]
+) -> tuple[str | None, float]:
+    try:
+        choice, confidence = await llm.jev_choice(text, instructions, criteria)
+    except llm.LLMError:
+        return None, 0.0
+    return (choice if confidence >= settings.intent_confidence_threshold else None), confidence
+
+
 async def run_turn(
     text: str,
     ctx: TurnContext,
@@ -167,11 +180,128 @@ async def run_turn(
     load_vectors: VectorLookup | None = None,
 ) -> TurnResult:
     masked = check.mask(text or "").strip()[:TEXT_MAX]
+    ignored = ignore_words(facts)
+    has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
     g = gate_mod.gate(
-        masked, view=ctx.view, waiting=w_route, button=button, has_project=facts is not None,
-        ignore=ignore_words(facts),
+        masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
+        ignore=ignored,
     )  # fmt: skip
+    ask_prompt = "어떤 공사나 자재에 관한 질문인지 조금 더 알려 주세요."
+    if ctx.mode == "llm" and button is None and settings.jev_enabled:
+        if g.source == "waiting" and waiting and waiting.get("slot"):
+            spec = BY_CODE.get(waiting.get("trade"))
+            slot = next((s for s in spec.slots if s.key == waiting["slot"]), None) if spec else None
+            previous = check.mask(waiting.get("q") or "")[:TEXT_MAX]
+            choice, confidence = await _route_choice(
+                masked,
+                "입력된 현재 메시지만 분류하세요. 다음 이전 대화는 현재 메시지가 어디에 이어지는지 판단하는 문맥입니다. "
+                f"이전 요청: {previous}\n확인 중인 질문: {slot.question if slot else ''}",
+                {
+                    "followup": "현재 메시지가 앞선 확인에 답하거나, 같은 증상에 대한 정정 또는 확인 방법을 물음",
+                    "new": "현재 메시지가 별개의 집 공사·견적·일정·업체 상담을 요청함",
+                    "outside": "현재 메시지가 별개의 주제로 바뀌었고 집 공사·견적·일정·업체 상담 범위 밖임",
+                    "unclear": "앞선 질문과 현재 메시지의 관계를 알 수 없음",
+                },
+            )
+            if choice in ("new", "outside"):
+                waiting = None
+                g = (
+                    GateResult(
+                        route="out_of_scope", source="model", policy=g.policy, confidence=confidence
+                    )
+                    if choice == "outside"
+                    else gate_mod.gate(
+                        masked, view=ctx.view, has_project=has_project, ignore=ignored
+                    )
+                )
+        if g.route == "schedule" and g.source == "rule":
+            choice, confidence = await _route_choice(
+                masked,
+                "현재 메시지가 이 프로젝트의 공사·실측 일정에 관한지 판단하세요.",
+                {
+                    "project": "프로젝트의 공사·실측 일정이나 공정표에 관한 요청",
+                    "outside": "공사·실측과 관계없는 별개의 일정 요청",
+                    "unclear": "어떤 일정인지 질문만으로 판단하기 어려움",
+                },
+            )
+            if choice != "project":
+                if choice == "outside":
+                    g = GateResult(
+                        route="out_of_scope", source="model", policy=g.policy, confidence=confidence
+                    )
+                else:
+                    g = GateResult(
+                        route="ask_back", source="model", policy=g.policy, confidence=confidence
+                    )
+                    ask_prompt = (
+                        "어떤 일정인지 조금 더 알려 주세요. 우리 집 공사나 실측 일정인가요?"
+                    )
+    if (
+        ctx.mode == "llm"
+        and button is None
+        and g.source != "waiting"
+        and g.route == "trade"
+        and not g.trades
+        and settings.jev_enabled
+    ):
+        criteria = {
+            code: f"{BY_CODE[code].ko} 공사의 자재·시공 방법·상태에 관한 질문"
+            for code in TRADE_CODES
+        }
+        criteria["unclear"] = "어느 한 공종인지 판단하기 어렵거나 특정 공종 상담이 아님"
+        try:
+            code, confidence = await llm.jev_choice(
+                masked,
+                "표현에 쓰인 단어보다 질문 전체의 뜻으로 담당 공종 하나를 고르세요. "
+                "공종 하나를 확실히 고르기 어렵다면 unclear를 선택하세요.",
+                criteria,
+            )
+        except llm.LLMError:
+            code, confidence = "unclear", 0.0
+        if code in TRADE_CODES and confidence >= settings.intent_confidence_threshold:
+            g = g.model_copy(update={"trades": [code], "source": "model", "confidence": confidence})
+        else:
+            g = g.model_copy(update={"route": "ask_back", "candidates": []})
+    dobae_interpretation = None
+    dobae_interpreted = False
+    check_dobae_split = g.route in ("trade", "multi") and {"dobae"} < set(g.trades)
+    excluded_trades = frozenset()
+    check_dobae_followup = (
+        g.route == "guide"
+        and waiting is not None
+        and waiting.get("trade") == "dobae"
+        and waiting.get("slot") == "dobae.mold"
+    )
+    if ctx.mode == "llm" and button is None and (check_dobae_split or check_dobae_followup):
+        specialist = registered().get("dobae")
+        if specialist and specialist.interpret_question:
+            try:
+                previous = ""
+                if check_dobae_followup and waiting:
+                    slot_question = next(
+                        slot.question for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold"
+                    )
+                    previous = f"{waiting.get('q', '')}\n확인 중인 질문: {slot_question}"
+                dobae_interpreted = True
+                dobae_interpretation = await specialist.interpret_question(
+                    masked, context=check.mask(previous)
+                )
+            except llm.LLMError:
+                pass
+        dobae_conditions = (
+            dobae_interpretation if isinstance(dobae_interpretation, Conditions) else None
+        )
+        if check_dobae_followup and dobae_conditions and dobae_conditions.inspection_location:
+            g = g.model_copy(update={"route": "trade", "trades": ["dobae"], "source": "waiting"})
+        elif check_dobae_split and dobae_conditions and dobae_conditions.lookup_text:
+            excluded_trades = dobae_conditions.contextual_trades.intersection(g.trades)
+            if dobae_conditions.requested_trades.intersection(g.trades):
+                g = g.model_copy(update={"route": "multi"})
+            if excluded_trades:
+                g = g.model_copy(
+                    update={"trades": [trade for trade in g.trades if trade not in excluded_trades]}
+                )
     slot = value = None
     asked = ""
     if waiting and waiting.get("slot") and (g.source == "waiting" or (button and button.slot)):
@@ -183,8 +313,35 @@ async def run_turn(
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
                 slot=slot, value=value, asked=asked)  # fmt: skip
     tasks = orchestrator.split(task) if g.route == "multi" else [task]
+    if g.route == "multi" and excluded_trades:
+        tasks = [
+            subtask
+            for subtask in tasks
+            if not (subtask.route == "trade" and set(subtask.trades) & excluded_trades)
+        ]
+        if g.trades == ["dobae"] and all(
+            subtask.route == "trade" and subtask.trades == ["dobae"] for subtask in tasks
+        ):
+            g = g.model_copy(update={"route": "trade"})
+            task = replace(task, route="trade")
+            tasks = [task]
     if ctx.mode == "llm":
-        kb = await _interpret(tasks, kb, masked, button)
+        if not dobae_interpreted:
+            kb = await _interpret(tasks, kb, masked, button)
+        else:
+            # 분류할 때 얻은 도배 해석을 같은 턴의 검색·답변에서 다시 쓴다.
+            dobae_tasks = [
+                t for t in tasks if t.route == "trade" and t.trades and t.trades[0] == "dobae"
+            ]
+            kb = await _interpret([t for t in tasks if t not in dobae_tasks], kb, masked, button)
+            if dobae_tasks:
+                kb = replace(
+                    kb,
+                    interpretations={
+                        **kb.interpretations,
+                        **{("dobae", t.search_text): dobae_interpretation for t in dobae_tasks},
+                    },
+                )
         if load_vectors is not None:
             kb = await _prepare_search(tasks, kb, load_vectors)
     names: list[str] = []
@@ -193,8 +350,10 @@ async def run_turn(
         part = _out(masked, g.policy, facts)
     elif g.route == "ask_back":
         part = Part(route="ask_back")
-        part.add(templates.section([templates.ASK_BACK], route="ask_back"), templates.ASK_BACK)
-        part.cards.append(UiCard(kind="choices", title="궁금한 것", choices=g.candidates))
+        prompt = templates.ASK_BACK if g.candidates else ask_prompt
+        part.add(templates.section([prompt], route="ask_back"), prompt)
+        if g.candidates:
+            part.cards.append(UiCard(kind="choices", title="궁금한 것", choices=g.candidates))
     elif g.route == "multi":
         part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
     else:

@@ -72,6 +72,56 @@ def test_trade_question_gets_verified_card_with_cites_and_one_ask():
     }
 
 
+@pytest.mark.parametrize(
+    ("choice", "expected_trade"),
+    [
+        (("dobae", 0.95), True),
+        (("dobae", 0.2), False),
+        (("unclear", 0.95), False),
+        (None, False),
+    ],
+)
+def test_live_turn_resolves_only_missing_trade(monkeypatch, choice, expected_trade):
+    from app.agent.v3 import gate
+
+    question = "벽에 발라 놓은 종이가 가운데만 풍선처럼 부풀어 올랐어요."
+    result = gate.gate(question)
+    assert result.route == "trade" and not result.trades
+    calls = []
+
+    async def classify(text, instructions, criteria):
+        calls.append(text)
+        assert {"dobae", "mokgong", "unclear"} <= criteria.keys()
+        assert "common" not in criteria
+        if choice is None:
+            raise llm.LLMError("test")
+        return choice
+
+    async def interpret(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [{"field": "lifting", "value": True, "quote": "부풀어 올랐어요"}],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "jev_choice", classify)
+    monkeypatch.setattr(llm, "structured", interpret)
+    result = turn(question, mode="llm")
+    assert calls == [question]
+    if expected_trade:
+        assert result.answer.trace.trades == ["dobae"]
+        assert result.answer.ask and result.answer.ask.slot == "dobae.mold"
+    else:
+        assert result.answer.trace.route == "ask_back"
+        assert "어떤 공사나 자재" in words(result.answer)
+
+    turn(question)
+    turn("벽지가 부풀어 올랐어요.", mode="llm")
+    turn(question, mode="llm", button=Button(route="guide"))
+    assert calls == [question]
+
+
 def test_slot_answer_is_taken_by_waiting_agent_and_not_asked_again():
     first = turn("합지랑 실크 중에 뭐로 해야 해요?")
     r = turn("세 놓을 집", waiting=first.waiting,
@@ -149,6 +199,30 @@ def test_orchestrator_orders_trades_and_adds_order_sentence():
     assert "rule:plan-order" in order.sentences[0].cites
     assert any(x["kind"] == "rule" for x in order.sources)
     assert len(a.trace.parts) <= 3
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "타일이랑 도배 둘 다 하려는데 어떤 작업을 먼저 해요?",
+        "도배하고 타일도 할 건데 두 공사는 어느 쪽부터 하는 게 좋아요?",
+    ],
+)
+def test_multi_order_keeps_dobae_trade_when_details_are_missing(monkeypatch, question):
+    async def structured(role, schema, messages):
+        assert role == "trade"
+        return schema.model_validate({"facts": [], "request": None})
+
+    monkeypatch.setattr(llm, "structured", structured)
+    answer = turn(question, facts=FACTS, mode="llm").answer
+
+    assert answer.trace.route == "multi"
+    assert set(answer.trace.parts) == {"trade:tile", "trade:dobae"}
+    order = next((section for section in answer.sections if section.title == "[순서]"), None)
+    assert order is not None
+    assert "타일 공사가 끝난 뒤 도배해요." in order.sentences[0].text
+    assert "rule:plan-order" in order.sentences[0].cites
+    assert any(source["title"] == "믿집 공정표 계산 순서" for source in order.sources)
 
 
 def _part(trade, *texts, route="trade"):
@@ -480,6 +554,79 @@ def test_market_standard_says_market_price_not_public(text, view):
 def test_public_standard_still_says_public():
     w = words(turn("도배 비용이 얼마나 나와요?", facts=FACTS).answer)
     assert "공공 기준" in w and "시장 단가" not in w
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "지금 이 집 도배 표준견적서 총액이 얼마예요?",
+        "도배 표준견적서에 적힌 전체 금액을 알려 주세요.",
+    ],
+)
+def test_standard_quote_total_takes_priority_over_trade_line(text):
+    a = turn(text, facts=FACTS, view="standard").answer
+    assert a.trace.route == "quote_explanation"
+    assert [(c.ref, c.amount) for c in a.calc] == [("standard.total", 1974069)]
+
+
+def test_standard_quote_total_does_not_add_an_item_card_for_a_material_mention():
+    text = "실크 벽지로 시공하는 표준견적서 전체 금액을 알려 주세요."
+    a = turn(text, facts=MARKET, view="standard").answer
+    assert [(c.ref, c.amount) for c in a.calc] == [("standard.total", 4070000)]
+    assert all(card.kind != "house" for card in a.cards)
+
+
+@pytest.mark.parametrize(
+    ("text", "decision", "confidence", "route"),
+    [
+        ("서울에서 부산까지 당일치기 여행 일정 짜줘.", "outside", 0.95, "out_of_scope"),
+        ("일정 알려 주세요.", "unclear", 0.96, "ask_back"),
+        ("일정 알려 주세요.", "outside", 0.2, "ask_back"),
+        ("공사 일정 알려 주세요.", "project", 0.97, "schedule"),
+    ],
+)
+def test_live_rule_schedule_checks_project_context(monkeypatch, text, decision, confidence, route):
+    monkeypatch.setattr("app.agent.v3.gate.clf.probs", lambda _: {"schedule": 0.4})
+    monkeypatch.setattr("app.agent.v3.turn.settings.jev_enabled", True)
+
+    async def classify(question, instructions, criteria):
+        assert question == text and decision in criteria
+        return decision, confidence
+
+    monkeypatch.setattr(llm, "jev_choice", classify)
+    a = turn(text, facts=FACTS, mode="llm").answer
+    assert a.trace.route == route
+    assert bool(a.calc) == (route == "schedule")
+    if route == "ask_back":
+        assert "우리 집 공사나 실측 일정인가요?" in words(a)
+
+
+@pytest.mark.parametrize(
+    ("text", "decision", "route"),
+    [
+        ("그건 됐고, 영어로 자기소개 쓰는 거 도와줘.", "outside", "out_of_scope"),
+        ("이 집 표준견적서 총액이 얼마예요?", "new", "quote_explanation"),
+        ("잘 모르겠어요", "followup", "trade"),
+    ],
+)
+def test_live_waiting_distinguishes_a_followup_from_a_new_request(
+    monkeypatch, text, decision, route
+):
+    waiting = turn("벽지가 들떠요").waiting
+    assert waiting and waiting["slot"] == "dobae.mold"
+    monkeypatch.setattr("app.agent.v3.gate.clf.probs", lambda _: {"quote_explanation": 0.4})
+    monkeypatch.setattr("app.agent.v3.turn.settings.jev_enabled", True)
+
+    async def classify(question, instructions, criteria):
+        assert question == text and waiting["q"] in instructions and decision in criteria
+        return decision, 0.95
+
+    monkeypatch.setattr(llm, "jev_choice", classify)
+    result = turn(text, waiting=waiting, facts=FACTS, mode="llm")
+    assert result.answer.trace.route == route
+    assert (result.source == "waiting") == (decision == "followup")
+    if decision == "outside":
+        assert result.waiting is None
 
 
 def test_check_period_basis_half_and_frequency():

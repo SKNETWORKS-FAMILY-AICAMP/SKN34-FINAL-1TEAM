@@ -18,6 +18,11 @@ ESTIMATE_Q = re.compile(
 VENDOR_QUOTE_Q = re.compile(
     r"실측\s*견적서?|받은\s*견적서|견적서\s*(?:두|세|2|3)\s*(?:곳|장|개)|비교"
 )
+STANDARD_TOTAL_Q = re.compile(
+    r"(?:표준\s*)?견적(?:서)?(?:의|에\s*(?:적힌|나온))?\s*"
+    r"(?:총\s*(?:액|금액|비용)|전체\s*(?:금액|비용)|합계)"
+    r"(?:[이가은는을를]|요)?(?:\s*[?？.!]?\s*$|\s*(?:얼마|알려|보여|확인해))"
+)
 VAT_Q = re.compile(r"부가세|공급가|VAT", re.IGNORECASE)
 # 줄 이름에 없는 말 → 줄 이름 낱말 (화면 말 그대로)
 ALIAS = {
@@ -112,7 +117,7 @@ def run(task: Task, kb: KB) -> Part:
             UiCard(kind="next_step", choices=[Choice(text="실측 견적서 비교", action="quotes")])
         )
     else:
-        ln = match_line(q, st.lines)
+        ln = None if STANDARD_TOTAL_Q.search(q) else match_line(q, st.lines)
         if ln is not None:
             key = (ln.key, ln.state)
             text = templates.LINE_STATE_SPECIAL.get(key) or templates.LINE_STATE[ln.state].format(

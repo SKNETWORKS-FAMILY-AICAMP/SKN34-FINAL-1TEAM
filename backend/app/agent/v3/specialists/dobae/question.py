@@ -12,6 +12,9 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.agent import llm
+from app.agent.v3 import templates
+from app.agent.v3.schemas import TradeCode
+from app.agent.v3.trades import BY_CODE, trades_in
 from app.knowledge import cards
 
 if TYPE_CHECKING:
@@ -38,6 +41,26 @@ _MOISTURE_GROUP = re.compile(rf"(?:{_MOISTURE})(?:(?:이나|나|와|과|랑|하�
 _ABSENT = re.compile(r"\s*(?:(?:은|는|이|가|도)\s*)?(?:없|안\s*보|보이지\s*않)")
 
 
+ComparisonCriterion = Literal["care", "price", "texture", "durability", "other"]
+
+_COMPARISON_LABELS = {
+    "care": "얼룩 제거 방법과 물걸레 사용 시 주의할 점",
+    "price": "자재 가격 차이",
+    "texture": "표면 질감과 광택 차이",
+    "durability": "내구성과 유지 관리 차이",
+    "other": "질문한 비교 기준",
+}
+
+
+class MaterialComparison(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    materials: list[str]
+    criteria: list[ComparisonCriterion]
+    quote: str
+    price_scope: Literal["relative", "exact"] | None = None
+
+
 @dataclass(frozen=True)
 class Conditions:
     lifting: bool | None = None
@@ -50,9 +73,25 @@ class Conditions:
     ceiling_included: bool = False
     small_room: bool = False
     tile_surface: bool = False
+    tile_excluded: bool = False
+    existing_wallpaper_kept: bool = False
+    existing_wallpaper: str | None = None
+    new_wallpaper: str | None = None
     uncertain: frozenset[str] = frozenset()
     lookup_text: str | None = None
     preferred_cards: tuple[str, ...] = ()
+    definition_only: bool = False
+    requested_trades: frozenset[TradeCode] = frozenset()
+    contextual_trades: frozenset[TradeCode] = frozenset()
+    inspection_location: bool = False
+    comparison: MaterialComparison | None = None
+    needs_clarification: bool = False
+
+    @property
+    def overlay_scope(self) -> str:
+        old = f"기존 {self.existing_wallpaper} 벽지" if self.existing_wallpaper else "기존 벽지"
+        new = f"{self.new_wallpaper} 벽지" if self.new_wallpaper else "새 벽지"
+        return f"{old}를 남기고 그 위에 {new}를"
 
     @property
     def vendor_request(self) -> tuple[str, ...] | None:
@@ -66,6 +105,21 @@ class Conditions:
             for key, value, present, unconfirmed in symptoms
             if value is True or key in self.uncertain
         ]
+        if not checks and self.comparison and self.comparison.criteria:
+            names = self.comparison.materials
+            materials = ", ".join(
+                names[:-2] + [f"{templates.josa(names[-2], '과', '와')} {names[-1]}"]
+            )
+            criteria = " · ".join(_COMPARISON_LABELS[key] for key in self.comparison.criteria)
+            return (
+                f"{materials} 벽지의 {templates.josa(criteria, '을', '를')} 각각 알려 주세요.",
+                "비교 결과를 보고 자재를 선택할 수 있도록 추천 이유도 함께 알려 주세요.",
+            )
+        if not checks and self.existing_wallpaper_kept:
+            return (
+                f"{self.overlay_scope} 덧바르고 싶어요.",
+                "실측 때 기존 벽지의 종류와 상태를 보고 덧바를 수 있는지 알려 주세요.",
+            )
         if not checks:
             return () if any(value is False for _, value, _, _ in symptoms) else None
         return (
@@ -87,6 +141,8 @@ class Observation(BaseModel):
         "ceiling_excluded",
         "small_room",
         "tile_surface",
+        "existing_wallpaper_kept",
+        "inspection_location",
     ]
     value: bool | Literal["uncertain"]
     quote: str
@@ -98,6 +154,18 @@ class Request(BaseModel):
     question: str
     quote: str
     card_indices: list[int]
+    definition_only: bool = False
+    existing_wallpaper: Literal["합지", "실크", "발포"] | None = None
+    new_wallpaper: Literal["합지", "실크", "발포"] | None = None
+    surface_preparation: Literal["retain", "remove"] | None = None
+
+
+class TradeMention(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trade: str
+    role: Literal["requested", "context", "unclear"]
+    quote: str
 
 
 class QuestionOutput(BaseModel):
@@ -105,6 +173,8 @@ class QuestionOutput(BaseModel):
 
     facts: list[Observation]
     request: Request | None
+    trade_mentions: list[TradeMention] = []
+    comparison: MaterialComparison | None = None
 
 
 @cache
@@ -113,23 +183,51 @@ def _prompt() -> str:
 
 
 async def interpret_question(question: str, *, context: str = "") -> Conditions:
-    candidates = cards.find(cards.default(), question, trades=["dobae"], k=8)
+    index = cards.default()
+    candidates = cards.find(index, question, trades=["dobae"], k=8)
     if candidates and candidates[0].score == 1:
         candidates = []
+    else:
+        # 배경 설명과 질문이 나뉘면 카드 후보만 질문 문장으로 찾는다.
+        sentences = re.split(r"(?<=[.!?。！？])\s+|\n+", question.strip())
+        questions = [sentence for sentence in sentences if sentence.rstrip().endswith(("?", "？"))]
+        if len(sentences) > 1 and len(questions) == 1:
+            candidates = cards.find(index, questions[0], trades=["dobae"], k=8) or candidates
     examples = [(match.card.keys[0][:42], match.card.answer[0].text[:32]) for match in candidates]
     payload: dict[str, object] = {"질문": question}
+    trade_candidates = {code: BY_CODE[code].ko for code in trades_in(question) if code != "dobae"}
+    if trade_candidates:
+        payload["검토할 공종"] = trade_candidates
     if context:
         payload["문맥"] = context
     if examples:
         payload["카드 예시"] = examples
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     parsed = await llm.structured("trade", QuestionOutput, [("system", _prompt()), ("user", data)])
-    facts = {
-        claim.field: claim.value
+    claims = {
+        claim.field: claim
         for claim in parsed.facts
-        if (quote := claim.quote.strip()) and (quote in question or quote in context)
+        if (quote := claim.quote.strip())
+        and (quote in question or (claim.field != "inspection_location" and quote in context))
     }
+    facts = {field: claim.value for field, claim in claims.items()}
+    for field in ("mold", "water_mark"):
+        claim = claims.get(field)
+        if claim is None or claim.value is not False or claim.quote.strip() not in question:
+            continue
+        # 하나의 부정 구절이 여러 증상을 가리키면 모델이 빠뜨린 증상도 반영한다.
+        denied = read_conditions(claim.quote)
+        for sign in ("mold", "water_mark"):
+            if getattr(denied, sign) is False:
+                facts.setdefault(sign, False)
     values = {field: value for field, value in facts.items() if isinstance(value, bool)}
+    roles: dict[TradeCode, set[str]] = {code: set() for code in trade_candidates}
+    trade_names = {name: code for code, name in trade_candidates.items()}
+    for mention in parsed.trade_mentions:
+        quote = mention.quote.strip()
+        code = trade_names.get(mention.trade, mention.trade)
+        if code in roles and quote and quote in question:
+            roles[code].add(mention.role)
     uncertain = frozenset(
         field
         for field in ("lifting", "water_mark", "mold", "moisture")
@@ -139,14 +237,49 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
     request = parsed.request
     lookup_text = None
     preferred_cards = ()
+    definition_only = False
+    old_material = new_material = None
+    surface_preparation = None
     if request and (quote := request.quote.strip()) and quote in question:
         lookup_text = " ".join(request.question.split())[:80] or None
         if lookup_text:
+            definition_only = request.definition_only
+            surface_preparation = request.surface_preparation
+            if request.existing_wallpaper and request.existing_wallpaper in question:
+                old_material = request.existing_wallpaper
+            if request.new_wallpaper and request.new_wallpaper in question:
+                new_material = request.new_wallpaper
             preferred_cards = tuple(
                 candidates[i].card.id
                 for i in dict.fromkeys(request.card_indices[:3])
                 if 0 <= i < len(candidates)
             )
+    if not lookup_text and facts and any(evidence == {"context"} for evidence in roles.values()):
+        # 조건의 근거는 확인됐지만 검색어를 생성하지 않은 경우에는 원문을 이어서 쓴다.
+        lookup_text = question
+    comparison = None
+    if (
+        (candidate := parsed.comparison)
+        and (quote := candidate.quote.strip())
+        and quote in question
+    ):
+        names = list(dict.fromkeys(name.strip() for name in candidate.materials))
+        subjects = {name.removesuffix("벽지").strip() for name in names}
+        if (
+            2 <= len(names) <= 4
+            and len(subjects) == len(names)
+            and "" not in subjects
+            and all(len(name) <= 24 and name in quote for name in names)
+        ):
+            comparison = candidate.model_copy(
+                update={"materials": names, "criteria": list(dict.fromkeys(candidate.criteria))}
+            )
+    keeps_wallpaper = surface_preparation == "retain" or (
+        surface_preparation is None
+        and values.get(
+            "existing_wallpaper_kept", old_material is not None and new_material is not None
+        )
+    )
     return Conditions(
         lifting=values.get("lifting"),
         water_mark=values.get("water_mark"),
@@ -158,9 +291,23 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         ceiling_included=ceiling_excluded is False,
         small_room=values.get("small_room", False),
         tile_surface=values.get("tile_surface", False),
+        tile_excluded=values.get("tile_surface") is False,
+        existing_wallpaper_kept=keeps_wallpaper,
+        existing_wallpaper=old_material,
+        new_wallpaper=new_material,
         uncertain=uncertain,
         lookup_text=lookup_text,
         preferred_cards=preferred_cards,
+        definition_only=definition_only,
+        requested_trades=frozenset(
+            code for code, evidence in roles.items() if "requested" in evidence
+        ),
+        contextual_trades=frozenset(
+            code for code, evidence in roles.items() if evidence == {"context"}
+        ),
+        inspection_location=values.get("inspection_location", False),
+        comparison=comparison,
+        needs_clarification=not (lookup_text or facts or comparison),
     )
 
 
