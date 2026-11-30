@@ -11,8 +11,9 @@ import json
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
+from .. import topics as topic_terms
 from . import (
     generation,
     r17_generation,
@@ -20,6 +21,7 @@ from . import (
     r21_validation,
     r25_review,
     r25_scope,
+    requirements,
     validation,
 )
 from .schemas import GenerationDraft, StrictModel
@@ -30,11 +32,19 @@ class R26ScopeCheck(StrictModel):
     witness_ids: list[str]
 
 
+class R26RequestScopeCheck(StrictModel):
+    claim_index: int = Field(ge=0)
+    matched_atom_ids: list[str]
+    scope_conflicts: list[str]
+    reason: str
+
+
 class R26BranchReview(StrictModel):
     branch_id: str
     review: r17_review.R17Review
     approved_claim_indices: list[int]
     scope_checks: list[R26ScopeCheck]
+    request_scope_checks: list[R26RequestScopeCheck]
     safety_reason: str
 
 
@@ -290,6 +300,124 @@ def _scope_check_issue(b, result, positive):
     return None
 
 
+def _exclusive_request_targets(plan):
+    """Find explicit, topic-bearing `X만` targets in the full request scope."""
+    quotes = [getattr(plan, "requested_scope", "")]
+    quotes.extend(getattr(plan, "explicit_conditions", ()) or ())
+    targets = []
+    for quote in quotes:
+        if not isinstance(quote, str):
+            continue
+        for match in requirements._EXCLUSIVE.finditer(quote):
+            target = match.group(0).strip()[:-1].strip()
+            if target and any(
+                topic not in topic_terms.CONTEXT_TOPICS for topic in topic_terms.topics(target)
+            ):
+                targets.append(target)
+    return tuple(dict.fromkeys(targets))
+
+
+def _request_scope_issue(plan, b, result):
+    """Bind each claim to a requested atom and preserve explicit user scope."""
+    count = len(b.draft.claims)
+    checks = list(result.request_scope_checks)
+    indices = [row.claim_index for row in checks]
+    if len(indices) != count or set(indices) != set(range(count)):
+        return "request_scope_check_indices"
+    checks_by_index = {row.claim_index: row for row in checks}
+
+    reviews = list(result.review.reviews)
+    review_indices = [row.claim_index for row in reviews]
+    if len(review_indices) != count or set(review_indices) != set(range(count)):
+        return "request_scope_review_indices"
+    reviews_by_index = {row.claim_index: row for row in reviews}
+    positive = {row.claim_index for row in reviews if row.supported and row.applicable and row.safe}
+
+    atoms = list(getattr(plan, "atoms", ()) or ())
+    atom_ids = [getattr(atom, "id", "") for atom in atoms]
+    if not atoms or len(atom_ids) != len(set(atom_ids)) or any(not value for value in atom_ids):
+        return "request_scope_plan_atoms_invalid"
+    atoms_by_id = dict(zip(atom_ids, atoms, strict=True))
+    scope_texts = [getattr(plan, "requested_scope", "")]
+    scope_texts.extend(getattr(plan, "explicit_conditions", ()) or ())
+    scope_texts.extend(
+        getattr(subquestion, "request_quote", "")
+        for subquestion in getattr(plan, "subquestions", ()) or ()
+    )
+    scope_texts = [value for value in scope_texts if isinstance(value, str) and value]
+
+    for index, check in checks_by_index.items():
+        matched = list(check.matched_atom_ids)
+        conflicts = list(check.scope_conflicts)
+        if not str(check.reason).strip():
+            return "request_scope_reason_missing"
+        if len(matched) != len(set(matched)):
+            return "request_scope_duplicate_atom"
+        if len(conflicts) != len(set(conflicts)) or any(
+            not isinstance(value, str) or not value.strip() for value in conflicts
+        ):
+            return "request_scope_conflict_invalid"
+        claim = b.draft.claims[index]
+        for atom_id in matched:
+            atom = atoms_by_id.get(atom_id)
+            if atom is None:
+                return "request_scope_unknown_atom"
+            if getattr(atom, "subquestion_id", None) != claim.subquestion_id:
+                return "request_scope_atom_owner_mismatch"
+        if any(not any(quote in scope for scope in scope_texts) for quote in conflicts):
+            return "request_scope_conflict_not_in_request"
+        if conflicts and (matched or index in positive or reviews_by_index[index].applicable):
+            return "request_scope_conflict_approved_claim"
+        if not matched:
+            if index in positive:
+                return "request_scope_approved_claim_unmatched"
+            if reviews_by_index[index].applicable:
+                return "request_scope_applicability_mismatch"
+
+    proofs, _ = r17_review.claim_spans(b.draft)
+    supported_by_claim: dict[int, set[str]] = {}
+    seen_atom_checks: set[str] = set()
+    for atom_check in result.review.atom_checks:
+        atom_id = atom_check.atom_id
+        atom = atoms_by_id.get(atom_id)
+        if atom is None or atom_id in seen_atom_checks:
+            return "request_scope_atom_check_identity_invalid"
+        seen_atom_checks.add(atom_id)
+        if atom_check.subquestion_id != getattr(atom, "subquestion_id", None):
+            return "request_scope_atom_check_owner_mismatch"
+        span_ids = list(atom_check.claim_span_ids)
+        if len(span_ids) != len(set(span_ids)):
+            return "request_scope_duplicate_claim_span"
+        for span_id in span_ids:
+            proof = proofs.get(span_id)
+            if proof is None or proof.claim_index not in positive:
+                return "request_scope_unapproved_atom_support"
+            if b.draft.claims[proof.claim_index].subquestion_id != atom.subquestion_id:
+                return "request_scope_claim_atom_owner_mismatch"
+            scope_check = checks_by_index[proof.claim_index]
+            if atom.kind == "facet" and atom_id not in scope_check.matched_atom_ids:
+                return "request_scope_atom_support_mismatch"
+            if atom.kind == "request" and not scope_check.matched_atom_ids:
+                return "request_scope_atom_support_mismatch"
+            supported_by_claim.setdefault(proof.claim_index, set()).add(atom_id)
+
+    for index in positive:
+        matched = set(checks_by_index[index].matched_atom_ids)
+        if not matched or not matched.issubset(supported_by_claim.get(index, set())):
+            return "request_scope_atom_support_missing"
+    exclusive_targets = _exclusive_request_targets(plan)
+    if exclusive_targets and positive:
+        branch_texts = []
+        for index in positive:
+            claim_text = b.draft.claims[index].text
+            selected_span = b.rows[index].get("selected_source_span") or {}
+            source_text = selected_span.get("text", "") if isinstance(selected_span, dict) else ""
+            branch_texts.extend((claim_text, source_text))
+        if any(not any(target in text for text in branch_texts) for target in exclusive_targets):
+            return "request_scope_exclusive_target_unmentioned"
+    return None
+
+
 def _is_structurally_valid_rejection(plan, matches, b, result) -> bool:
     """Recognize a complete, request-bound review that approves no usable branch."""
     review = result.review
@@ -309,6 +437,8 @@ def _is_structurally_valid_rejection(plan, matches, b, result) -> bool:
     if result.approved_claim_indices != positive:
         return False
     if not 0 < len(result.safety_reason.strip()) <= 1000:
+        return False
+    if _request_scope_issue(plan, b, result) is not None:
         return False
     if _scope_check_issue(b, result, positive) is not None:
         return False
@@ -343,7 +473,7 @@ def _is_structurally_valid_rejection(plan, matches, b, result) -> bool:
     return not positive or not review.safety_complete or not review.combination_safe
 
 
-def _certificate(b, result):
+def _certificate(plan, b, result):
     """The certificate is an additional rejection boundary, not a verdict."""
     review = result.review
     count = len(b.rows)
@@ -359,6 +489,9 @@ def _certificate(b, result):
         return "unsafe_or_incomplete"
     if not 0 < len(result.safety_reason.strip()) <= 1000:
         return "missing_safety_reason"
+    request_scope_issue = _request_scope_issue(plan, b, result)
+    if request_scope_issue:
+        return request_scope_issue
     return _scope_check_issue(b, result, positive)
 
 
@@ -397,7 +530,7 @@ def select_branch(request, plan, state, matches, draft, checked):
             issues.append(prefix + ("approved_set" if not positive else "unsafe_or_incomplete"))
             continue
         all_branches_rejected = False
-        issue = _certificate(b, row)
+        issue = _certificate(plan, b, row)
         if issue:
             issues.append(prefix + issue)
             continue

@@ -370,16 +370,23 @@ def _mark_valid_generation_abstention(
         or trace.api_failed
         or trace.errors
         or trace.review_outcome != "not_run"
+        or trace.r27_generation_outcome != "not_run"
         or not matches
         or "r27_source_resolution_proof_invalid" in trace.validation_issues
+        or "r27_source_resolution_proof_invalid" in trace.warnings
         or not r27_sources.is_verified_source_filter_result(source_filter)
         or list(source_filter.matches) != list(matches)
         or not r15_requirements.validate_relation_graph(plan)
+        or getattr(state, "pending_question", "")
+        or getattr(state, "unresolved", ())
+        or getattr(state, "relevant_evidence_ids", ())
     ):
         return False
 
     requirement_ids = [sub.id for sub in plan.subquestions]
     if not requirement_ids or len(requirement_ids) != len(set(requirement_ids)):
+        return False
+    if list(getattr(state, "active_subquestions", ())) != requirement_ids:
         return False
     requirement_set = set(requirement_ids)
     facets = [atom for atom in plan.atoms if atom.kind == "facet"]
@@ -483,6 +490,142 @@ def _mark_valid_generation_abstention(
 
     trace.r27_generation_outcome = "no_evidence"
     return True
+
+
+def _r25_guard_rejection_ledger(prepared):
+    """Return a strict ledger for drafts isolated only from R25 local content guards."""
+    if not isinstance(prepared, r26_generation.R27PreparedDraft) or prepared.draft is None:
+        return None
+    row_issues = [issue for issue in prepared.issues if issue.startswith("r25_row_")]
+    guard_audits = [
+        issue for issue in prepared.issues if issue.startswith("r27_facet_guard_rejected:")
+    ]
+    if not row_issues or not guard_audits:
+        return None
+    if any(
+        issue.rsplit(":", 1)[-1] not in r26_generation._LOCAL_GUARD_REJECTIONS
+        for issue in row_issues
+    ):
+        return None
+    quarantine_issues = [
+        issue
+        for issue in prepared.issues
+        if issue.startswith("r26_facet_allocation_proposal_quarantined:")
+    ]
+    if set(prepared.issues) != set(row_issues) | set(guard_audits) | set(quarantine_issues):
+        return None
+    if len(prepared.issues) != len(set(prepared.issues)) or any(
+        not any(issue.endswith(":" + row_issue) for row_issue in row_issues)
+        for issue in guard_audits
+    ):
+        return None
+    return row_issues, guard_audits, quarantine_issues
+
+
+def _r25_guard_only_empty_draft(prepared) -> bool:
+    """Recognize only an empty draft isolated from explicit R25 local-guard rejects."""
+    return bool(
+        isinstance(prepared, r26_generation.R27PreparedDraft)
+        and prepared.draft is not None
+        and not prepared.draft.claims
+        and not prepared.origins
+        and _r25_guard_rejection_ledger(prepared) is not None
+    )
+
+
+def _reconcile_r25_guard_rejected_allocations(
+    raw,
+    prepared,
+    plan,
+    state,
+    matches,
+    request,
+    source_filter,
+    allocation_issues,
+):
+    """Rebuild R26's isolated raw after its quarantine wrapper retained the pre-isolation copy."""
+    ledger = _r25_guard_rejection_ledger(prepared)
+    if (
+        ledger is None
+        or not isinstance(raw, r26_generation.R23Draft)
+        or prepared.effective_raw is not raw
+        or not getattr(plan, "question_frame_projection", False)
+        or not r15_requirements.validate_relation_graph(plan)
+    ):
+        return None
+    row_issues, guard_audits, quarantine_issues = ledger
+
+    _, raw_issues = _validate_initial_facet_allocations(
+        raw,
+        None,
+        plan,
+        matches,
+        source_filter,
+        raw_only=True,
+    )
+    if raw_issues:
+        return None
+    guarded_facets = {
+        issue.split(":", 3)[1] for issue in guard_audits if len(issue.split(":", 3)) == 4
+    }
+    if not allocation_issues or any(
+        not issue.startswith("r27_initial_facet_allocation_source_not_in_surviving_claim:")
+        and not (
+            issue.startswith("r27_initial_facet_gap_reason_missing:")
+            and issue.split(":", 1)[1] in guarded_facets
+        )
+        for issue in allocation_issues
+    ):
+        return None
+
+    for issue in quarantine_issues:
+        parts = issue.split(":", 2)
+        if len(parts) != 3:
+            return None
+        _, requirement_id, alias = parts
+        skipped = [
+            item
+            for decision in raw.decisions
+            if decision.requirement_id == requirement_id
+            for item in decision.skipped_sources
+            if item.evidence_id == alias
+        ]
+        if (
+            len(skipped) != 1
+            or skipped[0].reason != r26_generation.UNALLOCATED_PROPOSAL_SKIP_REASON
+        ):
+            return None
+
+    row_prepared = r26_generation.PreparedDraft(
+        draft=prepared.draft,
+        origins=prepared.origins,
+        issues=row_issues,
+        model_count=prepared.model_count,
+        reserve_count=prepared.reserve_count,
+    )
+    isolated = r26_generation._isolate_rejected(
+        raw,
+        row_prepared,
+        plan,
+        matches,
+        state,
+        request,
+    )
+    if isolated is None:
+        return None
+    isolated_audits = [
+        issue for issue in isolated.issues if issue.startswith("r27_facet_guard_rejected:")
+    ]
+    if set(isolated_audits) != set(guard_audits):
+        return None
+    return r26_generation.R27PreparedDraft(
+        draft=isolated.draft,
+        origins=isolated.origins,
+        issues=[*isolated.issues, *quarantine_issues],
+        model_count=prepared.model_count,
+        reserve_count=prepared.reserve_count,
+        effective_raw=isolated.effective_raw,
+    )
 
 
 def _explicit_abstention_coverage(plan, rows):
@@ -971,6 +1114,8 @@ async def _retry_rejected_initial_draft(
     source_filter,
     initial_raw,
     rejection_codes,
+    *,
+    allow_explicit_abstention=False,
 ):
     """Retry one rejected R23 draft with the same eligible pool and a fresh R26 review."""
     if initial_raw is None or run.trace.api_failed:
@@ -1095,6 +1240,7 @@ async def _retry_rejected_initial_draft(
         if isinstance(prepared, r26_generation.R27PreparedDraft)
         else effective_raw
     )
+    guard_only_empty = allow_explicit_abstention and _r25_guard_only_empty_draft(prepared)
     selected_by_facet, allocation_issues = _validate_initial_facet_allocations(
         effective_raw,
         prepared,
@@ -1102,12 +1248,75 @@ async def _retry_rejected_initial_draft(
         matches,
         source_filter,
     )
-    run.trace.validation_issues.extend(allocation_issues)
     if allocation_issues:
-        run.trace.warnings.append("r27_rejected_draft_retry_allocation_rejected")
-        return None
+        reconciled = _reconcile_r25_guard_rejected_allocations(
+            effective_raw,
+            prepared,
+            plan,
+            state,
+            matches,
+            request,
+            source_filter,
+            allocation_issues,
+        )
+        if reconciled is None:
+            run.trace.validation_issues.extend(allocation_issues)
+            run.trace.warnings.append("r27_rejected_draft_retry_allocation_rejected")
+            return None
+        effective_raw = reconciled.effective_raw
+        reprepared = r26_generation.prepare_draft(
+            effective_raw,
+            plan,
+            matches,
+            state,
+            request,
+        )
+        if reprepared.draft is None or reprepared.issues:
+            run.trace.validation_issues.extend(reprepared.issues)
+            run.trace.warnings.append("r27_rejected_draft_retry_guard_reprepare_rejected")
+            return None
+        selected_by_facet, allocation_issues = _validate_initial_facet_allocations(
+            effective_raw,
+            reprepared,
+            plan,
+            matches,
+            source_filter,
+        )
+        if allocation_issues:
+            run.trace.validation_issues.extend(allocation_issues)
+            run.trace.warnings.append(
+                "r27_rejected_draft_retry_guard_reprepare_allocation_rejected"
+            )
+            return None
+        prepared = r26_generation.R27PreparedDraft(
+            draft=reprepared.draft,
+            origins=reprepared.origins,
+            issues=[],
+            model_count=reprepared.model_count,
+            reserve_count=reprepared.reserve_count,
+            effective_raw=effective_raw,
+        )
+        run.trace.warnings.append("r27_rejected_draft_retry_guard_allocations_reconciled")
+    else:
+        run.trace.validation_issues.extend(allocation_issues)
     if not r15_cost.has_reviewable_claim(prepared.draft):
         run.trace.warnings.append("r27_rejected_draft_retry_no_reviewable_claim")
+        if (
+            guard_only_empty
+            and not prepared.draft.claims
+            and not prepared.origins
+            and _mark_valid_generation_abstention(
+                effective_raw,
+                plan,
+                state,
+                request,
+                matches,
+                source_filter,
+                run.trace,
+            )
+        ):
+            run.trace.warnings.append("r27_rejected_draft_retry_explicit_abstention")
+            return None, None, _empty(plan), {}, True
         return None
     scope_issues = r25_review.scope_issues(plan, matches, prepared.draft)
     run.trace.validation_issues.extend(scope_issues)
@@ -1173,7 +1382,7 @@ async def _retry_rejected_initial_draft(
         run.trace.warnings.append("r27_rejected_draft_retry_fresh_review_rejected")
         return None
     run.trace.warnings.append("r27_rejected_draft_retry_accepted")
-    return selection.draft, selection.report, selection.accepted, selected_by_facet
+    return selection.draft, selection.report, selection.accepted, selected_by_facet, False
 
 
 async def consult_r27(
@@ -1515,9 +1724,17 @@ async def consult_r27(
             source_filter,
             initial_raw,
             rejection_codes,
+            allow_explicit_abstention=(
+                not frame.deferred_requirements
+                and not state_issues
+                and not state.pending_question
+                and not state.unresolved
+                and not state.relevant_evidence_ids
+            ),
         )
         if retried is not None:
-            draft, report, accepted, selected_by_facet = retried
+            draft, report, accepted, selected_by_facet, retry_abstention = retried
+            explicit_abstention = retry_abstention
 
     rows = r16_workflow._coverage(plan, matches, accepted, report, draft)
     if explicit_abstention:

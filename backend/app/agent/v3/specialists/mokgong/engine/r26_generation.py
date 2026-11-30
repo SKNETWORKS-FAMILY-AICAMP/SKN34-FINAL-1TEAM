@@ -47,6 +47,7 @@ MAX_PER_REQUIREMENT = r25_generation.MAX_PER_REQUIREMENT
 MAX_PER_PAIR = r25_generation.MAX_PER_PAIR
 MAX_TEXT = r25_generation.MAX_TEXT
 MAX_FACET_GAP_REASON = 500
+UNALLOCATED_PROPOSAL_SKIP_REASON = "세부 요청에 배분되지 않아 답변에 사용하지 않았습니다."
 
 
 @dataclass
@@ -328,6 +329,93 @@ def _facet_allocation_issues(raw, plan, matches, state, request):
     return list(dict.fromkeys(issues))
 
 
+def _quarantine_unmapped_proposals(raw, plan, matches, state, request, allocation_issues):
+    """Move only valid, owner-bound proposals omitted from every facet to R25 skips."""
+    prefix = "r26_facet_allocation_proposal_unmapped:"
+    if not allocation_issues or any(not issue.startswith(prefix) for issue in allocation_issues):
+        return raw, []
+
+    facets = {atom.id: atom for atom in plan.atoms if atom.kind == "facet"}
+    facet_owners = {atom.subquestion_id for atom in facets.values()}
+    allocated_by_owner = defaultdict(set)
+    for row in raw.facet_allocations:
+        atom = facets.get(row.atom_id)
+        if atom is None:
+            return raw, []
+        allocated_by_owner[atom.subquestion_id].update(row.evidence_ids)
+
+    try:
+        whole, _, pairs = r25_generation._catalog(request, plan, state, matches)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return raw, []
+    by_id = {match.evidence.id: match for match in matches}
+    decisions = []
+    audit = []
+    changed = False
+
+    for decision in raw.decisions:
+        if decision.requirement_id not in facet_owners:
+            decisions.append(decision)
+            continue
+        proposal_ids = [proposal.evidence_id for proposal in decision.proposals]
+        skipped_ids = [item.evidence_id for item in decision.skipped_sources]
+        if (
+            len(proposal_ids) != len(set(proposal_ids))
+            or len(skipped_ids) != len(set(skipped_ids))
+            or set(proposal_ids) & set(skipped_ids)
+        ):
+            return raw, []
+
+        allocated = allocated_by_owner[decision.requirement_id]
+        if not allocated and not decision.gap_reason.strip():
+            return raw, []
+        unmapped = [
+            proposal for proposal in decision.proposals if proposal.evidence_id not in allocated
+        ]
+        if not unmapped:
+            decisions.append(decision)
+            continue
+
+        quarantined = []
+        for proposal in unmapped:
+            alias = proposal.evidence_id
+            span = whole.get(alias)
+            match = by_id.get(span.evidence_id) if span is not None else None
+            if (
+                span is None
+                or span.alias != alias
+                or (decision.requirement_id, alias) not in pairs
+                or match is None
+                or decision.requirement_id not in match.subquestion_ids
+                or match.support not in {"direct", "conditional"}
+                or alias in skipped_ids
+            ):
+                return raw, []
+            quarantined.append(R25Skip(evidence_id=alias, reason=UNALLOCATED_PROPOSAL_SKIP_REASON))
+            audit.append(
+                f"r26_facet_allocation_proposal_quarantined:{decision.requirement_id}:{alias}"
+            )
+
+        decisions.append(
+            decision.model_copy(
+                update={
+                    "proposals": [
+                        proposal
+                        for proposal in decision.proposals
+                        if proposal.evidence_id in allocated
+                    ],
+                    "skipped_sources": [*decision.skipped_sources, *quarantined],
+                },
+                deep=True,
+            )
+        )
+        changed = True
+
+    if not changed:
+        return raw, []
+    return raw.model_copy(update={"decisions": decisions}, deep=True), audit
+
+
 def _isolate_rejected(raw, prepared, plan, matches, state, request):
     """정상적으로 허용된 제안의 실제 본문 검증 실패만 분리한다."""
     whole, _, pairs = r25_generation._catalog(request, plan, state, matches)
@@ -341,6 +429,8 @@ def _isolate_rejected(raw, prepared, plan, matches, state, request):
     for i, decision in enumerate(raw.decisions):
         sid = decision.requirement_id
         proposals = []
+        skipped_sources = list(decision.skipped_sources)
+        skipped_ids = {item.evidence_id for item in skipped_sources}
         for j, proposal in enumerate(decision.proposals):
             alias = proposal.evidence_id
             span = whole.get(alias)
@@ -368,15 +458,19 @@ def _isolate_rejected(raw, prepared, plan, matches, state, request):
                 pair.claim is not None
                 or pair.issue not in _LOCAL_GUARD_REJECTIONS
                 or issue not in prepared.issues
+                or alias in skipped_ids
             ):
                 return None
             rejected_issues.add(issue)
             rejected_pairs[sid, alias].append(issue)
+            skipped_sources.append(R25Skip(evidence_id=alias, reason=_REJECTED_GAP))
+            skipped_ids.add(alias)
         decisions.append(
             decision.model_copy(
                 update={
                     "proposals": proposals,
                     "gap_reason": decision.gap_reason or (_REJECTED_GAP if not proposals else ""),
+                    "skipped_sources": skipped_sources,
                 }
             )
         )
@@ -422,7 +516,7 @@ def _isolate_rejected(raw, prepared, plan, matches, state, request):
 
 
 def prepare_draft(raw, plan, matches, state, request, *, isolate_rejected=False):
-    """Require complete facet allocation before invoking the unchanged R25 guards."""
+    """Quarantine unallocated proposals before applying the unchanged R25 guards."""
     if not isinstance(raw, R23Draft):
         return PreparedDraft(None, [], ["r26_invalid_draft"], 0, 0)
     try:
@@ -431,19 +525,36 @@ def prepare_draft(raw, plan, matches, state, request, *, isolate_rejected=False)
         return PreparedDraft(None, [], ["r26_invalid_draft"], 0, 0)
 
     model_count = sum(len(decision.proposals) for decision in raw.decisions)
+    effective_raw = raw
+    quarantine_issues = []
     allocation_issues = _facet_allocation_issues(raw, plan, matches, state, request)
     if allocation_issues:
-        return PreparedDraft(None, [], allocation_issues, model_count, 0)
+        effective_raw, quarantine_issues = _quarantine_unmapped_proposals(
+            raw, plan, matches, state, request, allocation_issues
+        )
+        if effective_raw is raw:
+            return PreparedDraft(None, [], allocation_issues, model_count, 0)
+        allocation_issues = _facet_allocation_issues(effective_raw, plan, matches, state, request)
+        if allocation_issues:
+            return PreparedDraft(None, [], allocation_issues, model_count, 0)
 
     # The R25 parser intentionally does not know the R26-only allocation field.
     # Rebuild its exact base schema, then keep every existing R25 source/scope guard.
     base = r25_generation.R23Draft(
-        decisions=raw.decisions,
-        clarification=raw.clarification,
+        decisions=effective_raw.decisions,
+        clarification=effective_raw.clarification,
     )
     prepared = r25_generation.prepare_draft(base, plan, matches, state, request)
     if prepared.draft is None:
-        return prepared
+        if not quarantine_issues:
+            return prepared
+        return PreparedDraft(
+            None,
+            [],
+            [*prepared.issues, *quarantine_issues],
+            model_count,
+            prepared.reserve_count,
+        )
 
     aliases = generation.evidence_aliases(matches)
     reverse_aliases = {alias: eid for eid, alias in aliases.items()}
@@ -451,7 +562,7 @@ def prepare_draft(raw, plan, matches, state, request, *, isolate_rejected=False)
     for claim in prepared.draft.claims:
         surviving[claim.subquestion_id].update(claim.evidence_ids)
     unrealized = []
-    for row in raw.facet_allocations:
+    for row in effective_raw.facet_allocations:
         atom = next((item for item in plan.atoms if item.id == row.atom_id), None)
         if atom is None:
             continue
@@ -463,18 +574,35 @@ def prepare_draft(raw, plan, matches, state, request, *, isolate_rejected=False)
         if (
             isolate_rejected
             and getattr(plan, "question_frame_projection", False)
-            and prepared.draft.claims
             and r15_requirements.validate_relation_graph(plan)
         ):
-            isolated = _isolate_rejected(raw, prepared, plan, matches, state, request)
+            isolated = _isolate_rejected(effective_raw, prepared, plan, matches, state, request)
             if isolated is not None:
+                if quarantine_issues:
+                    return R27PreparedDraft(
+                        isolated.draft,
+                        isolated.origins,
+                        [*isolated.issues, *quarantine_issues],
+                        model_count,
+                        isolated.reserve_count,
+                        effective_raw,
+                    )
                 return isolated
         return PreparedDraft(
             None,
             [],
-            [*prepared.issues, *unrealized],
-            prepared.model_count,
+            [*prepared.issues, *unrealized, *quarantine_issues],
+            model_count,
             prepared.reserve_count,
+        )
+    if quarantine_issues:
+        return R27PreparedDraft(
+            prepared.draft,
+            prepared.origins,
+            [*prepared.issues, *quarantine_issues],
+            model_count,
+            prepared.reserve_count,
+            effective_raw,
         )
     return prepared
 
