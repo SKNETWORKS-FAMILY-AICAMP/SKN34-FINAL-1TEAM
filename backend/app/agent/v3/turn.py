@@ -11,7 +11,16 @@ from dataclasses import dataclass, replace
 
 from app.agent import llm
 from app.agent.schemas import FAILED_TEXT
-from app.agent.v3 import check, house, llm_mode, orchestrator, policy, templates
+from app.agent.v3 import (
+    agent_loop,
+    agent_verify,
+    check,
+    house,
+    llm_mode,
+    orchestrator,
+    policy,
+    templates,
+)
 from app.agent.v3 import gate as gate_mod
 from app.agent.v3.answer import KB, T_HIGH, Part, Task, next_card
 from app.agent.v3.schemas import (
@@ -388,7 +397,17 @@ async def run_turn(
     else:
         part = orchestrator.AGENTS[g.route](task, kb)
     routes: list[str] = []
-    if ctx.mode == "llm" and g.route in ("guide", "trade", "multi"):
+    prompts: list[str] = []
+    leak = ""  # 지시문 누출 검사에 쓸 지시문
+    sp = registered().get(task.trades[0]) if g.route == "trade" and task.trades else None
+    if ctx.mode == "llm" and sp is not None and sp.run_llm is not None:
+        # 공종 판단 루프(agent_loop). 실패하면 규칙 흐름 답 그대로(다시 쓰기 안 함)
+        new = await sp.run_llm(task, kb, part)
+        if new is not None:
+            part = new
+            prompts = [agent_loop.VERSION, agent_verify.VERSION]
+            leak = agent_loop.system(task.trades[0])
+    elif ctx.mode == "llm" and g.route in ("guide", "trade", "multi"):
         part, routes = await _llm(part, kb, masked)
         for (code, _), result in kb.interpretations.items():
             if result is None:
@@ -399,7 +418,8 @@ async def run_turn(
                     ),
                     line,
                 )
-    prompts = [llm_mode.VERSION[r] for r in routes]
+        prompts = [llm_mode.VERSION[r] for r in routes]
+        leak = "\n".join(llm_mode.prompt(r) for r in routes)
     ans = AgentAnswer(
         sections=part.sections, calc=part.calc, cards=part.cards, ask=part.ask,
         unknown=part.unknown, suggest=part.suggest[:3],
@@ -410,7 +430,7 @@ async def run_turn(
             parts=names, failed_parts=failed_parts, dropped=part.dropped,
         ),
     )  # fmt: skip
-    ans = check.final(ans, prompt="\n".join(llm_mode.prompt(r) for r in routes) or None)
+    ans = check.final(ans, prompt=leak or None)
     interpretation = kb.interpretations.get((part.trade, task.search_text)) if part.trade else None
     ans = house.shape(
         ans, task, part.trade, vendor_request=getattr(interpretation, "vendor_request", None)
