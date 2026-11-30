@@ -67,6 +67,7 @@ class Conditions:
     water_mark: bool | None = None
     mold: bool | None = None
     moisture: bool = False
+    observed_moisture: bool | None = None
     furniture: str | None = None
     one_wall: bool = False
     ceiling_excluded: bool = False
@@ -98,10 +99,15 @@ class Conditions:
     def vendor_request(self) -> tuple[str, ...] | None:
         if self.duration_only:
             return ()
+        # 곰팡이·물자국의 원인을 확인할 때는 습기가 남은 범위를 함께 요청한다.
+        moisture_check = (
+            "습기가 남은 범위를" if self.mold or self.water_mark else "습기가 남은 부분의 원인을"
+        )
         symptoms = (
             ("lifting", self.lifting, "벽지가 들뜬 부분의 바탕 상태를", "벽지가 들뜬 곳이 있는지"),
             ("mold", self.mold, "곰팡이가 보이는 부분의 원인을", "곰팡이 흔적이 있는지"),
             ("water_mark", self.water_mark, "물자국이 생긴 부분의 원인을", "물자국이 있는지"),
+            ("moisture", self.observed_moisture, moisture_check, "습기가 남아 있는지"),
         )
         checks = [
             present if value is True else unconfirmed
@@ -252,6 +258,12 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         code = trade_names.get(mention.trade, mention.trade)
         if code in roles and quote and quote in question:
             roles[code].add(mention.role)
+    requested_trades = frozenset(
+        code for code, evidence in roles.items() if "requested" in evidence
+    )
+    contextual_trades = frozenset(
+        code for code, evidence in roles.items() if evidence == {"context"}
+    )
     uncertain = frozenset(
         field
         for field in ("lifting", "water_mark", "mold", "moisture")
@@ -287,8 +299,8 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
                 for i in dict.fromkeys(request.card_indices[:3])
                 if 0 <= i < len(candidates)
             )
-    if not lookup_text and facts and any(evidence == {"context"} for evidence in roles.values()):
-        # 조건의 근거는 확인됐지만 검색어를 생성하지 않은 경우에는 원문을 이어서 쓴다.
+    if not lookup_text and contextual_trades and (facts or requested_trades):
+        # 요청 공종과 배경만 구분된 경우에도 검색에 원문을 이어서 쓴다.
         lookup_text = question
     comparison = None
     if (
@@ -318,6 +330,7 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         water_mark=values.get("water_mark"),
         mold=values.get("mold"),
         moisture=any(values.get(key) is True for key in ("moisture", "mold", "water_mark")),
+        observed_moisture=values.get("moisture"),
         furniture="가구" if furniture else None,
         one_wall=values.get("one_wall", False),
         ceiling_excluded=ceiling_excluded is True,
@@ -333,12 +346,8 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         preferred_cards=preferred_cards,
         definition_only=definition_only,
         duration_only=duration_only,
-        requested_trades=frozenset(
-            code for code, evidence in roles.items() if "requested" in evidence
-        ),
-        contextual_trades=frozenset(
-            code for code, evidence in roles.items() if evidence == {"context"}
-        ),
+        requested_trades=requested_trades,
+        contextual_trades=contextual_trades,
         inspection_location=inspection_location,
         comparison=comparison,
         needs_clarification=not (lookup_text or facts or comparison),

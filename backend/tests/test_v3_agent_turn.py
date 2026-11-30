@@ -10,7 +10,7 @@ import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
-from app.agent.v3 import check, llm_mode
+from app.agent.v3 import check, llm_mode, orchestrator
 from app.agent.v3.schemas import (
     AgentAnswer,
     Button,
@@ -223,6 +223,69 @@ def test_multi_order_keeps_dobae_trade_when_details_are_missing(monkeypatch, que
     assert "타일 공사가 끝난 뒤 도배해요." in order.sentences[0].text
     assert "rule:plan-order" in order.sentences[0].cites
     assert any(source["title"] == "믿집 공정표 계산 순서" for source in order.sources)
+
+
+@pytest.mark.parametrize(
+    ("question", "mokgong_role", "mokgong_quote", "dobae_quote", "expected"),
+    [
+        (
+            "목공은 안 하고 도배만 할 때 바탕은 어떻게 확인하나요?",
+            "context",
+            "목공은 안 하고",
+            "도배만 할 때 바탕은 어떻게 확인하나요",
+            ["dobae"],
+        ),
+        (
+            "목공은 그대로 두고 도배만 새로 할 건데 벽 바탕부터 어떻게 살펴봐야 해요?",
+            "context",
+            "목공은 그대로 두고",
+            "도배만 새로 할 건데 벽 바탕부터 어떻게 살펴봐야 해요",
+            ["dobae"],
+        ),
+        (
+            "목공하고 도배도 할 건데 어떤 공사부터 해야 하나요?",
+            "requested",
+            "목공하고 도배도 할 건데 어떤 공사부터 해야 하나요",
+            "목공하고 도배도 할 건데 어떤 공사부터 해야 하나요",
+            ["mokgong", "dobae"],
+        ),
+    ],
+    ids=["excluded-trade", "excluded-trade-rephrased", "both-trades-requested"],
+)
+def test_trade_roles_apply_without_lookup_request_or_facts(
+    monkeypatch, question, mokgong_role, mokgong_quote, dobae_quote, expected
+):
+    dispatched = []
+    run_trade = orchestrator.AGENTS["trade"]
+
+    def record_trade(task, kb):
+        dispatched.extend(task.trades)
+        return run_trade(task, kb)
+
+    async def structured(role, schema, messages):
+        assert role == "trade"
+        return schema.model_validate(
+            {
+                "facts": [],
+                "request": None,
+                "trade_mentions": [
+                    {"trade": "mokgong", "role": mokgong_role, "quote": mokgong_quote},
+                    {"trade": "dobae", "role": "requested", "quote": dobae_quote},
+                ],
+            }
+        )
+
+    async def rewrite(*args, **kwargs):
+        return None, []
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm_mode, "rewrite", rewrite)
+    monkeypatch.setitem(orchestrator.AGENTS, "trade", record_trade)
+    result = turn(question, facts=FACTS, mode="llm").answer
+
+    assert result.trace.trades == expected
+    assert result.trace.route == ("trade" if len(expected) == 1 else "multi")
+    assert dispatched == expected
 
 
 def _part(trade, *texts, route="trade"):

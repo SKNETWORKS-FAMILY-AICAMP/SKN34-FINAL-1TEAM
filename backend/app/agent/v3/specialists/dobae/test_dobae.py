@@ -488,6 +488,77 @@ def test_vendor_request_respects_dobae_observations(
         assert "물자국" not in result.answer.plain()
 
 
+@pytest.mark.parametrize(
+    ("question", "groups", "expected_checks", "moisture_count"),
+    [
+        (
+            "벽지 뒤에 습기가 남아 있어요. 곰팡이는 없고 물자국도 없어요.",
+            [
+                (["moisture"], True, "습기가 남아 있어요"),
+                (["mold", "water_mark"], False, "곰팡이는 없고 물자국도 없어요"),
+            ],
+            ("습기가 남은 부분의 원인을",),
+            1,
+        ),
+        (
+            "벽지 안쪽이 아직 축축한지는 모르겠어요.",
+            [(["moisture"], "uncertain", "아직 축축한지는 모르겠어요")],
+            ("습기가 남아 있는지",),
+            1,
+        ),
+        (
+            "다시 보니 벽지 뒤에 습기는 없어요.",
+            [(["moisture"], False, "습기는 없어요")],
+            (),
+            0,
+        ),
+        (
+            "벽지가 축축하고 곰팡이와 물자국도 보여요.",
+            [
+                (["moisture"], True, "벽지가 축축하고"),
+                (["mold", "water_mark"], True, "곰팡이와 물자국도 보여요"),
+            ],
+            ("습기가 남은 범위를", "곰팡이가 보이는 부분의 원인을", "물자국이 생긴 부분의 원인을"),
+            1,
+        ),
+        (
+            "벽지에 곰팡이가 보여요.",
+            [(["mold"], True, "곰팡이가 보여요")],
+            ("곰팡이가 보이는 부분의 원인을",),
+            0,
+        ),
+    ],
+    ids=["observed", "unconfirmed", "absent", "with-other-signs", "mold-only"],
+)
+def test_vendor_request_uses_reported_moisture(
+    monkeypatch, question, groups, expected_checks, moisture_count
+):
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": symptoms, "value": value, "quote": quote}
+                    for symptoms, value, quote in groups
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    ctx = CTX.model_copy(update={"mode": "llm"})
+    vendor = asyncio.run(run_turn(question, ctx, kb=repo_kb())).answer.vendor
+
+    assert bool(vendor) is bool(expected_checks)
+    if expected_checks:
+        assert all(check in vendor[0] for check in expected_checks)
+        assert vendor[0].count("실측 때") == 1
+    text = " ".join(vendor)
+    assert text.count("습기") == moisture_count
+    for symptom in ("곰팡이", "물자국"):
+        assert (symptom in text) is any(symptom in check for check in expected_checks)
+
+
 def test_live_question_failure_skips_rewrite_and_keeps_button_available(monkeypatch):
     calls = []
 
@@ -886,16 +957,24 @@ def test_shared_symptom_observation_uses_only_model_fields_with_evidence(
 def test_grouped_symptoms_keep_prior_facts_and_accept_a_current_correction(monkeypatch):
     from app.agent.v3.specialists.dobae.question import interpret_question
 
-    context = "벽지가 들떴고 물자국도 보여요."
-    question = "다시 보니까 물자국은 없어요."
+    context = "벽지가 들떴고 물자국도 보이고 축축해요."
+    question = "다시 보니까 물자국은 없고 습기도 없어요."
 
     async def structured(role, schema, messages):
         return schema.model_validate(
             {
                 "facts": [],
                 "symptom_groups": [
-                    {"symptoms": ["lifting", "water_mark"], "value": True, "quote": context},
-                    {"symptoms": ["water_mark"], "value": False, "quote": "물자국은 없어요"},
+                    {
+                        "symptoms": ["lifting", "water_mark", "moisture"],
+                        "value": True,
+                        "quote": context,
+                    },
+                    {
+                        "symptoms": ["water_mark", "moisture"],
+                        "value": False,
+                        "quote": "물자국은 없고 습기도 없어요",
+                    },
                 ],
                 "request": None,
             }
@@ -906,6 +985,9 @@ def test_grouped_symptoms_keep_prior_facts_and_accept_a_current_correction(monke
 
     assert conditions.lifting is True
     assert conditions.water_mark is False
+    assert conditions.observed_moisture is False
+    assert conditions.vendor_request is not None
+    assert "습기" not in " ".join(conditions.vendor_request)
 
 
 @pytest.mark.parametrize("duration_only", [True, False])
