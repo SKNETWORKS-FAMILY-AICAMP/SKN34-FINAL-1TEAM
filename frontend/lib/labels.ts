@@ -132,7 +132,7 @@ export const CONTACT_WAY: Record<ContactMethod, string> = { phone: "전화로 �
 export const DECLINE_LABEL: Record<"full" | "out_of_area" | "other", string> = { full: "일정이 꽉 찼어요", out_of_area: "지역 밖이에요", other: "그 밖" };
 
 // ── v3 실측 일정 상태 이름표(copy-guide 1.9 · data-model visits.status). 같은 일을 보는 쪽마다 다르게 불러요.
-// tone은 상태 칩(components/ui/StateTag, N4 C) 아이콘: todo ● 할 일 · wait ○ 기다림 · ok ✓ 일정 · 확정 · done – 끝남 · late ! 기한 지남
+// tone은 상태 칩(components/ui/StateTag, N4 C) 아이콘: todo ● 고객 요청 · wait ○ 대기 · ok ✓ 확정 · done – 끝난 일 · late ! 기한 지남
 // copy-guide에 말이 없는 상태(취소 · 안 옴)는 W13 꼴(짧은 명사)로 붙인 잠정 말이에요.
 export type StateTone = "todo" | "wait" | "ok" | "done" | "late";
 export type VisitStatus = "requested" | "offered" | "picked" | "proposed" | "booked" | "visited" | "quoted" | "chosen" | "declined" | "expired" | "cancelled" | "no_show" | "closed";
@@ -161,11 +161,11 @@ export const VISIT_STATE_VENDOR: Record<VisitStatus, StateText> = {
   visited: { label: "견적서 올리기", tone: "todo" },
   quoted: { label: "견적서 보냄", tone: "wait" },
   chosen: { label: "업체 확정", tone: "ok" },
-  declined: { label: "끝남", tone: "done" },
+  declined: { label: "못 받음", tone: "done" },
   expired: { label: "답 기한 지남", tone: "late" },
-  cancelled: { label: "끝남", tone: "done" },
+  cancelled: { label: "고객이 취소", tone: "done" },
   no_show: { label: "안 옴 알림", tone: "late" },
-  closed: { label: "끝남", tone: "done" },
+  closed: { label: "요청 닫힘", tone: "done" },
 };
 /** 작업함 · 실측 일정 상태 칩 말. 모르는 값은 영어를 보이지 않고 '확인 중'으로 */
 export function visitState(status: string, side: "customer" | "vendor"): StateText {

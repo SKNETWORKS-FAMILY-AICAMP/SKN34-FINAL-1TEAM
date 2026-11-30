@@ -136,9 +136,10 @@ export async function getVendorVisit(vid: string) {
 /** 일정 탭: 반나절별 확정 · 잡아 둠. API는 from ~ to(62일 안)가 꼭 있어야 해서 오늘(서울)부터 앞으로 한 달을 물어요.
  *  날짜 범위는 묻는 창일 뿐이고, 칸 · 날은 API가 준 그대로 그려요 */
 const SCHEDULE_DAYS = 31;
-export async function getVendorSchedule(now: string) {
+export async function getVendorSchedule(now: string, start?: string | null) {
   if (MOCK) return M.MOCK_SCHEDULE;
-  const from = dateSeoul(now);
+  // 달력 앞뒤 달(?from=YYYY-MM-DD)을 볼 때는 그날부터, 아니면 오늘부터
+  const from = start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : dateSeoul(now);
   const [y, m, d] = from.split("-").map(Number);
   const to = new Date(Date.UTC(y, m - 1, d + SCHEDULE_DAYS)).toISOString().slice(0, 10);
   return serverGet<VendorSchedule>(`/vendor/schedule?from=${from}&to=${to}`);
