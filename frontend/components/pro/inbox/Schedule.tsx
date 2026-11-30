@@ -1,11 +1,13 @@
 // 작업함 · 일정 탭: GET /vendor/schedule의 반나절을 한 장 달력으로 그려요(팀으로 나누지 않아요).
-// 날마다 오전 · 오후 칸에 그 반나절의 실측(booked 확정 | hold 잡아 둠)을 1개씩 넣어요. 누르면 이름을 바꿀 수 있어요. 값은 API 그대로예요.
+// 날마다 오전 · 오후 칸에 그 반나절의 실측(booked 확정 | hold 잡아 둠)을 1건 넣고, 더 있으면 '+n'으로 모아 눌러서 봐요. 누르면 이름을 바꿀 수 있어요. 값은 API 그대로예요.
 // 달력 칸(주 · 날)과 앞뒤 달 주소는 API가 준 기간(start ~ end)을 보여 주려고 만드는 표시용 날짜예요.
 // 보기: 월간(달력) | 목록(일정이 있는 날만). 폰은 늘 목록이에요.
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Icon } from "@/components/ui/Icon";
 import { ScheduleChip } from "./ScheduleChip";
+import { SlotMore } from "./SlotMore";
+import { splitSlot } from "./slots";
 import type { VendorSchedule } from "@/lib/api/vendor";
 import { dateSeoul, dateShort, dueText, rangeText } from "@/lib/format";
 import s from "./schedule.module.css";
@@ -134,9 +136,20 @@ export function Schedule({ data, now, view = "month", hrefFor, more = [] }: {
                       {out ? null : (
                         <div className={s.slots}>
                           {HALVES.map((h) => {
-                            // 반나절에는 실측 1건만 받아요(업체 반나절당 받는 수 = 1). 칸에도 1건만 보여요
-                            const x = at(day, h.key)[0];
-                            return x ? <Chip key={h.key} x={x} now={now} slot={h.text} /> : <div key={h.key} className={s.slotEmpty}>{h.text}</div>;
+                            // 반나절당 받는 수는 1 ~ 3건: 칸에는 첫 건, 나머지는 '+n'을 눌러 그 반나절 실측을 모두 봐요
+                            const xs = at(day, h.key);
+                            const { shown, rest } = splitSlot(xs);
+                            if (!shown.length) return <div key={h.key} className={s.slotEmpty}>{h.text}</div>;
+                            return (
+                              <div key={h.key} className={s.slotWrap}>
+                                {shown.map((x) => <Chip key={x.visit_id} x={x} now={now} slot={h.text} />)}
+                                {rest.length ? (
+                                  <SlotMore n={rest.length} title={`${dateShort(day)} ${h.text}`}>
+                                    {xs.map((x) => <Chip key={x.visit_id} x={x} now={now} />)}
+                                  </SlotMore>
+                                ) : null}
+                              </div>
+                            );
                           })}
                         </div>
                       )}
