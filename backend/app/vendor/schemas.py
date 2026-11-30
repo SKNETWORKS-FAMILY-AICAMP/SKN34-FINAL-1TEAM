@@ -807,6 +807,15 @@ class OpenDaysIn(BaseModel):
         return self
 
 
+class OpenHolidayOut(BaseModel):
+    day: date
+    name: str
+
+
 class OpenDaysOut(BaseModel):
     open_weekdays: list[int]
     off_days: list[date]
+    holidays: list[OpenHolidayOut] = Field(
+        default=[],
+        description="영업일 달력에 보여 줄 공휴일(이번 달 1일부터 1년, refprice.holidays)",
+    )

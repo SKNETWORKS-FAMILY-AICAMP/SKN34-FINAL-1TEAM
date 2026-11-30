@@ -5219,6 +5219,12 @@ export interface components {
             open_weekdays: number[];
             /** Off Days */
             off_days: string[];
+            /**
+             * Holidays
+             * @description 영업일 달력에 보여 줄 공휴일(이번 달 1일부터 1년, refprice.holidays)
+             * @default []
+             */
+            holidays: components["schemas"]["OpenHolidayOut"][];
         };
         /** OpenFieldOut */
         OpenFieldOut: {
@@ -5229,6 +5235,16 @@ export interface components {
             field: "biz_name" | "owner_name" | "license_file_id";
             /** Required */
             required: boolean;
+        };
+        /** OpenHolidayOut */
+        OpenHolidayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Name */
+            name: string;
         };
         /**
          * OtherTradeOut

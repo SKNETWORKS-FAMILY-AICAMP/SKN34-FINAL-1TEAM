@@ -9,7 +9,7 @@
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Protocol
 
@@ -30,6 +30,7 @@ from app.files.models import File
 from app.notify import service as notify_service
 from app.refprice import market_basis
 from app.refprice.book import DOBAE_2026H2, MOKGONG_2026H2
+from app.refprice.holidays import HOLIDAYS
 from app.refprice.house import HOUSE_2026H2
 from app.refprice.vendor_baseline import price_warning, vendor_base
 from app.refprice.wallpaper_market import paper_market
@@ -68,6 +69,7 @@ from app.vendor.schemas import (
     OpenDaysIn,
     OpenDaysOut,
     OpenFieldOut,
+    OpenHolidayOut,
     PortfolioIn,
     PortfolioMeta,
     PortfolioOut,
@@ -1399,11 +1401,24 @@ async def set_review_link_status(
 # ---- 실측 영업일 (0038): 업체가 미리 등록하고, 고객은 이 안의 빈 반나절만 골라요 ----
 
 
-async def get_open_days(s: AsyncSession, vendor: User) -> OpenDaysOut:
+OPEN_HOLIDAY_DAYS = 400  # 영업일 달력에 보여 줄 공휴일 범위(이번 달 1일부터)
+
+
+def _open_holidays(today: date) -> list[OpenHolidayOut]:
+    start = today.replace(day=1)
+    end = start + timedelta(days=OPEN_HOLIDAY_DAYS)
+    return [OpenHolidayOut(day=d, name=n) for d, n in sorted(HOLIDAYS.items()) if start <= d <= end]
+
+
+async def get_open_days(s: AsyncSession, vendor: User, today: date) -> OpenDaysOut:
     v = await s.get(Vendor, vendor.id, populate_existing=True)
     if v is None:
         raise AppError(404, "not_found", "업체 정보를 찾을 수 없어요.")
-    return OpenDaysOut(open_weekdays=list(v.open_weekdays or []), off_days=list(v.off_days or []))
+    return OpenDaysOut(
+        open_weekdays=list(v.open_weekdays or []),
+        off_days=list(v.off_days or []),
+        holidays=_open_holidays(today),
+    )
 
 
 async def save_open_days(
@@ -1416,4 +1431,4 @@ async def save_open_days(
         .values(open_weekdays=data.open_weekdays, off_days=off)
     )
     await s.commit()
-    return await get_open_days(s, vendor)
+    return await get_open_days(s, vendor, today)

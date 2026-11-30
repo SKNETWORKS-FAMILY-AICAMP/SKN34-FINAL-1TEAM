@@ -174,7 +174,7 @@ async def reapply(
 async def open_days(
     vendor: User = Depends(approved_vendor), s: AsyncSession = Depends(get_session)
 ) -> OpenDaysOut:
-    return await service.get_open_days(s, vendor)
+    return await service.get_open_days(s, vendor, today_seoul())
 
 
 @router.put(
