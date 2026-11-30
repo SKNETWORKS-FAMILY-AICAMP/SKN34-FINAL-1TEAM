@@ -66,7 +66,7 @@ class Conditions:
     lifting: bool | None = None
     water_mark: bool | None = None
     mold: bool | None = None
-    moisture: bool = False
+    moisture: bool = False  # 습기 원인 점검 필요 여부
     observed_moisture: bool | None = None
     furniture: str | None = None
     one_wall: bool = False
@@ -96,24 +96,50 @@ class Conditions:
         return f"{old}를 남기고 그 위에 {new}를"
 
     @property
+    def inspection_area(self) -> str:
+        areas = [
+            label
+            for value, label in (
+                (self.lifting, "벽지가 들뜬 부분"),
+                (self.mold, "곰팡이가 보이는 부분"),
+                (self.water_mark, "물자국이 생긴 부분"),
+                (self.observed_moisture, "습기가 확인된 부분"),
+            )
+            if value is True
+        ]
+        return " 및 ".join(areas)
+
+    @property
+    def inspection_checks(self) -> tuple[str, ...]:
+        checks = []
+        area = self.inspection_area
+        check_moisture = self.moisture or (
+            self.lifting is True and self.observed_moisture is not False
+        )
+        if area:
+            checks.append(
+                f"{area} 및 주변 벽지·바탕을 중심으로 "
+                + ("습기가 남아 있는지, 누수·결로 가능성이 있는지, " if check_moisture else "")
+                + "벽지 뒤쪽 바탕이 손상됐는지"
+            )
+        for key, value, check in (
+            ("lifting", self.lifting, "벽지가 들뜬 곳이 있는지"),
+            ("mold", self.mold, "곰팡이 흔적이 있는지"),
+            ("water_mark", self.water_mark, "물자국이 있는지"),
+            ("moisture", self.observed_moisture, "습기가 남아 있는지"),
+        ):
+            if (
+                key in self.uncertain
+                or (self.mold is True and key in ("lifting", "water_mark") and value is None)
+            ) and (key != "moisture" or not (area and check_moisture)):
+                checks.append(check)
+        return tuple(checks)
+
+    @property
     def vendor_request(self) -> tuple[str, ...] | None:
         if self.duration_only:
             return ()
-        # 곰팡이·물자국의 원인을 확인할 때는 습기가 남은 범위를 함께 요청한다.
-        moisture_check = (
-            "습기가 남은 범위를" if self.mold or self.water_mark else "습기가 남은 부분의 원인을"
-        )
-        symptoms = (
-            ("lifting", self.lifting, "벽지가 들뜬 부분의 바탕 상태를", "벽지가 들뜬 곳이 있는지"),
-            ("mold", self.mold, "곰팡이가 보이는 부분의 원인을", "곰팡이 흔적이 있는지"),
-            ("water_mark", self.water_mark, "물자국이 생긴 부분의 원인을", "물자국이 있는지"),
-            ("moisture", self.observed_moisture, moisture_check, "습기가 남아 있는지"),
-        )
-        checks = [
-            present if value is True else unconfirmed
-            for key, value, present, unconfirmed in symptoms
-            if value is True or key in self.uncertain
-        ]
+        checks = self.inspection_checks
         if not checks and self.comparison and self.comparison.criteria:
             names = self.comparison.materials
             materials = ", ".join(
@@ -130,9 +156,16 @@ class Conditions:
                 "실측 때 기존 벽지의 종류와 상태를 보고 덧바를 수 있는지 알려 주세요.",
             )
         if not checks:
-            return () if any(value is False for _, value, _, _ in symptoms) else None
+            return (
+                ()
+                if any(
+                    value is False
+                    for value in (self.lifting, self.mold, self.water_mark, self.observed_moisture)
+                )
+                else None
+            )
         return (
-            f"실측 때 {' 그리고 '.join(checks)} 확인해 주세요. 의심되는 부분은 사진으로 보내 드릴게요.",
+            f"실측 때 {', '.join(checks)} 확인해 주세요. 의심되는 부분은 사진으로 보내 드릴게요.",
             "필요한 작업이 있다면 작업 범위와 비용을 견적서에 따로 적어 주세요.",
         )
 
@@ -229,17 +262,25 @@ async def interpret_question(question: str, *, context: str = "") -> Conditions:
         payload["카드 예시"] = examples
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     parsed = await llm.structured("trade", QuestionOutput, [("system", _prompt()), ("user", data)])
-    claims = {
-        claim.field: claim
-        for claim in parsed.facts
-        if (quote := claim.quote.strip())
-        and (quote in question or (claim.field != "inspection_location" and quote in context))
-    }
+    # 확인 중인 AI 질문은 증상의 관찰 근거가 아니다.
+    observed_context = context.partition("\n확인 중인 질문:")[0]
+    claims = {}
+    for claim in parsed.facts:
+        quote = claim.quote.strip()
+        if not quote:
+            continue
+        if quote not in question:
+            if claim.field == "inspection_location" or quote not in observed_context:
+                continue
+            previous = claims.get(claim.field)
+            if previous is not None and previous.quote.strip() in question:
+                continue
+        claims[claim.field] = claim
     facts = {field: claim.value for field, claim in claims.items()}
     groups: dict[str, tuple[bool | Literal["uncertain"], bool]] = {}
     for group in parsed.symptom_groups:
         quote = group.quote.strip()
-        if not quote or (quote not in question and quote not in context):
+        if not quote or (quote not in question and quote not in observed_context):
             continue
         current = quote in question
         for symptom in group.symptoms:

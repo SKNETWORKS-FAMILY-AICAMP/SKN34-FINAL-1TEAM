@@ -122,10 +122,18 @@ def _guidance_lines(conditions: Conditions) -> list[str]:
         lines.append("시공 범위에서 천장을 제외한다고 업체에 전달해 주세요.")
     elif conditions.ceiling_included:
         lines.append("시공 범위에 천장도 포함한다고 업체에 전달해 주세요.")
-    if "lifting" in conditions.uncertain:
-        lines.append("벽지 이음매나 모서리가 벽에서 벌어진 곳이 있는지 눈으로 살펴보세요.")
-    if conditions.uncertain & {"mold", "water_mark", "moisture"}:
-        lines.append("벽지에 얼룩이나 곰팡이 흔적이 보이는지 살펴보세요.")
+    if not conditions.inspection_area:
+        if "lifting" in conditions.uncertain:
+            lines.append("벽지 이음매나 모서리가 벽에서 벌어진 곳이 있는지 눈으로 살펴보세요.")
+        if "mold" in conditions.uncertain:
+            signs = "얼룩이나 곰팡이 흔적" if conditions.water_mark is not False else "곰팡이 흔적"
+            lines.append(f"벽지에 {signs}이 보이는지 살펴보세요.")
+        elif "water_mark" in conditions.uncertain:
+            lines.append("벽지에 물자국이 보이는지 살펴보세요.")
+        if "moisture" in conditions.uncertain:
+            lines.append(
+                "벽지 뒤쪽에 습기가 남아 있는지는 실측 때 업체에 확인해 달라고 요청하세요."
+            )
     if conditions.uncertain:
         lines.append("의심되는 부분은 사진으로 남겨 실측 때 업체에 보여 주세요.")
     return lines
@@ -276,25 +284,21 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
     else:
         lines = ["벽지 상태만으로 원인을 단정하기 어려워요."]
         if task.slot == "dobae.mold" and conditions.inspection_location:
+            area = conditions.inspection_area
             lines.append(
-                "들뜬 부분과 맞닿은 벽지 가장자리, 벽 모서리나 창틀 주변을 살펴보세요. "
+                (f"{area}과 맞닿은 " if area else "")
+                + "벽지 가장자리, 벽 모서리나 창틀 주변을 살펴보세요. "
                 "검거나 초록색 점, 누렇게 번진 물자국이 보이면 사진을 찍어 실측 때 보여 주세요."
             )
-        elif (
-            conditions.moisture
-            or task.slot
-            or (conditions.mold is False and conditions.water_mark is False)
-        ):
-            area = (
-                "들뜬 곳이나 물자국 주변"
-                if conditions.water_mark is not False
-                else "들뜬 곳"
-                if conditions.lifting
-                else "해당 부분"
-            )
+        if conditions.inspection_checks:
             lines.append(
-                f"새 벽지로 덮기 전에 {area}에 습기가 남아 있는지,"
-                " 바탕이 손상됐는지 실측 때 확인해 주세요."
+                f"새 벽지로 덮기 전에 {', '.join(conditions.inspection_checks)} "
+                "실측 때 업체에 확인해 달라고 요청하세요."
+            )
+        elif task.slot or conditions.moisture:
+            lines.append(
+                "새 벽지로 덮기 전에 해당 부분과 주변 벽지에 습기가 남아 있는지, "
+                "누수·결로 가능성과 벽지 뒤쪽 바탕 손상 여부를 실측 때 업체에 확인해 달라고 요청하세요."
             )
 
     # 증상만 주어진 경우에는 원인 설명 발췌 대신 현장에서 확인할 조건을 전달한다.
