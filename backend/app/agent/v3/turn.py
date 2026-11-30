@@ -5,6 +5,7 @@ DB · HTTP를 모른다: 프로젝트 사실(ProjectFacts)과 지식(KB)은 chat
 돌려주는 waiting은 되물은 담당의 칸(다음 턴의 짧은 답을 그 담당이 받게). 저장은 chat.service가 한다.
 """
 
+import asyncio
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
@@ -88,6 +89,10 @@ async def _llm(part: Part, kb: KB, question: str) -> tuple[Part, list[str]]:
         part.ask = None
     out = []
     for sec in part.sections:
+        if sec.route == "trade" and sec.trade == "mokgong" and sec.source == "llm":
+            # 목공 하위 상담에서 검증한 답변과 출처는 다시 생성하지 않는다.
+            out.append(sec)
+            continue
         if sec.route == "trade" and sec.trade in interpreted:
             if sec.trade not in failed or sec.source not in ("card", "extract"):
                 out.append(sec)
@@ -393,9 +398,20 @@ async def run_turn(
         if g.candidates:
             part.cards.append(UiCard(kind="choices", title="궁금한 것", choices=g.candidates))
     elif g.route == "multi":
-        part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
+        if ctx.mode == "llm" and any(
+            subtask.route == "trade" and "mokgong" in subtask.trades for subtask in tasks
+        ):
+            part, names, failed_parts = await asyncio.to_thread(
+                orchestrator.run, task, kb, tasks=tasks
+            )
+        else:
+            part, names, failed_parts = orchestrator.run(task, kb, tasks=tasks)
     else:
-        part = orchestrator.AGENTS[g.route](task, kb)
+        runner = orchestrator.AGENTS[g.route]
+        if ctx.mode == "llm" and g.route == "trade" and "mokgong" in task.trades:
+            part = await asyncio.to_thread(runner, task, kb)
+        else:
+            part = runner(task, kb)
     routes: list[str] = []
     prompts: list[str] = []
     leak = ""  # 지시문 누출 검사에 쓸 지시문
