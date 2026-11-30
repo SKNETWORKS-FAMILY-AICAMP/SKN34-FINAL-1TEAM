@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import threading
 from datetime import date
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -87,15 +86,28 @@ def test_real_orchestrator_trade_agent_reaches_registered_wood_run_assigned(
 def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    if not Path(agent.__file__).with_name("source_policy.json").is_file():
-        pytest.skip("별도 공급하는 목공 비공개 자료가 필요합니다")
-    """실제 async turn이 작업 스레드에서 실행하고 검토된 답을 다시 쓰지 않는다."""
+    """실제 등록 경로를 작업 스레드에서 실행하고 검토된 답을 다시 쓰지 않는다."""
     kb = repo_kb()
     main_thread = threading.get_ident()
+    runtime_threads: list[int] = []
     engine_threads: list[int] = []
     prepared_requests: list[WoodAssignedRequest] = []
     rewrite_calls: list[object] = []
     prepared = object()
+    runtime_kb = object()
+    runtime_model = object()
+    runtime_search = object()
+    runtime_options = object()
+    runtime = agent._Runtime(
+        kb=runtime_kb,
+        model=runtime_model,
+        search=runtime_search,
+        options=runtime_options,
+    )
+
+    def build_runtime_stub():
+        runtime_threads.append(threading.get_ident())
+        return runtime
 
     claim_text = "목공 자재는 사용 위치와 바탕 상태에 맞춰 골라야 합니다."
     evidence_id = "claim:mokgong.prep.base-condition@1:answer:0"
@@ -134,14 +146,18 @@ def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output
     monkeypatch.setattr(settings, "jev_enabled", False)
 
     async def prepare_stub(request, *, model, options):
+        assert model is runtime_model
+        assert options is runtime_options
         engine_threads.append(threading.get_ident())
         prepared_requests.append(request)
         return prepared
 
     async def consult_stub(received_prepared, *, kb, model, search, options):
         assert received_prepared is prepared
-        assert type(kb).__name__ == "R22Index"
-        assert type(search).__name__ == "R24Search"
+        assert kb is runtime_kb
+        assert model is runtime_model
+        assert search is runtime_search
+        assert options is runtime_options
         engine_threads.append(threading.get_ident())
         return output
 
@@ -149,9 +165,13 @@ def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output
         rewrite_calls.append((args, kwargs))
         raise AssertionError("검토가 끝난 목공 답변은 다시 쓰면 안 됩니다")
 
+    monkeypatch.setattr(agent, "_build_runtime", build_runtime_stub)
     monkeypatch.setattr(subordinate, "prepare_assigned_wood", prepare_stub)
     monkeypatch.setattr(subordinate, "consult_assigned_wood", consult_stub)
     monkeypatch.setattr(turn.llm_mode, "rewrite", unexpected_rewrite)
+
+    assert orchestrator.AGENTS["trade"] is trade_agent.run
+    assert registered()["mokgong"].run is agent.run
 
     result = asyncio.run(
         run_turn(
@@ -165,7 +185,9 @@ def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output
     assert len(prepared_requests) == 1
     assert prepared_requests[0].assigned_trade == "mokgong"
     assert prepared_requests[0].assigned_question == QUESTION
-    assert engine_threads and all(thread_id != main_thread for thread_id in engine_threads)
+    assert len(runtime_threads) == 1
+    assert runtime_threads[0] != main_thread
+    assert engine_threads and all(thread_id == runtime_threads[0] for thread_id in engine_threads)
     assert rewrite_calls == []
     assert len(result.answer.sections) == 1
     section = result.answer.sections[0]
