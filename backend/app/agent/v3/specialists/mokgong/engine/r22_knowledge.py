@@ -23,9 +23,9 @@ from .index import ROOT, Record, canonical, digest
 from .schemas import EvidenceItem, EvidenceMatch, QuestionPlan, Subquestion
 
 VERSION = "mokgong-r22-reviewed-overlay-v1"
-MANIFEST_SHA256 = "af78b1e12433a8b69c8f13a00cdeecd3ad8b6a7bc123e2dfb953b6db875e778f"
-RECEIPTS_SHA256 = "965709bc86faa15b41536a440f5d5d2a9cbf54a4faead0218966e97e92dbcca2"
-PRIOR_FINGERPRINT = "0909e2e12f79ea4f1eb6c8bef61d9bc2a8829d99914d41907d64aa6515fd250d"
+MANIFEST_SHA256 = "37091dfc6a5c65293b8e3d431b5f910606fe41770e19bd286677e196030225eb"
+RECEIPTS_SHA256 = "6518db0a1f1f55579ce13623bb904d834880a3f78af8c8873a29f99956659ca0"
+PRIOR_FINGERPRINT = "30102bcb768bcf0a725d38544e2d12fa72590c168bcec032382b4552e4d471ad"
 DATA = prior_policy.DATA
 MANIFEST_FILE = DATA / "r22_official_manifest.json"
 RECEIPTS_FILE = DATA / "r22_official_receipts.json"

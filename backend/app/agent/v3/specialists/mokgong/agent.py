@@ -17,12 +17,12 @@ from app.agent.v3.schemas import Section, Sentence
 logger = logging.getLogger(__name__)
 
 _APPROVED_CACHE_SHA256 = "8956f38ceaae4a65343a39173c878f095c38cac2ae704d689246127dbbc3c2a5"
-_APPROVED_INDEX_FINGERPRINT = "836c091aabda4394bc71f8b98c0fdedee49ce09c4868ecbce7c9c2b70b76cf06"
+_APPROVED_INDEX_FINGERPRINT = "76e5f780577654c6e3a53e2f4c47cf1cee7b1874b7e269770852906c4336a0f5"
 _EXPECTED_EMBEDDING_MODEL = "text-embedding-3-small"
 _EXPECTED_CACHE_COVERAGE = {"total": 2182, "available": 2182}
 _APPROVED_ASSET_HASHES = {
-    "index_source": "c57253a2ed76574736a6369eb5e93f970d14307902243b4c233345356c39863d",
-    "source_policy_py": "db3ae758fd7c4582d10d43949c228463ea11535245a84240a11c5b484c709536",
+    "index_source": "917ddd51f30e76333bf91a3271156d3b61a3c6679d9a85e8397e668882c70311",
+    "source_policy_py": "850e9fc1ac444241e81365f5def406e18fb827cbe4426fded1c5a551b8441350",
     "verified_rag_csv": "1dccbae7b95b3066de4c7fa37408dc4d0a6d9c4dd514806474c785601bc15024",
     "source_policy": "d9ab1d96cb112764288b362a25e31f3cc69bf5af86e61e3c75f0da0ba113b17a",
     "source_metadata": "0618c195eff7cf5905ec427f515ce93f6d5498216eab1aacd8c16ce35777bf05",

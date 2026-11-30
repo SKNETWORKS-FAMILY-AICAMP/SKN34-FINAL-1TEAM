@@ -449,8 +449,18 @@ async def run_turn(
     )  # fmt: skip
     ans = check.final(ans, prompt=leak or None)
     interpretation = kb.interpretations.get((part.trade, task.search_text)) if part.trade else None
+    vendor_request = getattr(interpretation, "vendor_request", None)
+    if (
+        vendor_request is None
+        and ctx.mode == "llm"
+        and any(
+            sec.route == "trade" and sec.trade == "mokgong" and sec.source == "llm"
+            for sec in part.sections
+        )
+    ):
+        vendor_request = ()
     ans = house.shape(
-        ans, task, part.trade, vendor_request=getattr(interpretation, "vendor_request", None)
+        ans, task, part.trade, vendor_request=vendor_request
     )  # 결론 한 줄 · 이 집 견적서 카드 · 업체에 요청할 말
     new_wait = None
     if ans.ask is not None:

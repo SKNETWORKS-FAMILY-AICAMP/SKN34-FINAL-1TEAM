@@ -87,6 +87,7 @@ def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """실제 등록 경로를 작업 스레드에서 실행하고 검토된 답을 다시 쓰지 않는다."""
+    question = "목공 걸레받이 자재를 고를 때 무엇을 확인해야 하나요?"
     kb = repo_kb()
     main_thread = threading.get_ident()
     runtime_threads: list[int] = []
@@ -175,7 +176,7 @@ def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output
 
     result = asyncio.run(
         run_turn(
-            QUESTION,
+            question,
             _context(),
             kb=kb,
             button=Button(route="trade", trade="mokgong"),
@@ -184,7 +185,7 @@ def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output
 
     assert len(prepared_requests) == 1
     assert prepared_requests[0].assigned_trade == "mokgong"
-    assert prepared_requests[0].assigned_question == QUESTION
+    assert prepared_requests[0].assigned_question == question
     assert len(runtime_threads) == 1
     assert runtime_threads[0] != main_thread
     assert engine_threads and all(thread_id == runtime_threads[0] for thread_id in engine_threads)
@@ -202,6 +203,7 @@ def test_run_turn_offloads_real_registered_adapter_and_preserves_reviewed_output
     assert section.sources[0]["ref"] == evidence_id
     assert section.sources[0]["applicability"] == "목공 자재 선택 전 확인"
     assert result.answer.trace.chunks == [evidence_id]
+    assert result.answer.vendor == []
 
 
 def test_request_adapter_preserves_original_root_offsets() -> None:
