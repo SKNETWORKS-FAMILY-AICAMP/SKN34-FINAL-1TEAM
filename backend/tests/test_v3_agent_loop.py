@@ -152,12 +152,12 @@ def test_llm_error_returns_none(monkeypatch):
 
 
 def test_tool_exception_becomes_error_text_and_loop_goes_on(monkeypatch):
-    from app.agent.v3.specialists.floor import tools
+    from app.agent.v3 import agent_desk
 
     def broken(args, task, kb, st):
         raise RuntimeError("x")
 
-    monkeypatch.setitem(tools.RUN, "project_facts", (broken, set()))
+    monkeypatch.setitem(agent_desk.RUN, "project_facts", (broken, set()))
 
     def answer(m):
         tool = [x for x in m if x["role"] == "tool"]

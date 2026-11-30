@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -35,14 +36,19 @@ def with_survey(part: Part) -> Part:
 
 
 async def loop(task: Task, kb: KB, free: Part) -> Result:
-    from app.agent.v3 import agent_loop
-    from app.agent.v3.specialists.floor import tools
+    from app.agent.v3 import agent_desk, agent_loop
+    from app.agent.v3.specialists.floor import desk
 
-    box = agent_loop.Toolbox(
-        defs=tools.defs(), call=tools.call, state=tools.State, scope=tools.scope
-    )
-    return await agent_loop.run(task, kb, free, box)
+    return await agent_loop.run(task, kb, free, agent_desk.toolbox(desk.FLOOR))
 
 
 async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
+    from app.agent.v3 import trade_agent
+    from app.agent.v3.specialists import registered
+    from app.agent.v3.specialists.floor import desk
+
+    tile = registered().get("tile")
+    if desk.tile_only(task) and tile is not None and tile.run_llm is not None:
+        task = replace(task, trades=["tile", *(t for t in task.trades if t != "tile")])
+        return await tile.run_llm(task, kb, trade_agent.run(task, kb))
     return (await loop(task, kb, free)).part

@@ -400,13 +400,14 @@ async def run_turn(
     prompts: list[str] = []
     leak = ""  # 지시문 누출 검사에 쓸 지시문
     sp = registered().get(task.trades[0]) if g.route == "trade" and task.trades else None
-    if ctx.mode == "llm" and sp is not None and sp.run_llm is not None:
+    loop = sp is not None and sp.run_llm is not None and (sp.takes is None or sp.takes(task))
+    if ctx.mode == "llm" and loop:
         # 공종 판단 루프(agent_loop). 실패하면 규칙 흐름 답 그대로(다시 쓰기 안 함)
         new = await sp.run_llm(task, kb, part)
         if new is not None:
             part = new
             prompts = [agent_loop.VERSION, agent_verify.VERSION]
-            leak = agent_loop.system(task.trades[0])
+            leak = agent_loop.system(new.trade or task.trades[0])  # 바닥이 타일로 넘겼을 수 있어요
     elif ctx.mode == "llm" and g.route in ("guide", "trade", "multi"):
         part, routes = await _llm(part, kb, masked)
         for (code, _), result in kb.interpretations.items():

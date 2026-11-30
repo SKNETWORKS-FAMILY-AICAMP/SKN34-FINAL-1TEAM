@@ -15,11 +15,16 @@ CARDS = 2  # 같이 보일 답 카드 수
 CARD_MIN = 0.3  # 카드 열쇠 질문과의 점수. 쓸지는 LLM이 고르므로 바로 답하는 기준(0.55)보다 낮아요
 
 
-def retrieve(kb: KB, question: str, asked: str | None = None) -> Result:
-    """asked: 고객의 원래 질문. 검색어를 LLM이 만들어도 출처 제한(법 · 안전 · 금액)은 이 글로 본다."""
-    return search3.search(
-        kb.ix, question, trades=["floor"], tags=kb.tags, k=K, policy_text=asked or None
-    )
+def retrieve(kb: KB, question: str) -> Result:
+    return search3.search(kb.ix, question, trades=["floor"], tags=kb.tags, k=K)
+
+
+def search(kb: KB, query: str, asked: str) -> Result:
+    """담당 검색. LLM이 만든 검색어로 찾되 출처 제한(법 · 안전 · 금액)은 고객의 원래 질문(asked)으로 본다."""
+    from app.agent.v3.agent_desk import WIDE, own_first  # 공종 폴더를 먼저 읽어 늦게 불러요
+
+    res = search3.search(kb.ix, query, trades=["floor"], tags=kb.tags, k=WIDE, policy_text=asked)
+    return own_first(kb, res, ("floor",))
 
 
 def find_cards(kb: KB, question: str, refs: list[str], asked: str = "") -> list[cards.AnswerCard]:

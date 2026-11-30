@@ -1,4 +1,4 @@
-"""바닥 에이전트 도구(specialists/floor/tools.py): 칸 검사 · 결과 모양 · 가림. DB · LLM 호출 없이 검증한다."""
+"""공종 담당 도구(agent_desk)와 바닥 범위 검사(specialists/floor/tools.py): 칸 검사 · 결과 모양 · 가림. DB · LLM 호출 없이 검증한다."""
 
 import json
 import uuid
@@ -6,6 +6,7 @@ from datetime import date
 
 from v3_kb import repo_kb
 
+from app.agent.v3 import agent_desk
 from app.agent.v3.answer import Task
 from app.agent.v3.schemas import (
     PlanBlockFact,
@@ -15,7 +16,7 @@ from app.agent.v3.schemas import (
     StandardLineFact,
     TurnContext,
 )
-from app.agent.v3.specialists.floor import retrieval, tools
+from app.agent.v3.specialists.floor import desk, retrieval, tools
 
 TODAY = date(2026, 11, 26)
 
@@ -25,21 +26,25 @@ def _task(text="강마루랑 강화마루 차이가 뭐예요?", facts=None, **k
     return Task(text=text, route="trade", trades=["floor"], policy=[], ctx=ctx, facts=facts, **kw)
 
 
+def _state(which=desk.FLOOR):
+    return agent_desk.State(which)
+
+
 def _call(name, args, task=None, st=None):
-    st = st or tools.State()
-    out = tools.call(name, args, task or _task(), repo_kb(), st)
+    st = st or _state()
+    out = agent_desk.call(name, args, task or _task(), repo_kb(), st)
     return out, json.loads(out.content), st
 
 
 def test_defs_match_runners_and_close_extra_fields():
-    names = [d["name"] for d in tools.defs()]
-    assert names == list(tools.RUN)
-    for d in tools.defs():
+    names = [d["name"] for d in agent_desk.defs(desk.FLOOR)]
+    assert names == list(agent_desk.RUN)
+    for d in agent_desk.defs(desk.FLOOR):
         assert d["parameters"]["additionalProperties"] is False
         assert "project_id" not in json.dumps(d) and "user_id" not in json.dumps(d)
-    ask = next(d for d in tools.defs() if d["name"] == "ask_customer")
+    ask = next(d for d in agent_desk.defs(desk.FLOOR) if d["name"] == "ask_customer")
     assert ask["parameters"]["properties"]["slot"]["enum"][0] == "floor.kind"
-    hand = next(d for d in tools.defs() if d["name"] == "handoff")
+    hand = next(d for d in agent_desk.defs(desk.FLOOR) if d["name"] == "handoff")
     assert "floor" not in hand["parameters"]["properties"]["trade"]["enum"]
     assert "tile" in hand["parameters"]["properties"]["trade"]["enum"]
 
@@ -56,10 +61,10 @@ def test_unknown_tool_and_extra_fields_are_refused():
 
 def test_search_knowledge_returns_data_with_refs_and_masks():
     out, body, st = _call("search_knowledge", {"query": "강마루 강화마루 차이 010-1234-5678"})
-    assert out.ok and body["note"] == tools.DATA_NOTE
+    assert out.ok and body["note"] == agent_desk.DATA_NOTE
     assert 0 < len(body["data"]) <= 8 + 2  # 조각 8 + 답 카드 2
     assert set(st.hits) | set(st.cards) == {d["ref"] for d in body["data"]}
-    assert all(len(d["text"]) <= tools.HIT_TEXT for d in body["data"])
+    assert all(len(d["text"]) <= agent_desk.HIT_TEXT for d in body["data"])
     assert "010-1234-5678" not in out.content
     out, body, _ = _call("search_knowledge", {"query": "  "})
     assert not out.ok
@@ -81,7 +86,7 @@ def test_project_facts_without_and_with_project():
 
 def test_floor_estimate_has_no_calc_yet():
     _, body, st = _call("floor_estimate", {})
-    assert body["lines"] == tools.NO_CALC and body["plan"] == tools.NO_CALC
+    assert body["lines"] == agent_desk.NO_CALC and body["plan"] == agent_desk.NO_CALC
     assert "order" not in body  # 도배 · 바닥 순서는 계산 엔진에 종류별 순서가 생기면 붙여요
     assert st.calc_refs == []
 
@@ -148,7 +153,7 @@ def test_floor_estimate_twice_keeps_one_calc_ref():
                              unit="평", unit_price=1, amount=1, trade="floor"),
         ]),
     )  # fmt: skip
-    task, st = _task(facts=facts), tools.State()
+    task, st = _task(facts=facts), _state()
     _call("floor_estimate", {}, task, st)
     _call("floor_estimate", {}, task, st)
     assert st.calc_refs == ["standard.lines.floor_kang"]
@@ -162,7 +167,7 @@ def test_handoff_registered_trade_once():
     out, body, st = _call(
         "handoff", {"trade": "tile"}, _task("현관 바닥 타일이랑 거실 마루 같이 해요")
     )
-    assert out.ok and body["trade"] == "타일" and body["note"] == tools.DATA_NOTE
+    assert out.ok and body["trade"] == "타일" and body["note"] == agent_desk.DATA_NOTE
     assert st.handed == "tile" and st.handoff is not None and st.handoff.trade == "tile"
     out, _, _ = _call("handoff", {"trade": "mokgong"}, st=st)
     assert not out.ok  # 한 턴에 한 번
@@ -218,13 +223,13 @@ def test_source_limits_follow_the_customer_question_not_the_llm_query(monkeypatc
 
     monkeypatch.setattr(retrieval.search3, "search", spy)
     q = "강마루 평당 얼마예요?"
-    tools.call("search_knowledge", {"query": "강마루 종류"}, _task(q), repo_kb(), tools.State())
+    agent_desk.call("search_knowledge", {"query": "강마루 종류"}, _task(q), repo_kb(), _state())
     assert seen["policy_text"] == q
 
 
 def test_cards_citing_a_limited_source_are_not_shown(monkeypatch):
     KB, q = repo_kb(), "강마루 평당 얼마예요?"
-    refs = [h.ref for h in retrieval.retrieve(KB, "강마루 종류", q).hits]
+    refs = [h.ref for h in retrieval.search(KB, "강마루 종류", q).hits]
     cards = retrieval.find_cards(KB, "강마루 종류", refs, q)
     assert cards
     kind = KB.ix.by_ref[next(r for r in cards[0].cites() if r in KB.ix.by_ref)].doc.kind

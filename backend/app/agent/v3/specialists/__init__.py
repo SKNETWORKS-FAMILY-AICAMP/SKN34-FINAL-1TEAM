@@ -33,6 +33,8 @@ class Specialist:
     interpret_question: QuestionInterpreter | None = None
     # LLM 켬일 때 판단 루프(agent.py의 run_llm). 규칙 흐름 답을 받아 새 몫이나 None(그대로 씀)을 돌려준다
     run_llm: Callable[[Task, KB, Part], Awaitable[Part | None]] | None = None
+    # 이 턴을 판단 루프가 맡을지(agent.py의 takes). 없으면 늘 맡고, False면 기존 다시 쓰기 흐름으로 간다
+    takes: Callable[[Task], bool] | None = None
 
 
 def _folders(root: Path) -> list[Path]:
@@ -78,6 +80,7 @@ def load_specialists(root: Path, known: Mapping[str, TradeSpec]) -> dict[str, Sp
             vector_query=getattr(retrieval, "vector_query", None),
             run=getattr(agent, "run", None),
             run_llm=getattr(agent, "run_llm", None),
+            takes=getattr(agent, "takes", None),
             prompt_path=prompt if prompt.is_file() else None,
             interpret_question=getattr(agent, "interpret_question", None),
         )
