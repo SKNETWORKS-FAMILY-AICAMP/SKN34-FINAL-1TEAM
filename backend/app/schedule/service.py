@@ -2621,7 +2621,30 @@ async def _done_tab(
     now: datetime,
 ) -> InboxPageOut:
     """끝남 탭: 지난 요청(못 받음 · 기한 지남 · 취소 · 안 옴 · 닫힘, 할 일에 남긴 답 기한 지남 빼고) +
-    끝난 공사(고객 확인 · 자동 끝), 끝난 때 최근 순으로 limit씩 (before 커서)."""
+    끝난 공사(고객 확인 · 자동 끝), 끝난 때 최근 순으로 limit씩 (before 커서).
+    이력 시각은 트랜잭션 시각이라 같은 때에 끝난 줄이 여럿일 수 있다. 쪽 끝의 같은 때 줄은 다음 쪽으로
+    넘기고, 한 쪽이 모두 같은 때면 그때 끝난 줄을 다 줘서 커서가 줄을 건너뛰지 않게 한다."""
+    items = (await _done_rows(s, vendor, today, now, before=before, limit=limit))[:limit]
+    if len(items) < limit:
+        return InboxPageOut(items=items, next_before=None)
+    edge = items[-1].closed_at
+    keep = [r for r in items if r.closed_at != edge]
+    if not keep:
+        keep = await _done_rows(s, vendor, today, now, before=before, limit=None, at=edge)
+    return InboxPageOut(items=keep, next_before=keep[-1].closed_at)
+
+
+async def _done_rows(
+    s: AsyncSession,
+    vendor: User,
+    today: date,
+    now: datetime,
+    *,
+    before: datetime | None,
+    limit: int | None,
+    at: datetime | None = None,
+) -> list[InboxRowOut]:
+    """끝남 줄을 끝난 때 최근 순으로. at이 있으면 그때 끝난 줄만(limit 없이)"""
     last = (
         select(VisitEvent.visit_id, func.max(VisitEvent.at).label("at"))
         .group_by(VisitEvent.visit_id)
@@ -2634,23 +2657,27 @@ async def _done_tab(
     )
     if before is not None:
         vq = vq.where(last.c.at < before)
-    vpairs = list(
-        (await s.execute(vq.order_by(last.c.at.desc(), Visit.id.desc()).limit(limit))).all()
-    )
-    at = (
+    if at is not None:
+        vq = vq.where(last.c.at == at)
+    vq = vq.order_by(last.c.at.desc(), Visit.id.desc())
+    vpairs = list((await s.execute(vq if limit is None else vq.limit(limit))).all())
+    done = (
         select(DealEvent.deal_id, func.max(DealEvent.at).label("at"))
         .where(DealEvent.to_status == "done")
         .group_by(DealEvent.deal_id)
         .subquery()
     )
     q = (
-        select(Deal, at.c.at)
-        .join(at, at.c.deal_id == Deal.id)
+        select(Deal, done.c.at)
+        .join(done, done.c.deal_id == Deal.id)
         .where(Deal.vendor_id == vendor.id, Deal.status == "done")
     )
     if before is not None:
-        q = q.where(at.c.at < before)
-    pairs = list((await s.execute(q.order_by(at.c.at.desc()).limit(limit))).all())
+        q = q.where(done.c.at < before)
+    if at is not None:
+        q = q.where(done.c.at == at)
+    q = q.order_by(done.c.at.desc(), Deal.id.desc())
+    pairs = list((await s.execute(q if limit is None else q.limit(limit))).all())
     fx = await inbox.facts(s, [v for v, _ in vpairs])
     deal_rows = await _deal_rows(s, [d for d, _ in pairs], today, now)
     items = [InboxRowOut(**inbox.row(fx[v.id], now, today)) for v, _ in vpairs] + [
@@ -2659,9 +2686,7 @@ async def _done_tab(
         if d.id in deal_rows
     ]
     items.sort(key=lambda r: r.closed_at, reverse=True)
-    items = items[:limit]
-    more = len(items) == limit
-    return InboxPageOut(items=items, next_before=items[-1].closed_at if more else None)
+    return items
 
 
 # ---- 내 공사 한눈에 · 목록 · 서류: visit · quote · project 공개 함수로 모은다. 단계 판정은 calc ----

@@ -17,4 +17,3 @@ export default async function VendorHome({ searchParams }: { searchParams: Promi
   }
   return renderVendorHome(sp, false);
 }
-

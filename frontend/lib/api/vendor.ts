@@ -3,6 +3,7 @@
 // 금액 · 수량 · 날짜 · 기한은 API(계산 엔진) 값을 그대로 넘기고, 화면은 모양만 바꿔요.
 import { redirect } from "next/navigation";
 import { serverGet, type Schemas as S } from "@/lib/backend/server";
+import { followCursor } from "./cursor";
 import { dateSeoul } from "@/lib/format";
 import { MOCK } from "@/lib/mock/v3c/mode";
 import { mockVendorSession } from "@/lib/mock/v3c/session";
@@ -114,6 +115,15 @@ export async function listVendorVisits(tab: InboxTab, sort?: InboxSort): Promise
   }
   const qs = new URLSearchParams({ tab });
   if (sort) qs.set("sort", sort);
+  if (tab === "done") {
+    // 끝남은 API가 before 커서로 limit씩 줘요. 표가 쪽을 나누도록 끝까지 모아요(#268)
+    qs.set("limit", "50");
+    const items = await followCursor(
+      (before) => serverGet<VendorInboxPage>(`/vendor/visits?${qs.toString()}${before ? `&before=${encodeURIComponent(before)}` : ""}`),
+      (r) => r.deal_id ?? r.id,
+    );
+    return { items, next_before: null };
+  }
   return (await serverGet<VendorInboxPage>(`/vendor/visits?${qs.toString()}`)) ?? EMPTY_PAGE;
 }
 /** 탭별 수. 예시 모드 ?mock=first는 받은 요청이 없는 승인 첫날이에요 */
