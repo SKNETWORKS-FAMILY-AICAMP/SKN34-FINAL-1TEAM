@@ -2,7 +2,7 @@
 
 - 깊이는 'knowledge'예요. 계산 엔진에 바닥 항목이 생기면 'deep' · calc=True로 올려요.
 - 되묻기 칸은 고객이 단추로 고른 값만 쓰고 에이전트는 저장하지 않아요(바닥 되묻기 도구가 물어요).
-- 정해 둔 글(주의 · 칸 질문 · 단추)에는 숫자를 쓰지 않아요.
+- 정해 둔 글(주의 · 칸 질문 · 단추)에는 금액 · 기간 숫자를 쓰지 않아요. 장판 두께 이름은 견적서처럼 T로 써요.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def build(spec_type: type[TradeSpec], slot_type: type[Slot]) -> TradeSpec:
         slots=(
             slot_type(
                 "floor.kind",
-                "바닥재는 어떤 걸로 생각하세요?",
+                "바닥은 무엇으로 깔까요?",
                 ("마루", "장판", "데코타일", "아직 몰라요"),
             ),
             slot_type(
@@ -48,8 +48,8 @@ def build(spec_type: type[TradeSpec], slot_type: type[Slot]) -> TradeSpec:
             ),
             slot_type(
                 "floor.sheet_thick",
-                "장판 두께는 어느 쪽으로 보세요?",
-                ("얇은 장판", "보통 두께", "두꺼운 쿠션 장판", "아직 몰라요"),
+                "장판은 어느 두께로 볼까요?",
+                ("얇은 편(2.2T)", "보통(3T 안팎)", "두꺼운 쿠션(4.5~5T)", "아직 몰라요"),
             ),
             slot_type(
                 "floor.existing",
@@ -59,7 +59,7 @@ def build(spec_type: type[TradeSpec], slot_type: type[Slot]) -> TradeSpec:
             slot_type(
                 "floor.remove",
                 "기존 바닥은 걷어내고 새로 까세요?",
-                ("걷어내요", "위에 덧대요", "아직 몰라요"),
+                ("걷어내요", "기존 바닥 위에 깔아요", "아직 몰라요"),
             ),
             slot_type(
                 "floor.baseboard",

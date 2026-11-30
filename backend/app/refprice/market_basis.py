@@ -8,11 +8,14 @@
 from decimal import Decimal
 
 from app.calc import market_quote
-from app.refprice import market_book
+from app.refprice import floor_book, market_book
 from app.refprice.book import MOKGONG_2026H2
 
 BOOK = market_quote.Book(
-    market_book.VERSION, market_book.QUOTES, market_book.ITEMS, market_book.COEF
+    market_book.VERSION,
+    market_book.QUOTES,
+    {**market_book.ITEMS, **floor_book.ITEMS},
+    {**market_book.COEF, **floor_book.COEF},
 )
 
 # 고객이 고른 목공 할 곳 → 시장 단가 목공 선택 항목(몰딩 · 걸레받이는 기본 줄에 늘 있어요)

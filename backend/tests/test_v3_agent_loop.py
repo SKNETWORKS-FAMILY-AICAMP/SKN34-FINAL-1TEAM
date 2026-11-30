@@ -4,6 +4,7 @@ import asyncio
 import json
 import uuid
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from v3_kb import repo_kb
@@ -11,9 +12,11 @@ from v3_kb import repo_kb
 from app.agent import llm
 from app.agent.v3 import agent_loop, trade_agent, turn
 from app.agent.v3.answer import Task
-from app.agent.v3.schemas import TurnContext
+from app.agent.v3.schemas import ProjectFacts, TurnContext
 from app.agent.v3.specialists import registered
 from app.agent.v3.specialists.floor import agent as floor_agent
+from app.agent.v3.specialists.floor import price
+from app.chat.tools import floor_facts
 
 TODAY = date(2026, 11, 26)
 Q = "강마루랑 강화마루 차이가 뭐예요?"
@@ -314,6 +317,8 @@ def test_unasked_out_of_scope_sentence_is_only_dropped(monkeypatch):
 def _price_task():
     task = _task("강마루 시공하면 평당 얼마 정도 해요?")
     task.policy = ["price"]
+    floor = floor_facts(Decimal("84.9"), "exclusive")
+    task.facts = ProjectFacts(area_m2=84.9, area_basis="exclusive", floor=floor)
     return task
 
 
@@ -323,12 +328,12 @@ def test_agent_answer_comes_first_and_missing_notice_goes_after(monkeypatch):
 
     script = Script([_reply(calls=[_call("search_knowledge", {"query": "강마루 시공비"})]), answer])
     res, free = _run(_price_task(), script, monkeypatch)
-    note = free.sections[0].sentences[0].text
+    note = free.sections[0].sentences[-1].text
     assert free.sections[0].source == "template" and "견적서" in note
     assert "꼭 알릴 것" in script.seen[0][0]["content"] and note in script.seen[0][0]["content"]
     first, last = res.part.sections[0], res.part.sections[-1]
     assert first.source == "llm" and first.title == "[바닥]"  # 첫 묶음이 에이전트 답
-    assert last.source == "template" and last.title == "" and last.sentences[0].text == note
+    assert last.source == "template" and last.title == "" and last.sentences[-1].text == note
 
 
 def test_notice_already_in_agent_answer_is_not_repeated(monkeypatch):
@@ -342,14 +347,16 @@ def test_notice_already_in_agent_answer_is_not_repeated(monkeypatch):
 
     script = Script([_reply(calls=[_call("search_knowledge", {"query": "강마루 시공비"})]), answer])
     res, _ = _run(_price_task(), script, monkeypatch)
-    assert [s.source for s in res.part.sections] == ["llm"]  # 뜻이 이미 있으니 고지를 덧붙이지 않음
+    # 뜻이 이미 있으니 그 고지는 덧붙이지 않음
+    tail = [x.text for s in res.part.sections if s.source == "template" for x in s.sentences]
+    assert price.CHECK not in tail and price.LEFT_OUT in tail
 
 
 def test_ask_comes_before_notice(monkeypatch):
     script = Script([_reply(calls=[_call("ask_customer", {"slot": "floor.kind"})])])
     res, _ = _run(_price_task(), script, monkeypatch)
     assert res.part.sections[0].sentences[0].text == res.part.ask.question
-    assert "견적서" in res.part.sections[-1].sentences[0].text
+    assert "견적서" in res.part.sections[-1].sentences[-1].text
 
 
 def test_answer_reusing_question_words_is_grounded():

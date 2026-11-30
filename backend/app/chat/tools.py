@@ -12,12 +12,14 @@
 import uuid
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.v3.schemas import (
     EstimateFacts,
+    FloorQuoteFact,
     PlanBlockFact,
     PlanFacts,
     ProjectFacts,
@@ -68,6 +70,7 @@ async def project_facts(
         start_wish=p.when.start if p.when else None,
     )
     facts.standard = await _standard(s, user, project_id)
+    facts.floor = floor_facts(p.size.m2, p.size.basis)
     facts.plan = await _plan(s, user, project_id, today)
     facts.visit_draft = await _visit_draft(s, user, project_id, today)
     picked = await _visit_pick(s, user, project_id, ids)
@@ -142,6 +145,36 @@ async def _standard(s: AsyncSession, user: User, project_id: uuid.UUID) -> Stand
         if ln.state in STATES
     ]
     return StandardFacts(total=st.total, supply=st.supply, vat=st.vat, lines=lines)
+
+
+def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQuoteFact]:
+    """면적을 알면 강마루 · 장판 참고 금액(계산 엔진 값 그대로). 공사에 바닥을 안 골랐어도 상담에 써요."""
+    from app.quote import service as quote_service
+
+    if area_m2 is None or area_m2 <= 0:
+        return []
+    return [
+        FloorQuoteFact(
+            key=key,
+            name=name,
+            total=q.total,
+            note=f"집 전체 바닥(욕실 · 현관 · 발코니 빼고) · {note} · 부가세 포함 · 시장 단가 참고 금액",
+            lines=[
+                StandardLineFact(
+                    key=ln.item,
+                    name=ln.name,
+                    state="included",
+                    qty=float(ln.qty),
+                    unit=ln.unit,
+                    unit_price=ln.unit_price,
+                    amount=ln.amount,
+                    trade="floor",
+                )
+                for ln in q.trades[0].lines
+            ],
+        )
+        for key, name, q, note in quote_service.floor_quotes(area_m2, area_basis or "supply")
+    ]
 
 
 def market_facts(q: market_quote.Quote) -> StandardFacts:

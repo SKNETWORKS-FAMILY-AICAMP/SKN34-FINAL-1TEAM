@@ -142,7 +142,7 @@ def test_out_of_scope_and_knowledge_trade_calc_requests():
     assert a.trace.route == "out_of_scope" and not a.trace.cards
     b = turn("욕실 리모델링 견적 금액을 바로 뽑아 주세요").answer
     assert b.trace.route == "out_of_scope"
-    assert "도배 · 목공만 금액을 계산해요" in words(b) and "욕실" in words(b)
+    assert "바닥(강마루 · 장판)만 금액을 계산해요" in words(b) and "욕실" in words(b)
 
 
 def test_price_uses_calc_box_not_text_numbers():

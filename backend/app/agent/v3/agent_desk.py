@@ -49,6 +49,7 @@ class Desk:
     hint: str = ""  # 검색어 예시
     others: str = ""  # 맡길 공종 예시
     scope: Callable[..., str | None] | None = None
+    estimate: Callable[[Task, dict[str, str]], dict | None] | None = None  # 계산 값 고르기
 
 
 def own_first(kb: KB, res: Result, own: tuple[str, ...]) -> Result:
@@ -94,14 +95,16 @@ def defs(desk: Desk) -> list[dict]:
         },
         {
             "name": "project_facts",
-            "description": "이 공사 정보(면적 · 기준 · 거주 · 시작 희망일 · 공정 · 고객이 고른 바닥 칸)를 읽는다. "
+            "description": "이 공사 정보(면적 · 기준 · 거주 · 시작 희망일 · 공정 · "
+            f"고객이 고른 {desk.name} 칸)를 읽는다. "
             "'우리 집' · 평수 · 일정처럼 이 공사 이야기일 때 쓴다. 일반 설명 질문에는 쓰지 않는다.",
             "parameters": none,
         },
         {
             "name": "floor_estimate",
-            "description": "계산 엔진 값(표준견적서 바닥 줄 · 공정표 바닥 블록)을 읽는다. "
-            "금액 · 기간을 물을 때 쓴다. 값이 '아직 계산이 없어요'면 금액 · 기간 숫자를 말하지 않는다.",
+            "description": "계산 엔진 값(강마루 · 장판 참고 금액 · 공정표 바닥 블록)을 읽는다. "
+            "금액 · 기간을 물을 때 쓴다. 값이 '아직 계산이 없어요'면 금액 · 기간 숫자를 말하지 않는다. "
+            "say는 꼭 전할 말이고, ask_first가 있으면 금액을 말하지 말고 그 칸부터 되묻는다.",
             "parameters": none,
         },
         {
@@ -217,10 +220,17 @@ def project_facts(args: dict, task: Task, kb: KB, st: State) -> Out:
 
 def floor_estimate(args: dict, task: Task, kb: KB, st: State) -> Out:
     f = task.facts
+    blocks = [b for b in (f.plan.blocks if f and f.plan else []) if b.trade == st.desk.code]
+    plan = [{"start": b.start.isoformat(), "end": b.end.isoformat()} for b in blocks] or NO_CALC
+    if st.desk.estimate is not None:
+        got = st.desk.estimate(task, picked(task, st.desk.code))
+        if got is not None:
+            refs = got.pop("refs")
+            st.calc_refs += [r for r in refs if r not in st.calc_refs]
+            return Out(_json({**got, "plan": plan}))
     lines = [
         ln for ln in (f.standard.lines if f and f.standard else []) if ln.trade == st.desk.code
     ]
-    blocks = [b for b in (f.plan.blocks if f and f.plan else []) if b.trade == st.desk.code]
     out: dict[str, Any] = {
         "lines": [
             {
@@ -234,8 +244,7 @@ def floor_estimate(args: dict, task: Task, kb: KB, st: State) -> Out:
             for ln in lines
         ]
         or NO_CALC,
-        "plan": [{"start": b.start.isoformat(), "end": b.end.isoformat()} for b in blocks]
-        or NO_CALC,
+        "plan": plan,
     }
     for r in out["lines"] if isinstance(out["lines"], list) else []:
         if r["ref"] not in st.calc_refs:  # 두 번 불러도 계산 상자는 한 번

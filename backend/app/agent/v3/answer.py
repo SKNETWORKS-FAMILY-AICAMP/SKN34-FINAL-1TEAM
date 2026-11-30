@@ -389,6 +389,8 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
             if ln.key == key:
                 return line_box(ln)
         return None
+    if ref.startswith("floor."):
+        return floor_box(ref, facts)
     if ref == "plan.range" and facts.plan:
         p = facts.plan
         return CalcBox(
@@ -396,6 +398,20 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
             note=f"{templates.md(p.start)} ~ {templates.md(p.end)}",
         )  # fmt: skip
     return None
+
+
+def floor_box(ref: str, facts: ProjectFacts) -> CalcBox | None:
+    """바닥 참고 금액 상자(floor.<종류>.<줄 | total>). 줄은 이 바닥재 합계에 들어가고,
+    그 합계는 표준견적서 합계에 안 들어가요(글은 price.INTRO가 한 번만 말해요)."""
+    _, key, what = ref.split(".", 2)
+    q = next((q for q in facts.floor if q.key == key), None)
+    if q is None:
+        return None
+    if what == "total":
+        label = f"{q.name} 참고 금액(부가세 포함)"
+        return CalcBox(label=label, ref=ref, amount=q.total, in_total=False)
+    ln = next((x for x in q.lines if x.key == what), None)
+    return None if ln is None else line_box(ln).model_copy(update={"ref": ref})
 
 
 def line_box(ln) -> CalcBox:

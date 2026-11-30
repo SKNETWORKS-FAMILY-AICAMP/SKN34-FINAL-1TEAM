@@ -6,7 +6,7 @@ import re
 from typing import TYPE_CHECKING
 
 from app.agent.v3.agent_desk import Desk
-from app.agent.v3.specialists.floor import retrieval, tools
+from app.agent.v3.specialists.floor import price, retrieval, tools
 
 if TYPE_CHECKING:
     from app.agent.v3.answer import Task
@@ -20,6 +20,7 @@ FLOOR = Desk(
     hint="'마루 밑 스펀지' → '강화마루 PE폼 밑깔기'",
     others="욕실 · 현관 타일, 걸레받이 목공, 난방 배관 설비",
     scope=tools.scope,
+    estimate=price.estimate,
 )
 MATERIAL = re.compile(
     r"마루|플로어링|장판|모노륨|펫\s?트|데코\s?타일|(?:PVC|비닐)\s?(?:타일|시트(?!지))|LVT|LVP|루즈\s?레이",

@@ -84,9 +84,9 @@ def test_project_facts_without_and_with_project():
     assert p["floor"] == {"floor.kind": "마루", "floor.remove": "걷어내요"}  # 바닥 칸만
 
 
-def test_floor_estimate_has_no_calc_yet():
+def test_floor_estimate_without_area_has_no_numbers():
     _, body, st = _call("floor_estimate", {})
-    assert body["lines"] == agent_desk.NO_CALC and body["plan"] == agent_desk.NO_CALC
+    assert body["quotes"] == agent_desk.NO_CALC and body["plan"] == agent_desk.NO_CALC
     assert "order" not in body  # 도배 · 바닥 순서는 계산 엔진에 종류별 순서가 생기면 붙여요
     assert st.calc_refs == []
 

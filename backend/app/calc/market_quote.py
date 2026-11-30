@@ -1,4 +1,4 @@
-"""도배 · 목공(문 포함) 표준견적서: 업체 견적서 235건 시장 단가 기준. DB · HTTP · 시계를 모르는 순수 함수.
+"""도배 · 목공(문 포함) · 바닥(강마루 · 장판) 표준견적서: 업체 견적서 235건 시장 단가 기준. DB · HTTP · 시계를 모르는 순수 함수.
 
 양식은 팀 엑셀 '표준견적서_양식'을 따른다: 줄마다 자재비 · 인건비 · 경비 → 순공사비
 → 회사이윤 · 공과잡비 · 산재보험료 · 고용보험료(순공사비 × 요율) → 단수(만 원 아래 버림) → 부가세.
@@ -15,10 +15,18 @@ from app.calc.common import PYEONG_M2, Money, with_vat, won
 Wallpaper = Literal["hapji", "silk"]
 DoorKind = Literal["abs", "emboss"]
 Jungmun = Literal["slim3", "slide", "swing"]
+Floor = Literal["kang", "sheet22", "sheet32", "sheet50"]
 Kind = Literal["material", "labor", "expense"]
 
 WALLPAPER_ITEM = {"hapji": "1203-basic", "silk": "1203-comfort"}
 DOOR_ITEM = {"abs": "312-basic", "emboss": "312-comfort"}
+# 바닥: 강마루 · 장판 두께 셋. 원목 · 강화마루 · 데코타일은 견적 근거가 없어 세지 않는다
+FLOOR_ITEM = {
+    "kang": "1101-kang",
+    "sheet22": "1101-sheet22",
+    "sheet32": "1101-sheet32",
+    "sheet50": "1101-sheet50",
+}
 JUNGMUN_ITEM = {"slim3": "310-basic", "slide": "310-comfort", "swing": "310-signature"}
 
 # 양식 요율 (순공사비 × 요율, '요율 수정 가능')
@@ -95,6 +103,9 @@ class Input:
     options: frozenset[str] | None = None  # 켠 선택 항목. None이면 235건에서 흔한 것
     molding: bool = True  # 천장 몰딩 줄(고객이 고른 목공 할 곳에 없으면 False)
     skirting: bool = True  # 걸레받이 줄
+    floor: Floor | None = (
+        None  # 바닥재(집 전체). 걷어내기 · 걸레받이 · 현관과 발코니 타일은 안 들어간다
+    )
 
 
 @dataclass(frozen=True)
@@ -115,7 +126,7 @@ class QLine:
 
 @dataclass(frozen=True)
 class QTrade:
-    key: Literal["dobae", "mokgong"]
+    key: Literal["dobae", "mokgong", "floor"]
     name: str
     material: int
     labor: int
@@ -218,7 +229,7 @@ def _price_why(it: Mapping, quotes: int) -> str:
     return f"업체 {quotes}건 중 {n}건, 보통 {lo:,} ~ {hi:,}원"
 
 
-def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], int]:
+def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], list[QLine], int]:
     py, c = inp.pyeong, {k: Decimal(str(v)) for k, v in book.coef.items()}
     doors = inp.rooms + inp.baths
     on = common_options(book) if inp.options is None else inp.options
@@ -321,7 +332,20 @@ def _lines(inp: Input, book: Book) -> tuple[list[QLine], list[QLine], int]:
             ]
         if "bath_board" in on:
             mok.append(line("1318", "bath_board", *per_py("방수석고", _up, "올림", "장")))
-    return dobae, mok, doors
+    floor: list[QLine] = []
+    if inp.floor is not None:
+        key = "바닥_강마루" if inp.floor == "kang" else "바닥_장판"
+        area = _r(c[key] * py)
+        area_why = f"{pyn}평 × {_num(c[key])} = {_num(area)}평 (반올림, 고른 견적 중앙값 비율)"
+        crew = max(Decimal(1), _up(c["품_바닥"] * py * 2) / 2)
+        crew_why = f"{pyn}평 × {_num(c['품_바닥'])} = {_num(crew)}품 (0.5 단위 올림, 적어도 1품)"
+        floor = [
+            line(FLOOR_ITEM[inp.floor], "base", area, f"욕실 · 현관 · 발코니를 뺀 바닥 {area_why}"),
+            line("1109", "base", crew, crew_why),
+            line("1110", "base", crew, "인력 수만큼"),
+            line("1111", "base", *one),
+        ]
+    return dobae, mok, floor, doors
 
 
 def _trade(key, name, lines: list[QLine], net: int) -> QTrade:
@@ -334,8 +358,8 @@ def _trade(key, name, lines: list[QLine], net: int) -> QTrade:
 
 
 def _total(inp: Input, book: Book) -> int:
-    dobae, mok, _ = _lines(inp, book)
-    return _money_sum([sum(ln.amount for ln in x) for x in (dobae, mok) if x])[3].total
+    *trades, _ = _lines(inp, book)
+    return _money_sum([sum(ln.amount for ln in x) for x in trades if x])[3].total
 
 
 def _money(net: int) -> tuple[list[Overhead], int, int, Money]:
@@ -365,18 +389,24 @@ def build(inp: Input, book: Book) -> Quote:
         raise ValueError("평형은 0보다 커야 해요")
     if inp.rooms < 0 or inp.baths < 0:
         raise ValueError("방 · 욕실 수를 다시 넣어 주세요")
-    if not (inp.dobae or inp.mokgong):
-        raise ValueError("도배나 목공 중 하나는 골라 주세요")
+    if not (inp.dobae or inp.mokgong or inp.floor):
+        raise ValueError("도배 · 목공 · 바닥 중 하나는 골라 주세요")
+    if inp.floor is not None and inp.floor not in FLOOR_ITEM:
+        raise ValueError("바닥재를 다시 골라 주세요")
     if inp.options is not None and not inp.options <= OPTION_KEYS:
         raise ValueError("목공 선택 항목을 다시 골라 주세요")
-    dobae, mok, doors = _lines(inp, book)
-    net = sum(ln.amount for ln in dobae + mok)
+    dobae, mok, floor, doors = _lines(inp, book)
+    net = sum(ln.amount for ln in dobae + mok + floor)
     trades = []
     if inp.dobae:
         trades.append(_trade("dobae", "도배", dobae, net))
     if inp.mokgong:
         trades.append(_trade("mokgong", "목공 (문 포함)", mok, net))
-    ovh, before, supply, money = _money_sum([sum(ln.amount for ln in x) for x in (dobae, mok) if x])
+    if floor:
+        trades.append(_trade("floor", "바닥", floor, net))
+    ovh, before, supply, money = _money_sum(
+        [sum(ln.amount for ln in x) for x in (dobae, mok, floor) if x]
+    )
 
     on = common_options(book) if inp.options is None else inp.options
     common = common_options(book)

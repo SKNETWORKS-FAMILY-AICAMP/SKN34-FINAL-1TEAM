@@ -437,6 +437,7 @@ def market_calc(
     options: frozenset[str] | None = None,
     molding: bool = True,
     skirting: bool = True,
+    floor: market_quote.Floor | None = None,
 ) -> tuple[market_quote.Quote, str]:
     """시장 단가 견적과 면적 → 평형 설명. 평형이 없으면 면적(전용이면 공급으로 바꿈)으로 센다."""
     note = ""
@@ -463,6 +464,7 @@ def market_calc(
         options,
         molding,
         skirting,
+        floor,
     )
     try:
         return market_quote.build(inp, MARKET_BOOK), note
@@ -472,6 +474,33 @@ def market_calc(
 
 def _trades_of(st: StandardOut) -> set[str]:
     return {t.trade for t in st.trades}
+
+
+FLOOR_NAMES: dict[market_quote.Floor, str] = {
+    "kang": "강마루",
+    "sheet22": "장판 2.2T",
+    "sheet32": "장판 2.7 ~ 3.2T",
+    "sheet50": "장판 4.5 ~ 5T",
+}
+
+
+def floor_quotes(
+    area_m2: Decimal, area_basis: str
+) -> list[tuple[str, str, market_quote.Quote, str]]:
+    """집 전체 바닥을 강마루 · 장판(두께 셋)으로 깔 때의 시장 단가 견적: (종류, 이름, 견적, 면적 설명).
+    참고 금액이에요. 업체 가견적 · 표준견적서 합계에는 넣지 않아요."""
+    out = []
+    for key, name in FLOOR_NAMES.items():
+        q, note = market_calc(
+            pyeong=None,
+            area_m2=area_m2,
+            area_basis=area_basis,
+            dobae=False,
+            mokgong=False,
+            floor=key,
+        )
+        out.append((key, name, q, note))
+    return out
 
 
 def market_of(
