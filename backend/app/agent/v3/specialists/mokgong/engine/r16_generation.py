@@ -1,4 +1,5 @@
 """R16 원자 주장 작성에 필요한 데이터만 전달한다."""
+
 from __future__ import annotations
 
 import re
@@ -7,7 +8,6 @@ from . import generation
 from .evidence import requirement_scope
 from .r15_requirements import R15Plan
 from .schemas import ConsultationState, ConsultInput, EvidenceMatch, GenerationDraft
-
 
 _PRICE_DETERMINATION = re.compile(
     r"(?:총액|금액|비용|가격|단가|견적).{0,32}(?:확정|산정|계산|정해|얼마|알\s*수)|"
@@ -41,10 +41,16 @@ def answer_messages(
     """전체 검색 결과의 alias를 유지하고 복구에서는 새 대상 주장만 요청."""
     ids = {s.id for s in plan.subquestions}
     selected = ids if targets is None else ids & targets
-    plan_data = plan.model_dump(exclude={
-        "fact_updates", "queries", "analysis_fallback", "analysis_rejected_count",
-        "subquestions", "atoms",
-    })
+    plan_data = plan.model_dump(
+        exclude={
+            "fact_updates",
+            "queries",
+            "analysis_fallback",
+            "analysis_rejected_count",
+            "subquestions",
+            "atoms",
+        }
+    )
     plan_data["subquestions"] = [
         s.model_dump(exclude={"queries"}) for s in plan.subquestions if s.id in selected
     ]
@@ -55,7 +61,8 @@ def answer_messages(
     for item in generation._evidence_data(matches):
         item["subquestion_ids"] = [sid for sid in item["subquestion_ids"] if sid in selected]
         if (
-            item["subquestion_ids"] and item["support"] in {"direct", "conditional"}
+            item["subquestion_ids"]
+            and item["support"] in {"direct", "conditional"}
             and item["evidence"]["source_type"] != "background"
         ):
             # 검토기가 실제 인용을 대조하는 본문 필드를 명시한다.
@@ -69,18 +76,20 @@ def answer_messages(
                 item["claim_basis_field"] = "reviewed_claim"
             evidence.append(item)
     facts = state.confirmed_facts
-    result = generation.messages("answer_r16", {
-        "question": request.question,
-        "plan": plan_data,
-        "confirmed_facts": [f.model_dump() for f in facts if f.source == "user"],
-        "readonly_facts": [f.model_dump() for f in facts if f.source == "readonly"],
-        "user_constraints": state.constraints,
-        "user_preferences": state.preferences,
-        "assumptions_not_confirmed": state.assumptions,
-        "evidence": evidence,
-        "repair_mode": prior is not None or targets is not None,
-        "target_requirement_ids": [s.id for s in plan.subquestions if s.id in selected],
-        "approved_prior": generation._draft_data(prior, matches),
-    })
+    result = generation.messages(
+        "answer_r16",
+        {
+            "question": request.question,
+            "plan": plan_data,
+            "confirmed_facts": [f.model_dump() for f in facts if f.source == "user"],
+            "readonly_facts": [f.model_dump() for f in facts if f.source == "readonly"],
+            "user_constraints": state.constraints,
+            "user_preferences": state.preferences,
+            "assumptions_not_confirmed": state.assumptions,
+            "evidence": evidence,
+            "repair_mode": prior is not None or targets is not None,
+            "target_requirement_ids": [s.id for s in plan.subquestions if s.id in selected],
+            "approved_prior": generation._draft_data(prior, matches),
+        },
+    )
     return result
-

@@ -6,8 +6,9 @@ from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
-from pydantic import SecretStr
 import pytest
+from pydantic import SecretStr
+from v3_kb import repo_kb
 
 from app.agent.v3 import orchestrator, trade_agent, turn
 from app.agent.v3.answer import Part, Task
@@ -23,8 +24,6 @@ from app.agent.v3.specialists.mokgong.engine.subordinate import (
 )
 from app.agent.v3.turn import run_turn
 from app.config import settings
-from v3_kb import repo_kb
-
 
 QUESTION = "목공 자재를 고를 때 무엇을 확인해야 하나요?"
 
@@ -283,7 +282,9 @@ def test_public_part_preserves_claim_citation_source_and_notice() -> None:
 
 
 def test_failed_output_remains_an_abstention_without_publishing_sources() -> None:
-    answer_text = "상담 처리 중 오류가 발생해 결과를 확정하지 못했습니다.\n\n추가 확인이 필요합니다."
+    answer_text = (
+        "상담 처리 중 오류가 발생해 결과를 확정하지 못했습니다.\n\n추가 확인이 필요합니다."
+    )
     output = WoodSubordinateOutput(
         status="failed",
         answer=answer_text,

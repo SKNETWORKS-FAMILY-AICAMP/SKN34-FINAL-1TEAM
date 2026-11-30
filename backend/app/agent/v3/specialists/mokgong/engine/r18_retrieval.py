@@ -2,6 +2,7 @@
 
 검색 신호는 의미 함의나 현장 적용 승인에 사용하지 않는다.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -48,36 +49,48 @@ def query_plan(plan, *, second=False, targets=frozenset(), matches=()):
         active = scope.sub.text
         facets = _facets(plan, sub, scope)
         labels = r17_retrieval._labels(active)
-        primary = (topics.BY_TOPIC[sub.subject].aliases
-                   if sub.subject in topics.BY_TOPIC and sub.subject not in topics.CONTEXT_TOPICS
-                   else " ".join(labels[:3]))
+        primary = (
+            topics.BY_TOPIC[sub.subject].aliases
+            if sub.subject in topics.BY_TOPIC and sub.subject not in topics.CONTEXT_TOPICS
+            else " ".join(labels[:3])
+        )
         purposes = _purpose_groups(sub, active, plan)
         old = [r17_retrieval._clean(q) for q in sub.queries]
-        own = [validation.evidence_text(m.evidence) for m in matches
-               if sub.id in m.subquestion_ids]
-        missing = [text for kind, text in facets
-                   if kind != "subject" and not any(
-                       _facet_hit(kind, text, body) for body in own)]
-        focused = [
-            r17_retrieval._clean(f"{primary} {words}") for words in purposes
+        own = [validation.evidence_text(m.evidence) for m in matches if sub.id in m.subquestion_ids]
+        missing = [
+            text
+            for kind, text in facets
+            if kind != "subject" and not any(_facet_hit(kind, text, body) for body in own)
         ]
-        split = [r17_retrieval._clean(f"{facet} {' '.join(purposes[:1])}")
-                 for kind, facet in facets if kind == "facet"]
+        focused = [r17_retrieval._clean(f"{primary} {words}") for words in purposes]
+        split = [
+            r17_retrieval._clean(f"{facet} {' '.join(purposes[:1])}")
+            for kind, facet in facets
+            if kind == "facet"
+        ]
         # 검증된 모델 질의는 주된 정보 목적을 명시하고 있으므로 보존한다.
         # 위험 키워드에서 얻은 광범위 동의어로 전부 대체하지 않는다.
         # 두 번째는 누락 측면과 다른 어휘의 lexical 조회에 집중한다.
         if second and sub.id in targets:
-            ordered = [*(r17_retrieval._clean(f"{primary} {x}") for x in missing),
-                       *split, *focused, *old]
+            ordered = [
+                *(r17_retrieval._clean(f"{primary} {x}") for x in missing),
+                *split,
+                *focused,
+                *old,
+            ]
         else:
             ordered = [*old[1:2], *split, *focused, *old]
-        queries = [q for q in dict.fromkeys(ordered)
-                   if q and q != r17_retrieval._clean(sub.text)][:3]
+        queries = [q for q in dict.fromkeys(ordered) if q and q != r17_retrieval._clean(sub.text)][
+            :3
+        ]
         subs.append(sub.model_copy(update={"queries": queries}, deep=True))
-    return plan.model_copy(update={
-        "subquestions": subs,
-        "queries": list(dict.fromkeys(q for s in subs for q in s.queries)),
-    }, deep=True)
+    return plan.model_copy(
+        update={
+            "subquestions": subs,
+            "queries": list(dict.fromkeys(q for s in subs for q in s.queries)),
+        },
+        deep=True,
+    )
 
 
 def _facet_hit(kind, text, body):
@@ -95,7 +108,9 @@ def _eligible(kb, plan, matches):
 
     valid, issues = validation.canonical_matches(
         SearchResult(matches=list(matches), mode="r18"),
-        kb, plan, max(1, len(matches)),
+        kb,
+        plan,
+        max(1, len(matches)),
     )
     masked = generation.search_plan(plan)
     by_sid = {s.id: s for s in masked.subquestions}
@@ -119,8 +134,7 @@ def _eligible(kb, plan, matches):
                 support = "conditional"
             ids.append(sid)
         if ids:
-            out.append(m.model_copy(update={"subquestion_ids": ids, "support": support},
-                                    deep=True))
+            out.append(m.model_copy(update={"subquestion_ids": ids, "support": support}, deep=True))
     return out, issues
 
 
@@ -132,16 +146,13 @@ def _features(kb, plan, sub, match):
     base = getattr(kb, "base", kb)
     quality, _ = r17_retrieval._features(base, plan, sub, match)
     groups = _facets(plan, sub, scope)
-    hits = frozenset((kind, text) for kind, text in groups
-                     if _facet_hit(kind, text, body))
+    hits = frozenset((kind, text) for kind, text in groups if _facet_hit(kind, text, body))
     # 대상 적합성과 직접 문의 목적 신호를 분리한다. 단순 배경 명사
     # 일치가 목적에 직접 답하는 자료의 순위를 압도하지 않도록 한다.
     primary = topics.BY_TOPIC.get(sub.subject)
-    subject_signal = (r17_retrieval._purpose_signal(primary.aliases, body)
-                      if primary else 0.0)
+    subject_signal = r17_retrieval._purpose_signal(primary.aliases, body) if primary else 0.0
     purposes = _purpose_groups(sub, scope.sub.text, plan)
-    purpose_signal = max((r17_retrieval._purpose_signal(p, body) for p in purposes),
-                         default=0.0)
+    purpose_signal = max((r17_retrieval._purpose_signal(p, body) for p in purposes), default=0.0)
     return 0.65 * quality + 0.20 * purpose_signal + 0.15 * subject_signal, hits
 
 
@@ -161,11 +172,15 @@ def rank_candidates(kb, plan, batches, limit):
                 if old.evidence != m.evidence:
                     issues.append("r18_evidence_identity_conflict")
                     continue
-                m = old.model_copy(update={
-                    "subquestion_ids": list(dict.fromkeys([*old.subquestion_ids, *observed])),
-                    "support": "conditional" if "conditional" in {old.support, m.support} else "direct",
-                    "score": max(old.score, m.score),
-                })
+                m = old.model_copy(
+                    update={
+                        "subquestion_ids": list(dict.fromkeys([*old.subquestion_ids, *observed])),
+                        "support": "conditional"
+                        if "conditional" in {old.support, m.support}
+                        else "direct",
+                        "score": max(old.score, m.score),
+                    }
+                )
             pool[eid] = m
             for sid in observed:
                 positions[sid][eid] = min(rank, positions[sid].get(eid, rank))
@@ -195,8 +210,9 @@ def rank_candidates(kb, plan, batches, limit):
         return record.card_id or pool[eid].evidence.doc_id
 
     def pick(sid):
-        choices = [eid for eid in by_sid[sid]
-                   if eid not in selected and groups[eid] not in occupied]
+        choices = [
+            eid for eid in by_sid[sid] if eid not in selected and groups[eid] not in occupied
+        ]
         if not choices:
             return False
         best = max(features[sid, e][0] for e in choices)
@@ -211,9 +227,13 @@ def rank_candidates(kb, plan, batches, limit):
             gain = sum(0.10 if kind == "facet" else 0.06 for kind, _ in novelty)
             body_terms = r17_retrieval._grams(validation.evidence_text(pool[eid].evidence))
             new_terms = len(body_terms - words[sid]) / max(1, len(body_terms))
-            return (quality + min(0.22, gain)
-                    + (0.05 if card_key(eid) not in cards[sid] else 0)
-                    + 0.04 * new_terms, eid)
+            return (
+                quality
+                + min(0.22, gain)
+                + (0.05 if card_key(eid) not in cards[sid] else 0)
+                + 0.04 * new_terms,
+                eid,
+            )
 
         eid = max(choices, key=priority)
         m = pool[eid]
@@ -252,8 +272,7 @@ def _targets(kb, plan, matches, unresolved):
             continue
         own = [m for m in matches if sub.id in m.subquestion_ids]
         hits = set().union(*(_features(kb, plan, sub, m)[1] for m in own))
-        required = {(kind, text) for kind, text in _facets(plan, sub, scope)
-                    if kind != "subject"}
+        required = {(kind, text) for kind, text in _facets(plan, sub, scope) if kind != "subject"}
         if len(own) < 2 or required - hits:
             gaps.add(sub.id)
     return gaps
@@ -273,8 +292,9 @@ async def retrieve(run, plan) -> list[EvidenceMatch]:
         gaps = _targets(run.kb, plan, ranked, unresolved)
         if gaps and run.search_left and not run.trace.api_failed:
             run.mode = "bm25"
-            second, _ = await run.search(query_plan(plan, second=True, targets=gaps,
-                                                    matches=ranked))
+            second, _ = await run.search(
+                query_plan(plan, second=True, targets=gaps, matches=ranked)
+            )
             ranked, issues = rank_candidates(run.kb, plan, [first, second], limit)
             run.trace.validation_issues.extend(issues)
             run.trace.warnings.append("r18_lexical_gap_search")

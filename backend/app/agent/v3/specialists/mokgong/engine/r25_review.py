@@ -3,6 +3,7 @@
 The gate only rejects. It cannot create a claim, approve a claim, synthesize
 citations or change semantic/coverage/safety decisions.
 """
+
 from __future__ import annotations
 
 import json
@@ -32,8 +33,11 @@ def scope_issues(plan, matches, draft):
     issues = []
     for i, claim in enumerate(draft.claims):
         match = by_id.get(claim.evidence_ids[0]) if len(claim.evidence_ids) == 1 else None
-        if (match is None or match.evidence.id not in available
-                or claim.subquestion_id not in match.subquestion_ids):
+        if (
+            match is None
+            or match.evidence.id not in available
+            or claim.subquestion_id not in match.subquestion_ids
+        ):
             issues.append(f"r25_claim_{i}:scope_source_unconfirmed")
             continue
         issue = r25_scope.scope_issue(claim.text, match)
@@ -46,7 +50,12 @@ def scope_issues(plan, matches, draft):
 def verification_messages(request, plan, state, matches, draft, *, safety_notices=None):
     """Reuse the actual R23 selected span packet and all privacy boundaries."""
     original = r23_review.verification_messages(
-        request, plan, state, matches, draft, safety_notices=safety_notices,
+        request,
+        plan,
+        state,
+        matches,
+        draft,
+        safety_notices=safety_notices,
     )
     packet = json.loads(original[1][1])
     errors = scope_issues(plan, matches, draft)

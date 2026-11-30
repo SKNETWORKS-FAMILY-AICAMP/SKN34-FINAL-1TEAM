@@ -1,4 +1,5 @@
 """R15 원문 검증을 유지하며 확실한 동일 요구만 하나로 정규화."""
+
 from __future__ import annotations
 
 import re
@@ -41,9 +42,7 @@ _MEASURE_REQUEST = re.compile(
     r"(?:어떤\s*치수를?|무슨\s*치수를?|무엇을|뭘|뭐)\s*"
     r"(?:재야|측정해야|실측해야)\s*(?:해요|하나요|할까요|하는지\s*확인)[?？.!。]*$"
 )
-_REPORT_CONTEXT = re.compile(
-    r"다고\s*하는(?:데|\s*경우\s*,?\s*확인을\s*위해)"
-)
+_REPORT_CONTEXT = re.compile(r"다고\s*하는(?:데|\s*경우\s*,?\s*확인을\s*위해)")
 _REQUEST_END = re.compile(r"요청해야\s*(?:할까요|하나요|하는가)[?？.!。]*$")
 _DOC_QUESTION = re.compile(r"(?:어떤|무슨)\s*(?:서류|자료|문서|증빙)")
 _COMPARE_SOURCE = re.compile(
@@ -74,7 +73,7 @@ _PREP_REWRITE = re.compile(
 
 
 def _literal(text: str) -> str:
-    return text.strip().rstrip("!?？。.!").strip()
+    return re.sub(r"[!?？。.]+$", "", text.strip()).strip()
 
 
 def _signature(text: str) -> tuple[str, ...]:
@@ -148,16 +147,21 @@ def _same_prep_context(context: str, narrow: str, rewrite: str) -> bool:
     expanded = right["target"].split()
     goal = right["goal"].split()
     install = {
-        "달려고": "설치", "설치하려고": "설치",
-        "부착하려고": "부착", "시공하려고": "시공",
+        "달려고": "설치",
+        "설치하려고": "설치",
+        "부착하려고": "부착",
+        "시공하려고": "시공",
     }[intention["install"]]
     original = intention["target"].split()
     return bool(
-        target and goal and len(expanded) >= len(target)
-        and expanded[-len(target):] == target
+        target
+        and goal
+        and len(expanded) >= len(target)
+        and expanded[-len(target) :] == target
         and left["action"] == right["action"]
         and install == right["install"]
-        and original in (
+        and original
+        in (
             [*expanded[:-1], expanded[-1] + "에", *goal],
             [*expanded[:-1], expanded[-1] + "에", *goal[:-1], goal[-1] + "을"],
             [*expanded[:-1], expanded[-1] + "에", *goal[:-1], goal[-1] + "를"],
@@ -181,11 +185,13 @@ def _same_single_document_request(wide, other) -> bool:
         return False
     if not _DOC_QUESTION.search(wide.text) or not _DOC_QUESTION.search(other.text):
         return False
+
     def key(text):
         # Only these equivalent reporting/request endings may differ.
         text = _REPORT_CONTEXT.sub("다고 하는상황", _literal(text))
         text = _REQUEST_END.sub("요청", text)
         return re.sub(r"\s+", "", text)
+
     return key(wide.text) == key(other.text)
 
 
@@ -240,9 +246,13 @@ def _valid(request: ConsultInput, sub, plan) -> bool:
 
 def _merge_queries(wide, other):
     # 원문과 초점 질의를 함께 남기며 기존 요구별 검색 상한을 유지한다.
-    return wide.model_copy(update={
-        "queries": list(dict.fromkeys([wide.text, *other.queries, *wide.queries]))[:req._MAX_QUERIES]
-    })
+    return wide.model_copy(
+        update={
+            "queries": list(dict.fromkeys([wide.text, *other.queries, *wide.queries]))[
+                : req._MAX_QUERIES
+            ]
+        }
+    )
 
 
 def build_r16_plan(request: ConsultInput, plan: req.RequirementPlan) -> R15Plan:
@@ -283,11 +293,12 @@ def build_r16_plan(request: ConsultInput, plan: req.RequirementPlan) -> R15Plan:
         i += 1
     if not dropped:
         return baseline
-    normalized = baseline.model_copy(update={
-        "subquestions": remaining,
-        "queries": list(dict.fromkeys(q for s in remaining for q in s.queries))[:24],
-    })
+    normalized = baseline.model_copy(
+        update={
+            "subquestions": remaining,
+            "queries": list(dict.fromkeys(q for s in remaining for q in s.queries))[:24],
+        }
+    )
     # 삭제된 요구의 원자 귀속만 새로 구성한다. 위험·조건·상태 변경은
     # 원래 R15 계획에서 보존되며 기존 검증이 다시 실행된다.
     return build_r15_plan(request, normalized)
-

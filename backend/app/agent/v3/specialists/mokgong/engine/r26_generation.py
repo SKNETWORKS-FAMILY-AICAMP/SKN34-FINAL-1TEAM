@@ -3,6 +3,7 @@
 Navigation describes literal text locations, not semantic coverage, evidence
 eligibility or approval. Only the already masked R25 packet is inspected.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,10 +14,16 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 
 from . import (
-    generation, r15_requirements, r17_generation, r18_generation,
-    r23_review, r24_generation, r25_generation,
+    generation,
+    r15_requirements,
+    r17_generation,
+    r18_generation,
+    r23_review,
+    r24_generation,
+    r25_generation,
 )
 from .schemas import StrictModel
+
 
 # R26 retains the R25 proposal contract but requires a server-checked mapping
 # from every literal request facet to the proposal evidence selected for it.
@@ -48,14 +55,24 @@ class R27PreparedDraft(PreparedDraft):
 
 
 # Only local claim-content failures, never identity, source, owner or shape errors.
-_LOCAL_GUARD_REJECTIONS = frozenset({
-    "invalid_text_length", "protected_claim_text", "invalid_claim_text",
-    "conditional_scope_missing", "conditional_scope_not_expressed",
-    "condition_proof_unavailable", "invalid_applicability",
-    "unverified_number_or_unit", "unverified_calc_value", "unverified_period",
-    "unverified_calculation", "technical_number_requires_condition",
-    "claim_negation_reversal", "unsafe_approval",
-})
+_LOCAL_GUARD_REJECTIONS = frozenset(
+    {
+        "invalid_text_length",
+        "protected_claim_text",
+        "invalid_claim_text",
+        "conditional_scope_missing",
+        "conditional_scope_not_expressed",
+        "condition_proof_unavailable",
+        "invalid_applicability",
+        "unverified_number_or_unit",
+        "unverified_calc_value",
+        "unverified_period",
+        "unverified_calculation",
+        "technical_number_requires_condition",
+        "claim_negation_reversal",
+        "unsafe_approval",
+    }
+)
 _REJECTED_GAP = "선택한 제안이 사전 검증을 통과하지 못해 해당 요청을 확인하지 못했습니다."
 
 _MAX_SENTENCES = 8
@@ -72,9 +89,7 @@ _ACTION = re.compile(
     r"시공|설치|가공|교체|보강|선택|검토|구분|비교|판단|철거|수리|"
     r"요청|제공|관리|결정|확정|유지|보수"
 )
-_CATEGORY = re.compile(
-    r"[가-힣A-Za-z0-9_-]{1,24}(?:방식|공법|제품|자재|부재|기구|설비|형|식|용)"
-)
+_CATEGORY = re.compile(r"[가-힣A-Za-z0-9_-]{1,24}(?:방식|공법|제품|자재|부재|기구|설비|형|식|용)")
 _COMPARE = re.compile(
     r"비교|차이|반면|반대로|대신|각각|구분|종류|방식|형태|장단점|"
     r"노출|매립|내부|외부|여유|간섭|(?:과|와)\s|[·ㆍ/]"
@@ -127,19 +142,21 @@ def _sentence_navigation(body):
         prefix = actor.group(1) if actor else ""
         condition = _HEAD_CONDITION.match(value)
         conditional_prefix = condition.group() if condition else ""
-        rows.append({
-            "start": start,
-            "end": end,
-            "subject_prefix": prefix,
-            "condition_prefix": conditional_prefix,
-            "actor_word_cues": _marks(_ACTOR, value),
-            "action_cues": _marks(_ACTION, value),
-            "category_word_cues": _marks(_CATEGORY, value),
-            "comparison_cues": _marks(_COMPARE, value),
-            "condition_cues": _marks(_CONDITION, value),
-            # Presence of a digit, not verified numeric applicability.
-            "contains_digit": any(ch.isdigit() for ch in value),
-        })
+        rows.append(
+            {
+                "start": start,
+                "end": end,
+                "subject_prefix": prefix,
+                "condition_prefix": conditional_prefix,
+                "actor_word_cues": _marks(_ACTOR, value),
+                "action_cues": _marks(_ACTION, value),
+                "category_word_cues": _marks(_CATEGORY, value),
+                "comparison_cues": _marks(_COMPARE, value),
+                "condition_cues": _marks(_CONDITION, value),
+                # Presence of a digit, not verified numeric applicability.
+                "contains_digit": any(ch.isdigit() for ch in value),
+            }
+        )
     return rows, len(ranges) > _MAX_SENTENCES
 
 
@@ -149,10 +166,7 @@ def contribution_navigation(payload):
     A navigation item points back into technical_body. It creates no new
     source, claim, requirement, condition, comparison or relevance decision.
     """
-    allowed = {
-        r["requirement_id"]: set(r["allowed_evidence_ids"])
-        for r in payload["requirements"]
-    }
+    allowed = {r["requirement_id"]: set(r["allowed_evidence_ids"]) for r in payload["requirements"]}
     permitted = defaultdict(list)
     for row in payload["source_decisions_required"]:
         sid, eid = row["requirement_id"], row["evidence_id"]
@@ -166,13 +180,15 @@ def contribution_navigation(payload):
             continue
         body = row["technical_body"]
         clauses, limited = _sentence_navigation(body)
-        out.append({
-            "evidence_id": eid,
-            "requirement_ids": owners,
-            "whole_span_id": row["whole_span_id"],
-            "sentence_navigation": clauses,
-            "additional_sentences_not_tagged": limited,
-        })
+        out.append(
+            {
+                "evidence_id": eid,
+                "requirement_ids": owners,
+                "whole_span_id": row["whole_span_id"],
+                "sentence_navigation": clauses,
+                "additional_sentences_not_tagged": limited,
+            }
+        )
     return out
 
 
@@ -205,18 +221,22 @@ def facet_source_hints(payload):
             shared = sorted(terms & r15_requirements._facet_terms(body))
             overlap = [dim for dim in dimensions if dim in r24_generation.dimensions(body)]
             if shared or overlap:
-                candidates.append({
-                    "evidence_id": eid,
-                    "shared_terms": shared[:6],
-                    "dimension_overlap": overlap,
-                })
-        out.append({
-            "atom_id": atom["id"],
-            "requirement_id": sid,
-            "request_quote": quote,
-            "facet_dimensions": list(dimensions),
-            "candidate_sources": candidates[:12],
-        })
+                candidates.append(
+                    {
+                        "evidence_id": eid,
+                        "shared_terms": shared[:6],
+                        "dimension_overlap": overlap,
+                    }
+                )
+        out.append(
+            {
+                "atom_id": atom["id"],
+                "requirement_id": sid,
+                "request_quote": quote,
+                "facet_dimensions": list(dimensions),
+                "candidate_sources": candidates[:12],
+            }
+        )
     return out
 
 
@@ -298,7 +318,8 @@ def _facet_allocation_issues(raw, plan, matches, state, request):
             continue
         proposed = {proposal.evidence_id for proposal in owners[0].proposals}
         allocated = {
-            eid for row in rows
+            eid
+            for row in rows
             if expected.get(row.atom_id) is not None and expected[row.atom_id].subquestion_id == sid
             for eid in row.evidence_ids
         }
@@ -333,18 +354,32 @@ def _isolate_rejected(raw, prepared, plan, matches, state, request):
                 proposals.append(proposal)
                 continue
             pair = r25_generation._prepare_pair(
-                proposal, sid, span, match, plan, by_id, state, request,
+                proposal,
+                sid,
+                span,
+                match,
+                plan,
+                by_id,
+                state,
+                request,
             )
             issue = origin + ":" + (pair.issue or "")
-            if (pair.claim is not None or pair.issue not in _LOCAL_GUARD_REJECTIONS
-                    or issue not in prepared.issues):
+            if (
+                pair.claim is not None
+                or pair.issue not in _LOCAL_GUARD_REJECTIONS
+                or issue not in prepared.issues
+            ):
                 return None
             rejected_issues.add(issue)
             rejected_pairs[sid, alias].append(issue)
-        decisions.append(decision.model_copy(update={
-            "proposals": proposals,
-            "gap_reason": decision.gap_reason or (_REJECTED_GAP if not proposals else ""),
-        }))
+        decisions.append(
+            decision.model_copy(
+                update={
+                    "proposals": proposals,
+                    "gap_reason": decision.gap_reason or (_REJECTED_GAP if not proposals else ""),
+                }
+            )
+        )
     if kept_origins != origins or rejected_issues != set(prepared.issues):
         return None
     surviving = defaultdict(set)
@@ -365,16 +400,24 @@ def _isolate_rejected(raw, prepared, plan, matches, state, request):
                 )
             else:
                 return None
-        rows.append(row.model_copy(update={
-            "evidence_ids": aliases,
-            "gap_reason": row.gap_reason or (_REJECTED_GAP if not aliases else ""),
-        }))
+        rows.append(
+            row.model_copy(
+                update={
+                    "evidence_ids": aliases,
+                    "gap_reason": row.gap_reason or (_REJECTED_GAP if not aliases else ""),
+                }
+            )
+        )
     effective = raw.model_copy(update={"decisions": decisions, "facet_allocations": rows})
     if not audit or _facet_allocation_issues(effective, plan, matches, state, request):
         return None
     return R27PreparedDraft(
-        prepared.draft, prepared.origins, [*prepared.issues, *audit],
-        prepared.model_count, prepared.reserve_count, effective,
+        prepared.draft,
+        prepared.origins,
+        [*prepared.issues, *audit],
+        prepared.model_count,
+        prepared.reserve_count,
+        effective,
     )
 
 
@@ -417,13 +460,21 @@ def prepare_draft(raw, plan, matches, state, request, *, isolate_rejected=False)
             if canonical is None or canonical not in surviving[atom.subquestion_id]:
                 unrealized.append(f"r26_facet_allocation_source_unrealized:{row.atom_id}:{alias}")
     if unrealized:
-        if (isolate_rejected and getattr(plan, "question_frame_projection", False)
-                and prepared.draft.claims and r15_requirements.validate_relation_graph(plan)):
+        if (
+            isolate_rejected
+            and getattr(plan, "question_frame_projection", False)
+            and prepared.draft.claims
+            and r15_requirements.validate_relation_graph(plan)
+        ):
             isolated = _isolate_rejected(raw, prepared, plan, matches, state, request)
             if isolated is not None:
                 return isolated
         return PreparedDraft(
-            None, [], [*prepared.issues, *unrealized], prepared.model_count, prepared.reserve_count,
+            None,
+            [],
+            [*prepared.issues, *unrealized],
+            prepared.model_count,
+            prepared.reserve_count,
         )
     return prepared
 
@@ -464,36 +515,56 @@ def contribution_audit(raw, plan, matches, state, request):
         retained = []
         actual = claims[sid, eid]
         for unit in navigation.get(eid, {}).get("sentence_navigation", []):
-            text = body[unit["start"]:unit["end"]]
+            text = body[unit["start"] : unit["end"]]
             # Literal absence is only a review aid; a valid paraphrase may
             # express the same fact without retaining the original strings.
-            cues = list(dict.fromkeys(
-                cue for key in ("actor_word_cues", "action_cues", "category_word_cues",
-                                "comparison_cues", "condition_cues")
-                for cue in unit[key] if len(cue) > 1
-            ))
-            retained.append({
-                "start": unit["start"], "end": unit["end"],
-                "whole_sentence_verbatim_in_prechecked_claim": any(text in c for c in actual),
-                "cue_literals_absent_from_prechecked_claims": [
-                    cue for cue in cues if not any(cue in c for c in actual)
-                ],
-            })
-        rows.append({
-            "requirement_id": sid, "evidence_id": eid,
-            "selected_modes": selected, "skip_count": len(skipped),
-            "duplicate_skip_reason_cue": any(_DUPLICATE_REASON.search(s.reason) for s in skipped),
-            "prechecked_claim_count": len(actual),
-            "literal_sentence_retention": retained,
-        })
+            cues = list(
+                dict.fromkeys(
+                    cue
+                    for key in (
+                        "actor_word_cues",
+                        "action_cues",
+                        "category_word_cues",
+                        "comparison_cues",
+                        "condition_cues",
+                    )
+                    for cue in unit[key]
+                    if len(cue) > 1
+                )
+            )
+            retained.append(
+                {
+                    "start": unit["start"],
+                    "end": unit["end"],
+                    "whole_sentence_verbatim_in_prechecked_claim": any(text in c for c in actual),
+                    "cue_literals_absent_from_prechecked_claims": [
+                        cue for cue in cues if not any(cue in c for c in actual)
+                    ],
+                }
+            )
+        rows.append(
+            {
+                "requirement_id": sid,
+                "evidence_id": eid,
+                "selected_modes": selected,
+                "skip_count": len(skipped),
+                "duplicate_skip_reason_cue": any(
+                    _DUPLICATE_REASON.search(s.reason) for s in skipped
+                ),
+                "prechecked_claim_count": len(actual),
+                "literal_sentence_retention": retained,
+            }
+        )
     return {
-        "diagnostic_only": True, "semantic_approval": False,
+        "diagnostic_only": True,
+        "semantic_approval": False,
         "pair_count": len(rows),
         "prechecked_claim_count": len(prepared.draft.claims) if prepared.draft is not None else 0,
         "facet_allocations": [
             {"atom_id": row.atom_id, "evidence_ids": row.evidence_ids, "gap_reason": row.gap_reason}
             for row in raw.facet_allocations
-        ] if isinstance(raw, R23Draft) else [],
+        ]
+        if isinstance(raw, R23Draft)
+        else [],
         "source_rows": rows,
     }
-

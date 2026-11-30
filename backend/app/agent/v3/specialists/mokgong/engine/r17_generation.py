@@ -1,4 +1,5 @@
 """선택 가능한 실제 원문 구간과 R17 생성 경계."""
+
 from __future__ import annotations
 
 import hashlib
@@ -103,7 +104,9 @@ def source_spans(plan: R15Plan, matches: list[EvidenceMatch]) -> dict[str, Sourc
 
 
 def evidence_payload(
-    plan: R15Plan, matches: list[EvidenceMatch], spans: dict[str, SourceSpan],
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
+    spans: dict[str, SourceSpan],
 ) -> list[dict]:
     """실제 직접 근거와 출처 범위 메타데이터. 원문 전체는 중복 복사하지 않는다."""
     aliases = generation.evidence_aliases(matches)
@@ -113,10 +116,19 @@ def evidence_payload(
         own = [s for s in spans.values() if s.evidence_id == evidence.id]
         if not own:
             continue
-        meta = evidence.model_dump(exclude={
-            "id", "stable_rid", "source_sha", "doc_id", "search_text", "related_refs",
-            "original_excerpt", "reviewed_claim", "parent_context",
-        })
+        meta = evidence.model_dump(
+            exclude={
+                "id",
+                "stable_rid",
+                "source_sha",
+                "doc_id",
+                "search_text",
+                "related_refs",
+                "original_excerpt",
+                "reviewed_claim",
+                "parent_context",
+            }
+        )
         if evidence.source_type == "original":
             meta["parent_context"] = evidence.parent_context
         body = validation.evidence_text(evidence)
@@ -124,40 +136,49 @@ def evidence_payload(
         # 짧은 문장 등 leaf 인용에서 제외한 구간도 전체 범위 판단에는 제공.
         ranges = literal_ranges(body)
         span_at = {(s.start, s.end): s.id for s in own if not s.id.endswith(".S0")}
-        body_parts = [
-            {"span_id": span_at.get((a, b), ""), "text": body[a:b]}
-            for a, b in ranges
-        ]
-        rows.append({
-            "evidence_id": aliases[evidence.id],
-            "subquestion_ids": match.subquestion_ids,
-            "support": match.support,
-            "source": meta,
-            "body_parts": body_parts,
-            "whole_span_id": next((s.id for s in own if s.id.endswith(".S0")), ""),
-        })
+        body_parts = [{"span_id": span_at.get((a, b), ""), "text": body[a:b]} for a, b in ranges]
+        rows.append(
+            {
+                "evidence_id": aliases[evidence.id],
+                "subquestion_ids": match.subquestion_ids,
+                "support": match.support,
+                "source": meta,
+                "body_parts": body_parts,
+                "whole_span_id": next((s.id for s in own if s.id.endswith(".S0")), ""),
+            }
+        )
     return rows
 
 
 def _manifest(plan: R15Plan, matches: list[EvidenceMatch]) -> str:
-    return _digest({
-        "plan": plan.model_dump(mode="json"),
-        "matches": [m.model_dump(mode="json") for m in matches],
-    })
+    return _digest(
+        {
+            "plan": plan.model_dump(mode="json"),
+            "matches": [m.model_dump(mode="json") for m in matches],
+        }
+    )
 
 
 def _draft_digest(draft: GenerationDraft, selections: list[str], manifest: str) -> str:
-    return _digest({
-        "draft": draft.model_dump(mode="json", include={"claims", "clarification"}),
-        "span_ids": selections,
-        "manifest": manifest,
-    })
+    return _digest(
+        {
+            "draft": draft.model_dump(mode="json", include={"claims", "clarification"}),
+            "span_ids": selections,
+            "manifest": manifest,
+        }
+    )
 
 
 def plan_payload(plan: R15Plan) -> dict:
-    data = plan.model_dump(exclude={
-        "queries", "fact_updates", "analysis_fallback", "analysis_rejected_count", "subquestions",
-    })
+    data = plan.model_dump(
+        exclude={
+            "queries",
+            "fact_updates",
+            "analysis_fallback",
+            "analysis_rejected_count",
+            "subquestions",
+        }
+    )
     data["subquestions"] = [s.model_dump(exclude={"queries"}) for s in plan.subquestions]
     return data
 
@@ -175,17 +196,25 @@ def context_payload(request: ConsultInput, plan: R15Plan, state: ConsultationSta
 
 
 def answer_messages(
-    request: ConsultInput, plan: R15Plan, state: ConsultationState, matches: list[EvidenceMatch],
+    request: ConsultInput,
+    plan: R15Plan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
 ) -> list[tuple[str, str]]:
     spans = source_spans(plan, matches)
-    return generation.messages("answer_r17", {
-        **context_payload(request, plan, state),
-        "evidence": evidence_payload(plan, matches, spans),
-    })
+    return generation.messages(
+        "answer_r17",
+        {
+            **context_payload(request, plan, state),
+            "evidence": evidence_payload(plan, matches, spans),
+        },
+    )
 
 
 def resolve_draft(
-    raw: GenerationDraft, matches: list[EvidenceMatch], plan: R15Plan,
+    raw: GenerationDraft,
+    matches: list[EvidenceMatch],
+    plan: R15Plan,
 ) -> R17ResolvedDraft | None:
     """raw span ID를 실제 근거 ID로 매핑하며 선택하지 않은 근거를 추가하지 않는다."""
     if not isinstance(raw, GenerationDraft) or isinstance(raw, R17ResolvedDraft):
@@ -216,13 +245,17 @@ def resolve_draft(
     draft = GenerationDraft(claims=claims, clarification=checked.clarification)
     manifest = _manifest(plan, matches)
     return R17ResolvedDraft(
-        **draft.model_dump(), selected_span_ids=selected, manifest_sha256=manifest,
+        **draft.model_dump(),
+        selected_span_ids=selected,
+        manifest_sha256=manifest,
         draft_sha256=_draft_digest(draft, selected, manifest),
     )
 
 
 def resolved_valid(
-    draft: GenerationDraft, plan: R15Plan, matches: list[EvidenceMatch],
+    draft: GenerationDraft,
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
 ) -> bool:
     """선택 기록 및 실제 초안/근거 범위가 변하지 않았는지 확인."""
     if not isinstance(draft, R17ResolvedDraft) or not _valid_plan(plan, matches):
@@ -233,7 +266,9 @@ def resolved_valid(
             return False
         manifest = _manifest(plan, matches)
         if draft.manifest_sha256 != manifest or draft.draft_sha256 != _draft_digest(
-            draft, draft.selected_span_ids, manifest,
+            draft,
+            draft.selected_span_ids,
+            manifest,
         ):
             return False
         spans = source_spans(plan, matches)
@@ -245,7 +280,8 @@ def resolved_valid(
                 continue
             span = spans.get(selected)
             if (
-                span is None or claim.evidence_ids != [span.evidence_id]
+                span is None
+                or claim.evidence_ids != [span.evidence_id]
                 or claim.status not in {"answered", "conditional"}
                 or claim.subquestion_id not in by_id[span.evidence_id].subquestion_ids
             ):

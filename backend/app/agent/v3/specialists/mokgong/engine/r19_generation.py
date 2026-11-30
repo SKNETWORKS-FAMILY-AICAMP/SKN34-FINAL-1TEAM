@@ -5,11 +5,12 @@ paraphrases. Neither source selection nor a deterministic precheck approves
 meaning, applicability, safety, or requirement completion. All selected
 claims receive the same independent R17/R15 review and final validation.
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import re
+from dataclasses import dataclass
 
 from pydantic import ValidationError
 
@@ -84,20 +85,26 @@ def candidate_bank(request, plan, state, matches):
             body = validation.evidence_text(evidence).strip()
             if not 12 <= len(body) <= MAX_BODY:
                 continue
-            span = next((s for s in spans.values()
-                         if s.evidence_id == evidence.id and s.text == body), None)
+            span = next(
+                (s for s in spans.values() if s.evidence_id == evidence.id and s.text == body), None
+            )
             if span is None:
                 continue
             conditional = match.support == "conditional"
             applicability = _literal_scope(body) if conditional else ""
             if conditional and not applicability:
                 continue
-            raw = Claim(subquestion_id=sub.id, text=body,
-                        evidence_ids=[span.id], applicability=applicability,
-                        status="conditional" if conditional else "answered")
+            raw = Claim(
+                subquestion_id=sub.id,
+                text=body,
+                evidence_ids=[span.id],
+                applicability=applicability,
+                status="conditional" if conditional else "answered",
+            )
             canonical = raw.model_copy(update={"evidence_ids": [evidence.id]})
-            if validation._claim_issue(canonical, plan, by_id, state,
-                                       request.question, require_review=True):
+            if validation._claim_issue(
+                canonical, plan, by_id, state, request.question, require_review=True
+            ):
                 continue
             # IDs bind requirement ownership and one actual whole source span.
             cid = f"{sub.id}:{span.id}"
@@ -108,14 +115,17 @@ def candidate_bank(request, plan, state, matches):
 def answer_messages(request, plan, state, matches):
     spans = r17_generation.source_spans(plan, matches)
     bank = candidate_bank(request, plan, state, matches)
-    return generation.messages("answer_r19", {
-        **r17_generation.context_payload(request, plan, state),
-        "evidence": r17_generation.evidence_payload(plan, matches, spans),
-        "request_inventory": r18_generation.inventory(plan, matches, spans),
-        "exact_candidates": [
-            {"candidate_id": c.id, **c.claim.model_dump()} for c in bank.values()
-        ],
-    })
+    return generation.messages(
+        "answer_r19",
+        {
+            **r17_generation.context_payload(request, plan, state),
+            "evidence": r17_generation.evidence_payload(plan, matches, spans),
+            "request_inventory": r18_generation.inventory(plan, matches, spans),
+            "exact_candidates": [
+                {"candidate_id": c.id, **c.claim.model_dump()} for c in bank.values()
+            ],
+        },
+    )
 
 
 def prepare_selection(raw, plan, matches, state, request):
@@ -150,8 +160,9 @@ def prepare_selection(raw, plan, matches, state, request):
             issues.append(origin + ":duplicate_selection")
             return False
         canonical = claim.model_copy(update={"evidence_ids": [span.evidence_id]})
-        problem = validation._claim_issue(canonical, plan, by_id, state,
-                                          request.question, require_review=True)
+        problem = validation._claim_issue(
+            canonical, plan, by_id, state, request.question, require_review=True
+        )
         if problem:
             issues.append(origin + ":" + problem)
             return False
@@ -172,7 +183,9 @@ def prepare_selection(raw, plan, matches, state, request):
     for i, claim in enumerate(raw.proposals):
         add(claim, f"proposal:{i}")
     draft = r17_generation.resolve_draft(
-        GenerationDraft(claims=kept, clarification=raw.clarification), matches, plan,
+        GenerationDraft(claims=kept, clarification=raw.clarification),
+        matches,
+        plan,
     )
     if draft is None:
         issues.append("r19_invalid_resolved_draft")
@@ -181,7 +194,12 @@ def prepare_selection(raw, plan, matches, state, request):
 
 def review_messages(request, plan, state, matches, prepared, *, safety_notices):
     result = r17_review.verification_messages(
-        request, plan, state, matches, prepared.draft, safety_notices=safety_notices,
+        request,
+        plan,
+        state,
+        matches,
+        prepared.draft,
+        safety_notices=safety_notices,
     )
     payload = json.loads(result[1][1])
     payload["candidate_origins"] = [
@@ -199,4 +217,7 @@ def review_messages(request, plan, state, matches, prepared, *, safety_notices):
         "각 후보의 의미는 독립 판단한다. 다른 필요 항목이 누락됐다는 이유만으로 "
         "유효한 원문 단위를 거절하지 말고, 요구/atom coverage는 실제 승인 기여만 별도 판단한다."
     )
-    return [("system", system), ("user", json.dumps(generation._mask_data(payload), ensure_ascii=False))]
+    return [
+        ("system", system),
+        ("user", json.dumps(generation._mask_data(payload), ensure_ascii=False)),
+    ]

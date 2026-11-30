@@ -1,4 +1,5 @@
 """독립 BM25 / exact cosine / RRF 검색 및 검증된 임베딩 캐시."""
+
 from __future__ import annotations
 
 import asyncio
@@ -53,7 +54,9 @@ class EmbeddingCache:
     """
 
     def __init__(
-        self, model: str = "text-embedding-3-small", dimensions: int = 1536,
+        self,
+        model: str = "text-embedding-3-small",
+        dimensions: int = 1536,
         vectors: Mapping[str, Sequence[float]] | None = None,
     ):
         if not model.strip() or dimensions < 1:
@@ -92,7 +95,11 @@ class EmbeddingCache:
         return {"total": len(keys), "available": sum(k in self._vectors for k in keys)}
 
     async def populate(
-        self, index: MokgongIndex, *, embedder: Embedder, batch_size: int = 64,
+        self,
+        index: MokgongIndex,
+        *,
+        embedder: Embedder,
+        batch_size: int = 64,
         max_batches: int | None = None,
     ) -> dict[str, int]:
         """승인된 호출자만 공급자 함수를 주입하여 문서 벡터를 채운다."""
@@ -106,7 +113,7 @@ class EmbeddingCache:
         for i in range(0, len(pending), batch_size):
             if max_batches is not None and calls >= max_batches:
                 break
-            batch = pending[i:i+batch_size]
+            batch = pending[i : i + batch_size]
             texts = [v for _, v in batch]
             if any(not t or len(t) > MAX_EMBED_CHARS for t in texts):
                 raise ValueError("임베딩 입력 길이 위반")
@@ -124,8 +131,11 @@ class EmbeddingCache:
     def save(self, path: Path | str) -> None:
         path = Path(path)
         payload = {
-            "format": CACHE_VERSION, "model": self.model, "dimensions": self.dimensions,
-            "max_input_chars": MAX_EMBED_CHARS, "vectors": self._vectors,
+            "format": CACHE_VERSION,
+            "model": self.model,
+            "dimensions": self.dimensions,
+            "max_input_chars": MAX_EMBED_CHARS,
+            "vectors": self._vectors,
         }
         envelope = {"sha256": digest(canonical(payload)), "payload": payload}
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -136,14 +146,19 @@ class EmbeddingCache:
 
     @classmethod
     def load(
-        cls, path: Path | str, *, model: str = "text-embedding-3-small",
+        cls,
+        path: Path | str,
+        *,
+        model: str = "text-embedding-3-small",
         dimensions: int = 1536,
     ) -> EmbeddingCache:
         env = json.loads(Path(path).read_text(encoding="utf-8"))
         data = env["payload"]
         if (
-            env["sha256"] != digest(canonical(data)) or data["format"] != CACHE_VERSION
-            or data["model"] != model or data["dimensions"] != dimensions
+            env["sha256"] != digest(canonical(data))
+            or data["format"] != CACHE_VERSION
+            or data["model"] != model
+            or data["dimensions"] != dimensions
             or data["max_input_chars"] != MAX_EMBED_CHARS
         ):
             raise ValueError("임베딩 캐시 identity 또는 모델/차원 불일치")
@@ -163,8 +178,12 @@ def _queries(plan: QuestionPlan) -> dict[str, list[str]]:
             candidates = [sub.text, *sub.queries[:3], topics.expansion(sub.text)]
             cap = 5
         else:
-            candidates = [sub.text, f"{sub.subject} {sub.text}".strip(),
-                          *sub.queries, topics.expansion(sub.text)]
+            candidates = [
+                sub.text,
+                f"{sub.subject} {sub.text}".strip(),
+                *sub.queries,
+                topics.expansion(sub.text),
+            ]
             if len(plan.subquestions) == 1:
                 candidates.extend(plan.queries)
             cap = 4
@@ -184,16 +203,20 @@ def _queries(plan: QuestionPlan) -> dict[str, list[str]]:
 
 def _fair_query_texts(queries: dict[str, list[str]]) -> list[str]:
     """모든 요구의 첫 질의부터 순환한다. 동일 문자열은 한 번만 임베딩."""
-    return list(dict.fromkeys(
-        batch[i]
-        for i in range(max(map(len, queries.values()), default=0))
-        for batch in queries.values()
-        if i < len(batch)
-    ))
+    return list(
+        dict.fromkeys(
+            batch[i]
+            for i in range(max(map(len, queries.values()), default=0))
+            for batch in queries.values()
+            if i < len(batch)
+        )
+    )
 
 
 def _requirement_matches(
-    kb: MokgongIndex, per_sub: dict[str, list[tuple[str, str, float]]], limit: int,
+    kb: MokgongIndex,
+    per_sub: dict[str, list[tuple[str, str, float]]],
+    limit: int,
 ) -> dict[str, EvidenceMatch]:
     """정책 통과 후보를 요구별로 최소 확보한 뒤 남은 예산을 순환 배분."""
     matches: dict[str, EvidenceMatch] = {}
@@ -249,11 +272,16 @@ def _requirement_matches(
     # 요구 전체가 사라지지 않는다. 한도 미만이면 전 요구를 먼저 방문한다.
     # 적격 그룹이 적은 요구를 먼저 확보한다. 중복 그룹 충돌 때문에
     # 선택지가 넓은 요구가 유일한 근거를 선점하는 경우를 줄인다.
-    reserve_order = sorted(per_sub, key=lambda sid: len({
-        kb.records[eid].duplicate_group or eid
-        for eid, support, _ in per_sub[sid]
-        if support in {"direct", "conditional"}
-    }))
+    reserve_order = sorted(
+        per_sub,
+        key=lambda sid: len(
+            {
+                kb.records[eid].duplicate_group or eid
+                for eid, support, _ in per_sub[sid]
+                if support in {"direct", "conditional"}
+            }
+        ),
+    )
     for sid in reserve_order:
         pick(sid)
     while len(matches) < limit:
@@ -280,8 +308,11 @@ class LocalSearch:
     """SearchPort 구현. 기본은 네트워크 없는 BM25."""
 
     def __init__(
-        self, cache: EmbeddingCache | None = None, embedder: Embedder | None = None,
-        *, max_query_texts: int = 24,
+        self,
+        cache: EmbeddingCache | None = None,
+        embedder: Embedder | None = None,
+        *,
+        max_query_texts: int = 24,
     ):
         if not 1 <= max_query_texts <= 64:
             raise ValueError("쿼리 임베딩 수 범위")
@@ -290,8 +321,12 @@ class LocalSearch:
         self.max_query_texts = max_query_texts
 
     async def _query_vectors(
-        self, kb: MokgongIndex, queries: dict[str, list[str]], mode: Mode,
-        *, fair: bool = False,
+        self,
+        kb: MokgongIndex,
+        queries: dict[str, list[str]],
+        mode: Mode,
+        *,
+        fair: bool = False,
     ) -> tuple[dict[str, tuple[float, ...]], list[str]]:
         if mode == "bm25":
             return {}, []
@@ -304,12 +339,13 @@ class LocalSearch:
         if coverage["available"] < coverage["total"]:
             warnings.append("partial_dense_index")
         texts = (
-            _fair_query_texts(queries) if fair
+            _fair_query_texts(queries)
+            if fair
             else list(dict.fromkeys(q for batch in queries.values() for q in batch))
         )
         if len(texts) > self.max_query_texts:
             warnings.append("query_embedding_limit")
-        texts = texts[:self.max_query_texts]
+        texts = texts[: self.max_query_texts]
         if not texts:
             return {}, warnings
         # 호출 경계에서도 개인정보를 가리고 질의 벡터는 파일에 저장하지 않는다.
@@ -323,18 +359,20 @@ class LocalSearch:
             if model != self.cache.model or len(vectors) != len(sent):
                 raise ValueError("질의 임베딩 identity 불일치")
             normalized = {
-                q: _unit(v, self.cache.dimensions)
-                for q, v in zip(sent, vectors, strict=True)
+                q: _unit(v, self.cache.dimensions) for q, v in zip(sent, vectors, strict=True)
             }
-            return {
-                q: normalized[sanitized[q]] for q in texts
-            }, warnings
-        except Exception:
+            return {q: normalized[sanitized[q]] for q in texts}, warnings
+        except Exception:  # noqa: BLE001
             # 공급자 실패/예산 차단/잘못된 벡터는 실제 dense 사용으로 표시하지 않는다.
             return {}, warnings + ["query_embedding_failed_bm25_fallback"]
 
     async def search(
-        self, kb: KnowledgeIndex, plan: QuestionPlan, *, mode: Mode, limit: int,
+        self,
+        kb: KnowledgeIndex,
+        plan: QuestionPlan,
+        *,
+        mode: Mode,
+        limit: int,
     ) -> SearchResult:
         if not isinstance(kb, MokgongIndex):
             raise TypeError("LocalSearch에는 MokgongIndex가 필요해요")
@@ -344,7 +382,8 @@ class LocalSearch:
             raise ValueError("알 수 없는 검색 모드")
         if mode == "oracle":
             return SearchResult(
-                matches=[], mode=mode,
+                matches=[],
+                mode=mode,
                 unresolved_subquestions=[s.id for s in plan.subquestions],
                 warnings=["oracle_requires_explicit_selections"],
             )
@@ -352,15 +391,30 @@ class LocalSearch:
             raise ValueError("하위 질문 ID 중복")
         queries = _queries(plan)
         vectors, warnings = await self._query_vectors(
-            kb, queries, mode, fair=bool(getattr(plan, "requirement_mode", False)),
+            kb,
+            queries,
+            mode,
+            fair=bool(getattr(plan, "requirement_mode", False)),
         )
         return await asyncio.to_thread(
-            self._rank, kb, plan, mode, limit, queries, vectors, warnings,
+            self._rank,
+            kb,
+            plan,
+            mode,
+            limit,
+            queries,
+            vectors,
+            warnings,
         )
 
     def _rank(
-        self, kb: MokgongIndex, plan: QuestionPlan, mode: Mode, limit: int,
-        queries: dict[str, list[str]], vectors: dict[str, tuple[float, ...]],
+        self,
+        kb: MokgongIndex,
+        plan: QuestionPlan,
+        mode: Mode,
+        limit: int,
+        queries: dict[str, list[str]],
+        vectors: dict[str, tuple[float, ...]],
         warnings: list[str],
     ) -> SearchResult:
         dense_used = False
@@ -381,7 +435,8 @@ class LocalSearch:
             for eid, rec in kb.records.items():
                 support = (
                     support_for(rec, sub, plan, scope=scope)
-                    if requirement_mode else support_for(rec, sub, plan)
+                    if requirement_mode
+                    else support_for(rec, sub, plan)
                 )
                 if support is None:
                     continue
@@ -399,7 +454,10 @@ class LocalSearch:
             for n, q in enumerate(queries[sub.id]):
                 weight = 1.0 if n == 0 else 0.55
                 lexical = bm25._bm25(
-                    kb.lexical, q, n=pool_size, only=lambda x: x.chunk.ref in allowed,
+                    kb.lexical,
+                    q,
+                    n=pool_size,
+                    only=lambda x, allowed=allowed: x.chunk.ref in allowed,
                 )
                 for i, item in enumerate(lexical, 1):
                     eid = item.chunk.ref
@@ -409,9 +467,7 @@ class LocalSearch:
                     continue
                 dense = []
                 for eid in allowed:
-                    candidates = [
-                        self.cache.vector(k) for k in kb.embedding_keys.get(eid, ())
-                    ]
+                    candidates = [self.cache.vector(k) for k in kb.embedding_keys.get(eid, ())]
                     sim = max(
                         (_cosine(query_vector, v) for v in candidates if v is not None),
                         default=-1.0,
@@ -423,7 +479,7 @@ class LocalSearch:
                     fused[eid] = fused.get(eid, 0.0) + 0.75 * weight / (60 + i)
                     dense_used = True
 
-            ordered = sorted(fused, key=lambda e: (-fused[e], e))[:max(30, pool_size)]
+            ordered = sorted(fused, key=lambda e: (-fused[e], e))[: max(30, pool_size)]
             if mode == "rerank" and ordered:
                 reranker_used = True
                 # 규칙 재순위는 적용 조건/대상/실제 본문 관련성만 보정한다.
@@ -434,7 +490,12 @@ class LocalSearch:
                     subject_overlap = len(qsubjects & rec.subjects) / max(1, len(qsubjects))
                     intent_overlap = bool(qgoals & rec.intents)
                     support_bonus = 0.004 if allowed[eid] != "background" else 0.0
-                    fused[eid] += 0.008 * body_overlap + 0.008 * subject_overlap + 0.004 * intent_overlap + support_bonus
+                    fused[eid] += (
+                        0.008 * body_overlap
+                        + 0.008 * subject_overlap
+                        + 0.004 * intent_overlap
+                        + support_bonus
+                    )
                 ordered.sort(key=lambda e: (-fused[e], e))
             if requirement_mode:
                 # 전체 예산 안에서 요구마다 필요한 서로 다른 주장에 기회를 준다.
@@ -475,9 +536,11 @@ class LocalSearch:
             if reranker_used:
                 warnings.append("rule_based_rerank_not_learned")
             return SearchResult(
-                matches=list(matches.values()), mode=mode,
+                matches=list(matches.values()),
+                mode=mode,
                 unresolved_subquestions=[s.id for s in plan.subquestions if s.id not in usable],
-                dense_used=dense_used, reranker_used=reranker_used,
+                dense_used=dense_used,
+                reranker_used=reranker_used,
                 warnings=list(dict.fromkeys(warnings)),
             )
 
@@ -515,7 +578,9 @@ class LocalSearch:
                     matches[eid] = match_for(rec, support, [sub.id], score)
                     group_owner[group] = eid
         usable = {
-            sid for match in matches.values() if match.support != "background"
+            sid
+            for match in matches.values()
+            if match.support != "background"
             for sid in match.subquestion_ids
         }
         if mode != "bm25" and not dense_used:
@@ -523,9 +588,10 @@ class LocalSearch:
         if reranker_used:
             warnings.append("rule_based_rerank_not_learned")
         return SearchResult(
-            matches=list(matches.values()), mode=mode,
+            matches=list(matches.values()),
+            mode=mode,
             unresolved_subquestions=[s.id for s in plan.subquestions if s.id not in usable],
-            dense_used=dense_used, reranker_used=reranker_used,
+            dense_used=dense_used,
+            reranker_used=reranker_used,
             warnings=list(dict.fromkeys(warnings)),
         )
-

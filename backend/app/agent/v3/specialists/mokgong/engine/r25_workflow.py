@@ -1,14 +1,23 @@
 """R25 opt-in: scope-bound evidence contributions and independent review."""
+
 from __future__ import annotations
 
 import time
 
-from . import r15_cost, r17_review, r25_generation, r25_review, r21_validation, understanding, validation
+from . import (
+    r15_cost,
+    r17_review,
+    r21_validation,
+    r25_generation,
+    r25_review,
+    understanding,
+    validation,
+)
 from .r16_workflow import _coverage, _finalize
 from .schemas import ConsultOutput, Trace
-from .state_transitions import apply_transition, _grounded_clause, _is_question, _COMMIT, _UNCERTAIN
+from .state_transitions import _COMMIT, _UNCERTAIN, _grounded_clause, _is_question, apply_transition
 from .stateful_requirements import R14Analysis, prepare_request
-from .workflow import _Run, _empty
+from .workflow import _empty, _Run
 
 
 def _current_user_context(request, state):
@@ -22,15 +31,23 @@ def _current_user_context(request, state):
     for rec in state.request_records:
         if rec.status == "active" and rec.turn == state.revision:
             clause = _grounded_clause(request.question, rec.quote)
-            if (clause and _COMMIT.search(clause) and not _is_question(clause)
-                    and not _UNCERTAIN.search(clause)):
+            if (
+                clause
+                and _COMMIT.search(clause)
+                and not _is_question(clause)
+                and not _UNCERTAIN.search(clause)
+            ):
                 quotes.append(clause)
     # Preserve whole original clauses, including negations and restrictions.
     # This is attributed context, never a technical conclusion or evidence.
     unique = list(dict.fromkeys(quotes))
     if not unique:
         return ""
-    return "말씀하신 이번 상담 전제: " + " / ".join(f"“{q}”" for q in unique[:3]) + " (사용자 진술이며 현장 확인이나 시공 승인은 아닙니다.)"
+    return (
+        "말씀하신 이번 상담 전제: "
+        + " / ".join(f"“{q}”" for q in unique[:3])
+        + " (사용자 진술이며 현장 확인이나 시공 승인은 아닙니다.)"
+    )
 
 
 async def consult_r25(request, *, kb, model, search, options):
@@ -38,10 +55,12 @@ async def consult_r25(request, *, kb, model, search, options):
 
     start = time.perf_counter()
     trace = Trace(strategy="R25", path="r25_scope_bound_contributions")
-    bounded = options.model_copy(update={
-        "max_model_calls": min(3, options.max_model_calls),
-        "evidence_limit": min(12, options.evidence_limit),
-    })
+    bounded = options.model_copy(
+        update={
+            "max_model_calls": min(3, options.max_model_calls),
+            "evidence_limit": min(12, options.evidence_limit),
+        }
+    )
     run = _Run(bounded, trace, model, search, kb, "hybrid")
     scoped = prepare_request(request)
     base = understanding.deterministic_plan(scoped)
@@ -50,7 +69,9 @@ async def consult_r25(request, *, kb, model, search, options):
     if skip:
         trace.warnings.append("r25_simple_analysis_skipped")
     elif run.model_left >= 3:
-        analysis = await run.call(R14Analysis, r18_requirements.analysis_messages(request, scoped, base))
+        analysis = await run.call(
+            R14Analysis, r18_requirements.analysis_messages(request, scoped, base)
+        )
     if analysis is None and not skip:
         trace.requirement_analysis_fallback = True
         trace.warnings.append("requirement_analysis_unavailable")
@@ -60,7 +81,10 @@ async def consult_r25(request, *, kb, model, search, options):
         trace.requirement_analysis_fallback = True
         trace.warnings.append("requirement_analysis_fallback")
     state, state_issues = apply_transition(
-        request, scoped, plan, analysis.directives if analysis is not None else [],
+        request,
+        scoped,
+        plan,
+        analysis.directives if analysis is not None else [],
     )
     trace.validation_issues.extend(state_issues)
     if not plan.subquestions:
@@ -73,28 +97,40 @@ async def consult_r25(request, *, kb, model, search, options):
         answer = "요청 변경 내용을 확인했어요. 이어서 확인할 사항을 말씀해 주세요."
         if not changed or state_issues or trace.api_failed:
             answer = "요청 변경의 적용 범위를 다시 확인해 주세요."
-        return ConsultOutput(answer=answer, claims=[], clarification="", sources=[],
-                             next_state=state, trace=trace)
+        return ConsultOutput(
+            answer=answer, claims=[], clarification="", sources=[], next_state=state, trace=trace
+        )
     matches = [] if trace.api_failed else await r24_retrieval.retrieve(run, plan)
     draft, report, accepted = None, None, _empty(plan)
     if matches and run.model_left >= 2 and not trace.api_failed:
-        raw = await run.call(r25_generation.R23Draft, r25_generation.answer_messages(request, plan, state, matches))
+        raw = await run.call(
+            r25_generation.R23Draft, r25_generation.answer_messages(request, plan, state, matches)
+        )
         if raw is not None:
             prepared = r25_generation.prepare_draft(raw, plan, matches, state, request)
             trace.validation_issues.extend(prepared.issues)
-            trace.warnings.extend([
-                f"r25_proposals:{prepared.model_count}",
-                f"r25_reserve_count:{prepared.reserve_count}",
-            ])
+            trace.warnings.extend(
+                [
+                    f"r25_proposals:{prepared.model_count}",
+                    f"r25_reserve_count:{prepared.reserve_count}",
+                ]
+            )
             draft = prepared.draft
             if draft is not None and r15_cost.has_reviewable_claim(draft):
                 scope_errors = r25_review.scope_issues(plan, matches, draft)
                 trace.validation_issues.extend(scope_errors)
                 if not scope_errors:
-                    checked = await run.call(r17_review.R17Review, r25_review.verification_messages(
-                        request, plan, state, matches, draft,
-                        safety_notices=validation.safety_notices(plan.risk_flags),
-                    ))
+                    checked = await run.call(
+                        r17_review.R17Review,
+                        r25_review.verification_messages(
+                            request,
+                            plan,
+                            state,
+                            matches,
+                            draft,
+                            safety_notices=validation.safety_notices(plan.risk_flags),
+                        ),
+                    )
                     report = r25_review.to_guarded_report(plan, matches, draft, checked)
                     if report is None:
                         trace.warnings.append("r25_review_structure_invalid")
@@ -104,8 +140,13 @@ async def consult_r25(request, *, kb, model, search, options):
                 trace.warnings.append("r25_no_reviewable_claim")
             if draft is not None:
                 accepted = r21_validation.validate(
-                    draft, plan, matches, state, request.question,
-                    report=report, require_review=True,
+                    draft,
+                    plan,
+                    matches,
+                    state,
+                    request.question,
+                    report=report,
+                    require_review=True,
                 )
                 trace.validation_issues.extend(accepted.issues)
     elif not matches:

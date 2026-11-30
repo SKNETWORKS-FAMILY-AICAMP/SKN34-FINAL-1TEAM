@@ -5,6 +5,7 @@ one facet must not erase an independently valid attachment to another facet.
 This module validates each edge independently, then derives the accepted claim
 set, effective coverage and final-use evidence from the same projection.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -103,9 +104,7 @@ def _result(
 ) -> FinalUseResult:
     """Build one recursively immutable snapshot with defensive public views."""
     return FinalUseResult(
-        _accepted_claims=tuple(
-            _freeze(claim.model_dump(mode="json")) for claim in accepted.claims
-        ),
+        _accepted_claims=tuple(_freeze(claim.model_dump(mode="json")) for claim in accepted.claims),
         _accepted_indices=tuple(accepted.accepted_indices),
         _accepted_missing=frozenset(accepted.missing),
         _accepted_issues=tuple(accepted.issues),
@@ -141,8 +140,10 @@ def _copy_accepted(accepted, claims, indices, missing, issues):
 # projection independently proves completion. Unknown or structural codes
 # remain fail-closed.
 _SUMMARY_REASONS = {
-    "eligible_evidence_unused", "requirement_marked_missing",
-    "requirement_review_partial", "requirement_completion_unconfirmed",
+    "eligible_evidence_unused",
+    "requirement_marked_missing",
+    "requirement_review_partial",
+    "requirement_completion_unconfirmed",
     "r27_final_use_incomplete_facet",
 }
 
@@ -159,8 +160,10 @@ def _project_details(detail, edges):
             continue
         raw_indices = item.get("accepted_claim_indices", [])
         indices = [
-            index for index in (raw_indices if isinstance(raw_indices, list) else [])
-            if type(index) is int and any(
+            index
+            for index in (raw_indices if isinstance(raw_indices, list) else [])
+            if type(index) is int
+            and any(
                 edge.claim_index == index and edge.evidence_id == item.get("evidence_id")
                 for edge in edges
             )
@@ -196,23 +199,48 @@ def _empty_result(plan, accepted, coverage_rows, issue: str) -> FinalUseResult:
                     detail["status"] = "unanswered"
                     detail["accepted_claim_indices"] = []
                     _project_details(detail, ())
-                    detail["reason_codes"] = list(dict.fromkeys([
-                        *(detail.get("reason_codes", []) if isinstance(detail.get("reason_codes"), list) else []),
-                        "r27_final_use_fatal_projection",
-                    ]))
+                    detail["reason_codes"] = list(
+                        dict.fromkeys(
+                            [
+                                *(
+                                    detail.get("reason_codes", [])
+                                    if isinstance(detail.get("reason_codes"), list)
+                                    else []
+                                ),
+                                "r27_final_use_fatal_projection",
+                            ]
+                        )
+                    )
             row["status"] = "unanswered"
             row["accepted_claim_indices"] = []
             row["evidence_ids"] = []
-            row["reason_codes"] = list(dict.fromkeys([
-                *(row.get("reason_codes", []) if isinstance(row.get("reason_codes"), list) else []),
-                "r27_final_use_fatal_projection",
-            ]))
+            row["reason_codes"] = list(
+                dict.fromkeys(
+                    [
+                        *(
+                            row.get("reason_codes", [])
+                            if isinstance(row.get("reason_codes"), list)
+                            else []
+                        ),
+                        "r27_final_use_fatal_projection",
+                    ]
+                )
+            )
     projected = _copy_accepted(
-        accepted, (), (), missing,
+        accepted,
+        (),
+        (),
+        missing,
         [*(getattr(accepted, "issues", []) or []), issue],
     )
     return _result(
-        projected, rows, by_facet, indices_by_facet, (), (issue,), (issue,),
+        projected,
+        rows,
+        by_facet,
+        indices_by_facet,
+        (),
+        (issue,),
+        (issue,),
     )
 
 
@@ -233,18 +261,26 @@ def build_final_use(
     not a reason to discard the valid claim or other facets.
     """
     if not r27_sources.is_verified_source_filter_result(source_filter):
-        return _empty_result(plan, accepted, coverage_rows, "r27_final_use_source_filter_proof_unverified")
+        return _empty_result(
+            plan, accepted, coverage_rows, "r27_final_use_source_filter_proof_unverified"
+        )
     if report is None or draft is None:
-        return _empty_result(plan, accepted, coverage_rows, "r27_final_use_independent_report_missing")
+        return _empty_result(
+            plan, accepted, coverage_rows, "r27_final_use_independent_report_missing"
+        )
     if getattr(report, "safety_complete", None) is not True:
-        return _empty_result(plan, accepted, coverage_rows, "r27_final_use_independent_safety_incomplete")
+        return _empty_result(
+            plan, accepted, coverage_rows, "r27_final_use_independent_safety_incomplete"
+        )
 
     plan_atoms = list(getattr(plan, "atoms", ()) or ())
     plan_by_id: dict[str, Any] = {}
     for atom in plan_atoms:
         atom_id = getattr(atom, "id", None)
         if not isinstance(atom_id, str) or not atom_id or atom_id in plan_by_id:
-            return _empty_result(plan, accepted, coverage_rows, "r27_final_use_plan_atom_identity_invalid")
+            return _empty_result(
+                plan, accepted, coverage_rows, "r27_final_use_plan_atom_identity_invalid"
+            )
         plan_by_id[atom_id] = atom
     facet_atoms = [atom for atom in plan_atoms if getattr(atom, "kind", "") == "facet"]
     facets = {atom.id: atom for atom in facet_atoms}
@@ -261,7 +297,9 @@ def build_final_use(
             for facet_id, atom in facets.items()
         )
     ):
-        return _empty_result(plan, accepted, coverage_rows, "r27_final_use_facet_filter_plan_binding_invalid")
+        return _empty_result(
+            plan, accepted, coverage_rows, "r27_final_use_facet_filter_plan_binding_invalid"
+        )
 
     accepted_indices = list(getattr(accepted, "accepted_indices", ()) or ())
     accepted_claims = list(getattr(accepted, "claims", ()) or ())
@@ -269,9 +307,14 @@ def build_final_use(
         len(accepted_indices) != len(accepted_claims)
         or len(accepted_indices) != len(set(accepted_indices))
         or accepted_indices != sorted(accepted_indices)
-        or any(type(index) is not int or index < 0 or index >= len(draft.claims) for index in accepted_indices)
+        or any(
+            type(index) is not int or index < 0 or index >= len(draft.claims)
+            for index in accepted_indices
+        )
     ):
-        return _empty_result(plan, accepted, coverage_rows, "r27_final_use_accepted_claim_binding_invalid")
+        return _empty_result(
+            plan, accepted, coverage_rows, "r27_final_use_accepted_claim_binding_invalid"
+        )
     accepted_by_index = dict(zip(accepted_indices, accepted_claims, strict=True))
     claim_identity_ok = {
         index: claim.model_dump(mode="json") == draft.claims[index].model_dump(mode="json")
@@ -294,13 +337,18 @@ def build_final_use(
             facet_issues[facet_id].append("r27_final_use_coverage_row_missing_or_duplicate")
             continue
         details = owner_rows[0].get("r15_atoms", [])
-        matches = [
-            detail for detail in details
-            if isinstance(detail, dict)
-            and detail.get("atom_id") == facet_id
-            and detail.get("kind") == "facet"
-            and _safe_quote(detail.get("request_quote")) == _safe_quote(atom.request_quote)
-        ] if isinstance(details, list) else []
+        matches = (
+            [
+                detail
+                for detail in details
+                if isinstance(detail, dict)
+                and detail.get("atom_id") == facet_id
+                and detail.get("kind") == "facet"
+                and _safe_quote(detail.get("request_quote")) == _safe_quote(atom.request_quote)
+            ]
+            if isinstance(details, list)
+            else []
+        )
         if len(matches) != 1:
             facet_issues[facet_id].append("r27_final_use_coverage_facet_missing_or_duplicate")
         else:
@@ -388,8 +436,7 @@ def build_final_use(
             facet_issues[facet_id].append("r27_final_use_coverage_facet_unconfirmed")
             continue
         coverage_indices = {
-            index for index in detail.get("accepted_claim_indices", [])
-            if type(index) is int
+            index for index in detail.get("accepted_claim_indices", []) if type(index) is int
         }
         seen_supports: set[int] = set()
         for support in getattr(check, "claim_supports", ()) or ():
@@ -408,37 +455,49 @@ def build_final_use(
                 facet_issues[facet_id].append("r27_final_use_claim_identity_invalid")
                 continue
             if claim.subquestion_id != atom.subquestion_id:
-                facet_issues[facet_id].append(f"r27_final_use_support_wrong_subquestion:{facet_id}:{index}")
+                facet_issues[facet_id].append(
+                    f"r27_final_use_support_wrong_subquestion:{facet_id}:{index}"
+                )
                 continue
             if not quote or quote not in str(claim.text):
-                facet_issues[facet_id].append(f"r27_final_use_support_quote_missing:{facet_id}:{index}")
+                facet_issues[facet_id].append(
+                    f"r27_final_use_support_quote_missing:{facet_id}:{index}"
+                )
                 continue
             if index not in coverage_indices:
-                facet_issues[facet_id].append(f"r27_final_use_support_not_in_coverage:{facet_id}:{index}")
+                facet_issues[facet_id].append(
+                    f"r27_final_use_support_not_in_coverage:{facet_id}:{index}"
+                )
                 continue
             if len(claim.evidence_ids) != 1:
                 facet_issues[facet_id].append(f"r27_final_use_claim_evidence_not_atomic:{index}")
                 continue
             evidence_id = claim.evidence_ids[0]
             if evidence_id not in set(eligible.get(facet_id, ())):
-                facet_issues[facet_id].append(f"r27_final_use_claim_has_no_allocated_source:{facet_id}:{index}")
+                facet_issues[facet_id].append(
+                    f"r27_final_use_claim_has_no_allocated_source:{facet_id}:{index}"
+                )
                 facet_issues[facet_id].append(
                     f"r27_final_use_claim_source_not_allocated_to_supporting_facet:{index}:{evidence_id}"
                 )
                 continue
             if evidence_id not in selected[facet_id]:
-                facet_issues[facet_id].append(f"r27_final_use_claim_has_no_allocated_source:{facet_id}:{index}")
+                facet_issues[facet_id].append(
+                    f"r27_final_use_claim_has_no_allocated_source:{facet_id}:{index}"
+                )
                 facet_issues[facet_id].append(
                     f"r27_final_use_claim_source_not_allocated_to_supporting_facet:{index}:{evidence_id}"
                 )
                 continue
-            edges.append(ClaimFacetEvidenceEdge(
-                facet_id=facet_id,
-                subquestion_id=atom.subquestion_id,
-                claim_index=index,
-                evidence_id=evidence_id,
-                claim_quote=quote,
-            ))
+            edges.append(
+                ClaimFacetEvidenceEdge(
+                    facet_id=facet_id,
+                    subquestion_id=atom.subquestion_id,
+                    claim_index=index,
+                    evidence_id=evidence_id,
+                    claim_quote=quote,
+                )
+            )
 
     # A claim may support several facets. Keep it if at least one exact edge
     # survives, and ensure every cited evidence item is used by a valid edge.
@@ -492,28 +551,43 @@ def build_final_use(
             missing.add(atom.subquestion_id)
             continue
         for detail in details:
-            if not isinstance(detail, dict) or detail.get("atom_id") != facet_id or detail.get("kind") != "facet":
+            if (
+                not isinstance(detail, dict)
+                or detail.get("atom_id") != facet_id
+                or detail.get("kind") != "facet"
+            ):
                 continue
             raw_status = detail.get("status")
             valid_indices = list(indices_by_facet[facet_id])
             detail["accepted_claim_indices"] = valid_indices
             details_complete = _project_details(
-                detail, valid_edges_by_facet.get(facet_id, ()),
+                detail,
+                valid_edges_by_facet.get(facet_id, ()),
             )
             if not valid_indices:
                 detail["status"] = "unanswered"
             elif (
-                raw_status == "complete" and checks_by_id[facet_id].status == "complete"
-                and not facet_issues[facet_id] and details_complete
+                raw_status == "complete"
+                and checks_by_id[facet_id].status == "complete"
+                and not facet_issues[facet_id]
+                and details_complete
             ):
                 detail["status"] = "complete"
             else:
                 detail["status"] = "partial"
             if facet_issues[facet_id]:
-                detail["reason_codes"] = list(dict.fromkeys([
-                    *(detail.get("reason_codes", []) if isinstance(detail.get("reason_codes"), list) else []),
-                    "r27_final_use_edge_rejected",
-                ]))
+                detail["reason_codes"] = list(
+                    dict.fromkeys(
+                        [
+                            *(
+                                detail.get("reason_codes", [])
+                                if isinstance(detail.get("reason_codes"), list)
+                                else []
+                            ),
+                            "r27_final_use_edge_rejected",
+                        ]
+                    )
+                )
     # The owner summary is derived once, from all of its final-use facets.
     # An independent facet marked partial is never promoted by aggregation.
     for sid in dict.fromkeys(atom.subquestion_id for atom in facets.values()):
@@ -532,18 +606,26 @@ def build_final_use(
             edge for atom in owner_facets for edge in valid_edges_by_facet.get(atom.id, ())
         ]
         row_indices = sorted({edge.claim_index for edge in owner_edges})
-        all_complete = all(
-            coverage_by_facet.get(atom.id, {}).get("status") == "complete"
-            for atom in owner_facets
-        ) and {
-            detail.get("atom_id") for detail in details
-            if isinstance(detail, dict) and detail.get("kind") == "facet"
-        } == owner_ids
+        all_complete = (
+            all(
+                coverage_by_facet.get(atom.id, {}).get("status") == "complete"
+                for atom in owner_facets
+            )
+            and {
+                detail.get("atom_id")
+                for detail in details
+                if isinstance(detail, dict) and detail.get("kind") == "facet"
+            }
+            == owner_ids
+        )
         # The root may have an independent condition or detail guard. Preserve
         # it even when all child facet claims are accepted.
-        roots = [atom for atom in plan_atoms if atom.kind == "request" and atom.subquestion_id == sid]
+        roots = [
+            atom for atom in plan_atoms if atom.kind == "request" and atom.subquestion_id == sid
+        ]
         root_details = [
-            detail for detail in details
+            detail
+            for detail in details
             if isinstance(detail, dict) and detail.get("kind") == "request"
         ]
         root_complete = not roots and not root_details
@@ -564,7 +646,9 @@ def build_final_use(
                 and bool(root_indices)
                 and all(type(index) is int for index in root_indices)
                 and root_indices <= set(row_indices)
-                and root_indices <= set(root_detail.get("accepted_claim_indices", [])) <= set(row_indices)
+                and root_indices
+                <= set(root_detail.get("accepted_claim_indices", []))
+                <= set(row_indices)
                 and all(
                     isinstance(getattr(support, "claim_quote", None), str)
                     and support.claim_quote
@@ -576,17 +660,23 @@ def build_final_use(
             root_complete = _project_details(root_detail, owner_edges) and root_complete
         row_reasons = list(row.get("reason_codes", []))
         complete = (
-            bool(row_indices) and all_complete and root_complete
+            bool(row_indices)
+            and all_complete
+            and root_complete
             and not (set(row_reasons) - _SUMMARY_REASONS)
         )
         row["accepted_claim_indices"] = row_indices
-        row["evidence_ids"] = list(dict.fromkeys(
-            eid for index in row_indices for eid in accepted_by_index[index].evidence_ids
-        ))
+        row["evidence_ids"] = list(
+            dict.fromkeys(
+                eid for index in row_indices for eid in accepted_by_index[index].evidence_ids
+            )
+        )
         if complete:
             row["status"] = "complete"
             missing.discard(sid)
-            row["reason_codes"] = [reason for reason in row_reasons if reason == "eligible_evidence_unused"]
+            row["reason_codes"] = [
+                reason for reason in row_reasons if reason == "eligible_evidence_unused"
+            ]
         elif row_indices:
             row["status"] = "partial"
         else:
@@ -598,28 +688,44 @@ def build_final_use(
                 root_detail["reason_codes"] = []
             else:
                 root_detail["accepted_claim_indices"] = [
-                    index for index in root_detail.get("accepted_claim_indices", [])
+                    index
+                    for index in root_detail.get("accepted_claim_indices", [])
                     if index in row_indices
                 ]
         if not complete:
             missing.add(sid)
-            row["reason_codes"] = list(dict.fromkeys([
-                *row_reasons,
-                "r27_final_use_incomplete_facet" if not all_complete
-                else "r27_final_use_root_unconfirmed",
-            ]))
+            row["reason_codes"] = list(
+                dict.fromkeys(
+                    [
+                        *row_reasons,
+                        "r27_final_use_incomplete_facet"
+                        if not all_complete
+                        else "r27_final_use_root_unconfirmed",
+                    ]
+                )
+            )
 
     all_issues = list(dict.fromkeys(issues))
     projected = _copy_accepted(
-        accepted, surviving_claims, surviving_indices, missing,
+        accepted,
+        surviving_claims,
+        surviving_indices,
+        missing,
         [
-            *(issue for issue in (getattr(accepted, "issues", []) or [])
-              if issue != "missing_subquestions" or missing),
+            *(
+                issue
+                for issue in (getattr(accepted, "issues", []) or [])
+                if issue != "missing_subquestions" or missing
+            ),
             *all_issues,
         ],
     )
     return _result(
-        projected, rows, evidence_by_facet, indices_by_facet,
+        projected,
+        rows,
+        evidence_by_facet,
+        indices_by_facet,
         tuple(edge for edge in edges if edge.claim_index in surviving_indices),
-        tuple(all_issues), (),
+        tuple(all_issues),
+        (),
     )

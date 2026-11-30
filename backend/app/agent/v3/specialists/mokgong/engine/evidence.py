@@ -1,4 +1,5 @@
 """검색 후보의 출처·대상·목적 검증과 직접 근거 묶음."""
+
 from __future__ import annotations
 
 import re
@@ -13,33 +14,72 @@ from .schemas import EvidenceMatch, QuestionPlan, SearchResult, Subquestion
 from .understanding import _question_subjects, risks
 
 _INTENTS = {
-    "compare": "choose", "comparison": "choose", "selection": "choose",
-    "definition": "meaning", "explain": "meaning", "material": "material",
-    "materials": "material", "installation": "method", "repair": "defect",
-    "cost": "price", "estimate": "price", "quote": "price", "duration": "period",
-    "schedule": "order", "sequence": "order", "risk": "safety",
-    "inspection": "prep", "preparation": "prep",
-    "비교": "choose", "선택": "choose", "뜻": "meaning", "용어": "meaning",
-    "시공": "method", "공법": "method", "자재": "material", "하자": "defect",
-    "견적": "price", "비용": "price", "금액": "price", "기간": "period",
-    "순서": "order", "공정": "order", "안전": "safety", "점검": "prep",
-    "준비": "prep", "법": "legal", "셀프": "diy",
+    "compare": "choose",
+    "comparison": "choose",
+    "selection": "choose",
+    "definition": "meaning",
+    "explain": "meaning",
+    "material": "material",
+    "materials": "material",
+    "installation": "method",
+    "repair": "defect",
+    "cost": "price",
+    "estimate": "price",
+    "quote": "price",
+    "duration": "period",
+    "schedule": "order",
+    "sequence": "order",
+    "risk": "safety",
+    "inspection": "prep",
+    "preparation": "prep",
+    "비교": "choose",
+    "선택": "choose",
+    "뜻": "meaning",
+    "용어": "meaning",
+    "시공": "method",
+    "공법": "method",
+    "자재": "material",
+    "하자": "defect",
+    "견적": "price",
+    "비용": "price",
+    "금액": "price",
+    "기간": "period",
+    "순서": "order",
+    "공정": "order",
+    "안전": "safety",
+    "점검": "prep",
+    "준비": "prep",
+    "법": "legal",
+    "셀프": "diy",
 }
 _RISK_GOALS = frozenset({"safety", "legal", "defect", "price", "period"})
 _HIGH_RISK_GOALS = frozenset({"safety", "legal", "defect"})
 _LOW_AUTHORITY = frozenset({"blog", "community", "platform", "experience", "news", "book"})
-_CARD_GENERAL_SCOPES = frozenset({
-    "cross_trade_consult", "cross_trade_summary", "mokgong_consult", "mokgong_summary",
-    "site_book_example", "anecdote_or_term_only",
-})
-_WOOD_SCOPES = frozenset({
-    "wood_material_or_structural_joinery", "specific_wood_ceiling_or_nonbearing_partition",
-    "wood_general_conditional",
-})
-_LOCATION_SCOPES = frozenset({
-    "stairs_railing_outdoor_deck", "lowest_floor_or_roof_insulation",
-    "new_concrete_formwork_condensation", "verified_excs_gypsum",
-})
+_CARD_GENERAL_SCOPES = frozenset(
+    {
+        "cross_trade_consult",
+        "cross_trade_summary",
+        "mokgong_consult",
+        "mokgong_summary",
+        "site_book_example",
+        "anecdote_or_term_only",
+    }
+)
+_WOOD_SCOPES = frozenset(
+    {
+        "wood_material_or_structural_joinery",
+        "specific_wood_ceiling_or_nonbearing_partition",
+        "wood_general_conditional",
+    }
+)
+_LOCATION_SCOPES = frozenset(
+    {
+        "stairs_railing_outdoor_deck",
+        "lowest_floor_or_roof_insulation",
+        "new_concrete_formwork_condensation",
+        "verified_excs_gypsum",
+    }
+)
 _METAL = re.compile(r"경량\s*철골|철골|금속\s*(?:틀|스터드|샛기둥|골조)|스틸\s*스터드")
 _WOOD = re.compile(r"목조|목재\s*(?:틀|스터드|샛기둥|골조)|각재|나무\s*틀")
 _COMPARE = re.compile(r"비교|차이|중\s*뭐|어느\s*쪽|장단점")
@@ -66,8 +106,28 @@ _REFERENTIAL_CANCEL = re.compile(
     r"^\s*(?:그(?:건|거|것|걸|\s*요청)|앞(?:의|서)|이전|아까|방금|"
     r"해당\s*(?:요청|작업)|위(?:의|에서))"
 )
-_STOP = frozenset({"어떻", "떻게", "나요", "까요", "해요", "는지", "인지", "있어", "있나",
-                   "방법", "할수", "하나", "해야", "어떤", "그런", "에서", "되는", "되는지"})
+_STOP = frozenset(
+    {
+        "어떻",
+        "떻게",
+        "나요",
+        "까요",
+        "해요",
+        "는지",
+        "인지",
+        "있어",
+        "있나",
+        "방법",
+        "할수",
+        "하나",
+        "해야",
+        "어떤",
+        "그런",
+        "에서",
+        "되는",
+        "되는지",
+    }
+)
 
 
 def meaningful_grams(text: str) -> set[str]:
@@ -105,7 +165,8 @@ def policy_question(sub: Subquestion, plan: QuestionPlan) -> str:
 
 def risk_for(sub: Subquestion, plan: QuestionPlan) -> bool:
     return bool(
-        plan.risk_flags or subject_set(sub, plan) & topics.RISK_TOPICS
+        plan.risk_flags
+        or subject_set(sub, plan) & topics.RISK_TOPICS
         or goal_set(sub) & _RISK_GOALS
         or source_policy._risky(policy_question(sub, plan), subject_set(sub, plan), "")
     )
@@ -128,28 +189,44 @@ def _topic_fit(record: Record, sub: Subquestion, plan: QuestionPlan) -> bool:
     if wanted and offered and not wanted & offered:
         return False
     # 가구와 건축 출입문은 단어가 겹쳐도 적용 범위가 다르다.
-    door_topics = {"door", "door_frame", "door_fit", "door_gap", "door_hardware",
-                   "door_type", "door_material", "door_moisture"}
-    if "cabinet" in q and not q & {"partition", "load", "structure"}:
-        if offered & door_topics and "cabinet" not in record.subjects:
-            return False
-    if q & door_topics and "cabinet" not in q:
-        if "cabinet" in offered and not q & {"load", "partition"}:
-            return False
-    return True
+    door_topics = {
+        "door",
+        "door_frame",
+        "door_fit",
+        "door_gap",
+        "door_hardware",
+        "door_type",
+        "door_material",
+        "door_moisture",
+    }
+    return not (
+        (
+            "cabinet" in q
+            and not q & {"partition", "load", "structure"}
+            and offered & door_topics
+            and "cabinet" not in record.subjects
+        )
+        or (
+            q & door_topics
+            and "cabinet" not in q
+            and "cabinet" in offered
+            and not q & {"load", "partition"}
+        )
+    )
 
 
 def _scope_conflict(scope: str, question: str, body: str) -> bool:
     """원문/카드 내용 자체가 사용자의 공법 조건을 충족한 것으로 바뀌지 않게 한다."""
-    if _COMPARE.search(question) and _METAL.search(question) and _WOOD.search(question):
-        return False
-    if _METAL.search(question):
-        if scope in _WOOD_SCOPES or (_WOOD.search(body) and not _METAL.search(body)):
-            return True
-    if _WOOD.search(question):
-        if _METAL.search(body) and not _WOOD.search(body):
-            return True
-    return False
+    return bool(
+        not (_COMPARE.search(question) and _METAL.search(question) and _WOOD.search(question))
+        and (
+            (
+                _METAL.search(question)
+                and (scope in _WOOD_SCOPES or (_WOOD.search(body) and not _METAL.search(body)))
+            )
+            or (_WOOD.search(question) and _METAL.search(body) and not _WOOD.search(body))
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -185,8 +262,8 @@ def _exclusion_parts(clause: str) -> tuple[str, str] | None:
     if len(links) != 1:
         return None
     link = links[0]
-    excluded = clause[:link.start()].strip()
-    active = clause[link.end():].strip(" \t,")
+    excluded = clause[: link.start()].strip()
+    active = clause[link.end() :].strip(" \t,")
     before = set(_question_subjects(excluded)) - topics.CONTEXT_TOPICS
     after = set(_question_subjects(active)) - topics.CONTEXT_TOPICS
     if not before or not after or before & after or not topics.goals(active):
@@ -198,7 +275,7 @@ def _exclusion_parts(clause: str) -> tuple[str, str] | None:
 
 def _scope_transition(current: str) -> int:
     for marker in _NEW_SCOPE.finditer(current):
-        if _CANCEL_ACTION.search(current[:marker.start()]) and current[marker.end():].strip():
+        if _CANCEL_ACTION.search(current[: marker.start()]) and current[marker.end() :].strip():
             return marker.start()
     return 0
 
@@ -227,14 +304,13 @@ def _anchor_context(current: str, quote: str) -> tuple[int, int] | None:
     transition = _scope_transition(current)
     if start < transition:
         return None
-    clauses = [(a + transition, b + transition)
-               for a, b in _clause_spans(current[transition:])]
+    clauses = [(a + transition, b + transition) for a, b in _clause_spans(current[transition:])]
     for i, (left, right) in enumerate(clauses):
         if start >= right or end <= left:
             continue
         clause = current[left:right]
         if _qualified(clause):
-            outside = current[left:max(left, start)] + current[min(right, end):right]
+            outside = current[left : max(left, start)] + current[min(right, end) : right]
             if outside.strip(" \t\r\n.!?？。;"):
                 return None
         if _CANCEL_ACTION.search(clause) and _exclusion_parts(clause) is None:
@@ -309,12 +385,16 @@ def requirement_scope(sub: Subquestion, plan: QuestionPlan) -> RequirementScope 
             active_parts.append(active)
     active_quote = " ".join(active_parts) if excluded_parts else quote
     excluded_topics = frozenset(
-        t for part in excluded_parts for t in _question_subjects(part)
+        t
+        for part in excluded_parts
+        for t in _question_subjects(part)
         if t not in topics.CONTEXT_TOPICS
     )
     local_subjects = _question_subjects(active_quote)
     literal_topics = set(topics.topics(active_quote))
-    subject = sub.subject if sub.subject in literal_topics or sub.subject in local_subjects else "general"
+    subject = (
+        sub.subject if sub.subject in literal_topics or sub.subject in local_subjects else "general"
+    )
     local_risks = set(risks(quote)) | set(risks(restrictions))
     if source_policy._risky(restrictions, set(), ""):
         local_risks.add("unassigned_scope_risk")
@@ -323,28 +403,44 @@ def requirement_scope(sub: Subquestion, plan: QuestionPlan) -> RequirementScope 
     local_risks.update(set(plan.risk_flags) - assigned_risks)
     conditions = [x for x in plan.explicit_conditions if x and x in active_quote]
     local_sub = Subquestion(
-        id=sub.id, text=active_quote, subject=subject, intent=sub.intent, queries=[],
+        id=sub.id,
+        text=active_quote,
+        subject=subject,
+        intent=sub.intent,
+        queries=[],
     )
     unknown = list(plan.unknown_conditions)
     if _HYPOTHETICAL_SCOPE.search(quote):
         unknown.append("원문 가정 조건의 실제 현장 적용 여부")
     local_plan = QuestionPlan(
-        subjects=local_subjects or ["general"], operation=sub.intent,
-        intents=[sub.intent], subquestions=[local_sub],
-        explicit_conditions=conditions, unknown_conditions=list(dict.fromkeys(unknown)),
-        risk_flags=sorted(local_risks), queries=[], requested_scope=active_quote,
-        decision_impact=plan.decision_impact, fact_updates=[], topic_shift=plan.topic_shift,
+        subjects=local_subjects or ["general"],
+        operation=sub.intent,
+        intents=[sub.intent],
+        subquestions=[local_sub],
+        explicit_conditions=conditions,
+        unknown_conditions=list(dict.fromkeys(unknown)),
+        risk_flags=sorted(local_risks),
+        queries=[],
+        requested_scope=active_quote,
+        decision_impact=plan.decision_impact,
+        fact_updates=[],
+        topic_shift=plan.topic_shift,
     )
     negated_clauses = tuple(
-        text[a:b] for text in (active_quote, restrictions) for a, b in _clause_spans(text)
+        text[a:b]
+        for text in (active_quote, restrictions)
+        for a, b in _clause_spans(text)
         if _NEGATED_SCOPE.search(text[a:b])
     ) + tuple(excluded_parts)
     return RequirementScope(local_sub, local_plan, restrictions, negated_clauses, excluded_topics)
 
 
 def support_for(
-    record: Record, sub: Subquestion, plan: QuestionPlan,
-    *, scope: RequirementScope | None = None,
+    record: Record,
+    sub: Subquestion,
+    plan: QuestionPlan,
+    *,
+    scope: RequirementScope | None = None,
 ) -> str | None:
     """직접 답변 사용 가능성과 검색 문맥을 구분한다.
 
@@ -383,7 +479,10 @@ def support_for(
         item = record.original
         policy = source_policy.entry(item)
         if item.doc.kind in excluded or not source_policy.candidate_allowed(
-            item, question, subjects, goal,
+            item,
+            question,
+            subjects,
+            goal,
         ):
             return None
         if policy and (
@@ -395,14 +494,21 @@ def support_for(
         if risky and restrictions and source_policy._risky(restrictions, set(), ""):
             return "background"
         if record.evidence.source_type == "background" or not source_policy.evidence_allowed(
-            item, question, subjects, goal,
+            item,
+            question,
+            subjects,
+            goal,
         ):
             return "background"
         # 원문 자체가 시방/제조사 조건부 자료이며 현장 적용 확정 아님.
         return "conditional"
 
     # 카드 원문은 검토된 정확한 문장만 이용. 프로필에 없는 의도로 일반화 금지.
-    if not record.card_id or not record.citations or record.evidence.review_status not in {"author_checked", "ok"}:
+    if (
+        not record.card_id
+        or not record.citations
+        or record.evidence.review_status not in {"author_checked", "ok"}
+    ):
         return None
     requested = goal_set(sub)
     if requested and not requested & record.intents:
@@ -421,20 +527,27 @@ def support_for(
             or _negated_source_scope(p.scope, negated_clauses)
         ):
             return None
-        if p and p.scope not in _CARD_GENERAL_SCOPES:
-            # 질문의 조건을 먼저 평가하고, 카드 내용이 조건을 새로 만드는
-            # 방식으로 특정 공법/장소를 직접 적용하지 않는다.
-            if not source_policy._scope_matches(item, p.scope, question, subjects):
-                rule = source_policy._manifest().scope_rules.get(p.scope)
-                if (
-                    rule is None or p.scope in _LOCATION_SCOPES
-                    or (rule.required_topics_any and not subjects & rule.required_topics_any)
-                    or not source_policy._scope_matches(
-                        item, p.scope, record.body, set(topics.topics(record.body)),
-                    )
-                ):
-                    return None
-                conditional_scope = True
+        # 질문의 조건을 먼저 평가하고, 카드 내용이 조건을 새로 만드는
+        # 방식으로 특정 공법/장소를 직접 적용하지 않는다.
+        if (
+            p
+            and p.scope not in _CARD_GENERAL_SCOPES
+            and not source_policy._scope_matches(item, p.scope, question, subjects)
+        ):
+            rule = source_policy._manifest().scope_rules.get(p.scope)
+            if (
+                rule is None
+                or p.scope in _LOCATION_SCOPES
+                or (rule.required_topics_any and not subjects & rule.required_topics_any)
+                or not source_policy._scope_matches(
+                    item,
+                    p.scope,
+                    record.body,
+                    set(topics.topics(record.body)),
+                )
+            ):
+                return None
+            conditional_scope = True
     # 위험한 현장 판단에서 경험담만 연결된 카드 문장은 직접 근거로 승격하지 않는다.
     high_risk = bool(
         plan.risk_flags or subjects & topics.RISK_TOPICS or requested & _HIGH_RISK_GOALS
@@ -444,8 +557,8 @@ def support_for(
     if risky or plan.unknown_conditions or conditional_scope:
         return "conditional"
     if any(
-        (p := source_policy.entry(item)) is not None and
-        (p.scope not in _CARD_GENERAL_SCOPES or p.retrieval == "background_only")
+        (p := source_policy.entry(item)) is not None
+        and (p.scope not in _CARD_GENERAL_SCOPES or p.retrieval == "background_only")
         for item in record.citations
     ):
         return "conditional"
@@ -453,7 +566,10 @@ def support_for(
 
 
 def match_for(
-    record: Record, support: str, subquestion_ids: list[str], score: float,
+    record: Record,
+    support: str,
+    subquestion_ids: list[str],
+    score: float,
 ) -> EvidenceMatch:
     evidence = record.evidence.model_copy(deep=True)
     if support == "background":
@@ -462,7 +578,10 @@ def match_for(
         evidence.reviewed_claim = ""
         evidence.search_text = ""
     return EvidenceMatch(
-        evidence=evidence, subquestion_ids=subquestion_ids, score=score, support=support,
+        evidence=evidence,
+        subquestion_ids=subquestion_ids,
+        score=score,
+        support=support,
     )
 
 
@@ -472,15 +591,20 @@ def eligible_claim_ids(kb: MokgongIndex, plan: QuestionPlan, subquestion_id: str
     if sub is None:
         raise ValueError("알 수 없는 하위 질문")
     return [
-        eid for eid, rec in kb.records.items()
-        if rec.card_id and rec.evidence.source_type == "reviewed_claim"
+        eid
+        for eid, rec in kb.records.items()
+        if rec.card_id
+        and rec.evidence.source_type == "reviewed_claim"
         and support_for(rec, sub, plan) in {"direct", "conditional"}
     ]
 
 
 def oracle_result(
-    kb: MokgongIndex, plan: QuestionPlan, selections: Mapping[str, Iterable[str]],
-    *, limit: int = 12,
+    kb: MokgongIndex,
+    plan: QuestionPlan,
+    selections: Mapping[str, Iterable[str]],
+    *,
+    limit: int = 12,
 ) -> SearchResult:
     """외부 평가자가 명시적으로 고른 근거를 동일 정책으로 검증한다."""
     if not 1 <= limit <= 30:
@@ -491,7 +615,12 @@ def oracle_result(
         for eid in selections.get(sub.id, ()):
             rec = kb.records.get(eid)
             support = support_for(rec, sub, plan) if rec is not None else None
-            if rec is None or not rec.card_id or rec.evidence.source_type != "reviewed_claim" or support not in {"direct", "conditional"}:
+            if (
+                rec is None
+                or not rec.card_id
+                or rec.evidence.source_type != "reviewed_claim"
+                or support not in {"direct", "conditional"}
+            ):
                 warnings.append("oracle_candidate_rejected")
                 continue
             if eid in matches:
@@ -504,8 +633,8 @@ def oracle_result(
                 matches[eid] = match_for(rec, support, [sub.id], 1.0)
     covered = {s for m in matches.values() for s in m.subquestion_ids}
     return SearchResult(
-        matches=list(matches.values()), mode="oracle",
+        matches=list(matches.values()),
+        mode="oracle",
         unresolved_subquestions=[s.id for s in plan.subquestions if s.id not in covered],
         warnings=list(dict.fromkeys(warnings)),
     )
-

@@ -1,4 +1,5 @@
 """R15 원문 요구의 결정적 분리 및 활성 범위 위험 보강."""
+
 from __future__ import annotations
 
 import re
@@ -41,7 +42,9 @@ _CHANGE = re.compile(
     r"시공|공사|설치|만들|달[아고]|단\s*내림|박스|도면|배치|이동|변경|"
     r"닫기|막[아고]|내리|넣|매립|보강|열[어고]|확인|준비|살펴|정해|정하"
 )
-_POCKET = re.compile(r"포켓\s*(?:도어|문)|벽\s*(?:안|속|내부|체\s*속).{0,18}(?:문짝|미닫이|슬라이딩)")
+_POCKET = re.compile(
+    r"포켓\s*(?:도어|문)|벽\s*(?:안|속|내부|체\s*속).{0,18}(?:문짝|미닫이|슬라이딩)"
+)
 _WALL_WORK = re.compile(
     r"벽(?:체|면|을|에|의|속|안)?|가벽|칸막이|개구부|공간|프레임|"
     r"시공|설치|넣|철거|보강|구조|두께"
@@ -56,16 +59,36 @@ class RequirementAtom(StrictModel):
     request_quote: str
     # 관계는 요청 원문을 바꾸지 않고 원자 사이의 검토 연결만 표현한다.
     role: Literal[
-        "request", "facet", "comparison_alternative", "design_target",
-        "design_deliverable", "clearance_check", "assembly_subject",
-        "performance", "applicability", "document", "load_subject",
-        "load_requirement", "support_component", "fixing_position",
-        "sequence_check", "first_inspection",
+        "request",
+        "facet",
+        "comparison_alternative",
+        "design_target",
+        "design_deliverable",
+        "clearance_check",
+        "assembly_subject",
+        "performance",
+        "applicability",
+        "document",
+        "load_subject",
+        "load_requirement",
+        "support_component",
+        "fixing_position",
+        "sequence_check",
+        "first_inspection",
     ] = "facet"
     relation: Literal[
-        "root", "part_of", "compares", "alternative_of", "describes",
-        "requires", "applies_to", "documents", "precedes", "supports",
-        "locates", "first_check",
+        "root",
+        "part_of",
+        "compares",
+        "alternative_of",
+        "describes",
+        "requires",
+        "applies_to",
+        "documents",
+        "precedes",
+        "supports",
+        "locates",
+        "first_check",
     ] = "part_of"
     related_atom_ids: list[str] = Field(default_factory=list)
     # 이전 발화는 현재 요구 인용에 합치지 않고, 출처와 불확실성을 따로 보존한다.
@@ -78,12 +101,24 @@ class RequirementAtom(StrictModel):
     def _serialize_atom(self, handler):
         """Preserve exact legacy receipt identity; never omit an explicit R27 field."""
         data = handler(self)
-        extensions = {"role", "relation", "related_atom_ids", "context_quote",
-                      "context_history_index", "context_source", "context_status"}
-        if (not (self.model_fields_set & extensions) and self.role == "facet"
-                and self.relation == "part_of" and not self.related_atom_ids
-                and not self.context_quote and self.context_history_index is None
-                and self.context_source == self.context_status == "none"):
+        extensions = {
+            "role",
+            "relation",
+            "related_atom_ids",
+            "context_quote",
+            "context_history_index",
+            "context_source",
+            "context_status",
+        }
+        if (
+            not (self.model_fields_set & extensions)
+            and self.role == "facet"
+            and self.relation == "part_of"
+            and not self.related_atom_ids
+            and not self.context_quote
+            and self.context_history_index is None
+            and self.context_source == self.context_status == "none"
+        ):
             for name in extensions:
                 data.pop(name, None)
         return data
@@ -101,7 +136,8 @@ def _facet_terms(text: str) -> set[str]:
 def _comparison_labels(quote: str) -> list[str]:
     """앞 문장에 소개한 대상과 뒤 문장의 비교 대상도 실제 표기로 보존."""
     if (
-        not _COMPARISON.search(quote) or req._RESTRICTION.search(quote)
+        not _COMPARISON.search(quote)
+        or req._RESTRICTION.search(quote)
         or req._UNCERTAIN_CONDITION.search(quote)
     ):
         return []
@@ -196,10 +232,14 @@ def build_r15_plan(original: ConsultInput, plan: req.RequirementPlan) -> R15Plan
             # 유효하지 않은 anchor는 새로운 긍정 범위나 위험 근거가 될 수 없다.
             continue
         active_quotes[sub.id] = active
-        atoms.append(RequirementAtom(
-            id=f"{sub.id}.a1", subquestion_id=sub.id, kind="request",
-            request_quote=sub.request_quote,
-        ))
+        atoms.append(
+            RequirementAtom(
+                id=f"{sub.id}.a1",
+                subquestion_id=sub.id,
+                kind="request",
+                request_quote=sub.request_quote,
+            )
+        )
         by_anchor.setdefault(sub.request_quote, []).append(sub)
     for quote, owners in by_anchor.items():
         active = active_quotes[owners[0].id]
@@ -211,9 +251,14 @@ def build_r15_plan(original: ConsultInput, plan: req.RequirementPlan) -> R15Plan
         for facet in facets:
             sid = _owner(facet, owners)
             n = 1 + sum(a.subquestion_id == sid for a in atoms)
-            atoms.append(RequirementAtom(
-                id=f"{sid}.a{n}", subquestion_id=sid, kind="facet", request_quote=facet,
-            ))
+            atoms.append(
+                RequirementAtom(
+                    id=f"{sid}.a{n}",
+                    subquestion_id=sid,
+                    kind="facet",
+                    request_quote=facet,
+                )
+            )
     # 독립 요구의 단어끼리 합쳐 위험을 새로 만들지 않는다. 같은 활성
     # 원문에서만 위험 대상과 실제 작업 맥락을 함께 확인한다.
     active_texts = list(dict.fromkeys(active_quotes.values()))
@@ -253,26 +298,23 @@ def validate_relation_graph(plan: R15Plan) -> bool:
                 return False
         elif atom.role == "request" or atom.relation == "root":
             return False
-        if (
-            len(atom.related_atom_ids) != len(set(atom.related_atom_ids))
-            or any(
-                ref == atom.id or ref not in by_id
-                or by_id[ref].subquestion_id != atom.subquestion_id
-                for ref in atom.related_atom_ids
-            )
+        if len(atom.related_atom_ids) != len(set(atom.related_atom_ids)) or any(
+            ref == atom.id or ref not in by_id or by_id[ref].subquestion_id != atom.subquestion_id
+            for ref in atom.related_atom_ids
         ):
             return False
         if atom.context_status == "unconfirmed_user_observation":
             if (
-                atom.kind != "request" or not atom.context_quote
+                atom.kind != "request"
+                or not atom.context_quote
                 or atom.context_history_index is None
                 or atom.context_source != "prior_user_history"
             ):
                 return False
         elif (
-            atom.context_quote or atom.context_history_index is not None
+            atom.context_quote
+            or atom.context_history_index is not None
             or atom.context_source != "none"
         ):
             return False
     return all(len(items) == 1 for items in roots.values())
-

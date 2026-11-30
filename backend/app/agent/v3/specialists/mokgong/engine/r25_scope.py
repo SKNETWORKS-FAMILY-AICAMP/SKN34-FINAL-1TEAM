@@ -3,6 +3,7 @@
 기술 명제는 선택 원문에서만 증명한다. 조건 조합은 검색 적격성,
 의미 판정, 수치 검사, 시공 승인 또는 독립 검토의 대체가 아니다.
 """
+
 from __future__ import annotations
 
 import re
@@ -12,17 +13,26 @@ from app.agent.v3 import check
 from app.v2 import guard
 
 from . import (
-    generation, r18_knowledge, r21_validation, r22_knowledge, r23_review, validation,
+    generation,
+    r18_knowledge,
+    r21_validation,
+    r22_knowledge,
+    r23_review,
+    validation,
 )
 from .schemas import EvidenceMatch
-
 
 _PREFIX = "검토 한국어 요약(원문 직인용 아님). "
 _CONDITIONS = " 조건: "
 _SCOPE_LABEL = "출처 적용 범위와 제한: "
 _MAX_TEXT = 600
 _ADMIN_PREFIX = (
-    "위험: ", "출처표시: ", "권리: ", "권리 확인: ", "라이선스: ", "권리 근거 URL: ",
+    "위험: ",
+    "출처표시: ",
+    "권리: ",
+    "권리 확인: ",
+    "라이선스: ",
+    "권리 근거 URL: ",
 )
 _ADMIN_EXACT = {
     "금액·수치 계산 근거 아님; 출처 조건 확인 필수",
@@ -68,10 +78,15 @@ def _is_overlay(match: EvidenceMatch) -> bool:
 
 def _protected(text: str) -> bool:
     return (
-        not isinstance(text, str) or check.mask(text) != text
+        not isinstance(text, str)
+        or check.mask(text) != text
         or bool(r23_review._LINK_PREFIX.search(text))
         or r23_review._already_masked(text)
-        or bool(validation._INJECTION.search(text) or guard.BANNED.search(text) or check.AI_ACTS.search(text))
+        or bool(
+            validation._INJECTION.search(text)
+            or guard.BANNED.search(text)
+            or check.AI_ACTS.search(text)
+        )
     )
 
 
@@ -93,10 +108,19 @@ def _canonical_policy(match: EvidenceMatch):
 def _metadata_safe(match: EvidenceMatch) -> bool:
     # R17에 실제로 제공하는 source metadata의 같은 경계를 재사용.
     item = match.evidence
-    meta = item.model_dump(exclude={
-        "id", "stable_rid", "source_sha", "doc_id", "search_text", "related_refs",
-        "original_excerpt", "reviewed_claim", "parent_context",
-    })
+    meta = item.model_dump(
+        exclude={
+            "id",
+            "stable_rid",
+            "source_sha",
+            "doc_id",
+            "search_text",
+            "related_refs",
+            "original_excerpt",
+            "reviewed_claim",
+            "parent_context",
+        }
+    )
     cleaned, _, ambiguous = r23_review._strip_links(meta)
     return (
         not ambiguous
@@ -112,7 +136,9 @@ def _admin_free(text: str) -> str:
     text = _ADMIN_LAW_NO.sub("", text)
     # 조항 참조는 본문에서 별도 검증한다. 제한 문장은 해당 조항의
     # 범위를 더 넓히지 않고 별도 원문 확인 대상으로 남긴다.
-    text = _LAW_LOCATOR.sub(lambda m: "해당 조문의" if m.group().endswith("의") else "해당 조문", text)
+    text = _LAW_LOCATOR.sub(
+        lambda m: "해당 조문의" if m.group().endswith("의") else "해당 조문", text
+    )
     text = _LAW_PART.sub(lambda m: "해당 조항의" if m.group().endswith("의") else "해당 조항", text)
     return re.sub(r"\s+", " ", text).strip()
 
@@ -152,7 +178,9 @@ def _condition(text: str) -> str:
 
 def _restrictions(match: EvidenceMatch) -> tuple[str, ...] | None:
     """None은 검증 불가, ()는 이 모듈 대상이 아닌 일반 근거."""
-    if match.support not in {"direct", "conditional"} or not validation._usable_evidence(match.evidence):
+    if match.support not in {"direct", "conditional"} or not validation._usable_evidence(
+        match.evidence
+    ):
         return None
     if not _is_overlay(match):
         return ()
@@ -162,12 +190,17 @@ def _restrictions(match: EvidenceMatch) -> tuple[str, ...] | None:
     source = match.evidence.applicability
     conditions = policy.get("conditions")
     exclusions = policy.get("exclusions")
-    if not isinstance(conditions, list) or not conditions or not isinstance(exclusions, list) or not exclusions:
+    if (
+        not isinstance(conditions, list)
+        or not conditions
+        or not isinstance(exclusions, list)
+        or not exclusions
+    ):
         return None
     suffix = _CONDITIONS + " / ".join(conditions)
     if not source.startswith(_PREFIX) or not source.endswith(suffix):
         return None
-    origin = source[len(_PREFIX):-len(suffix)]
+    origin = source[len(_PREFIX) : -len(suffix)]
     if not origin.strip() or _CONDITIONS in origin:
         return None
     raw = [origin, *conditions, *exclusions]
@@ -176,22 +209,34 @@ def _restrictions(match: EvidenceMatch) -> tuple[str, ...] | None:
     if any(not x.strip() or _protected(x) or _UNSAFE_METADATA.search(x) for x in raw):
         return None
     parts = [_scope_origin(origin), *(_condition(x) for x in conditions)]
-    parts.extend(_period(_admin_free(x)) for x in exclusions
-                 if not (x.startswith(_ADMIN_PREFIX) or x in _ADMIN_EXACT
-                         or _INTERNAL_REGISTRATION.fullmatch(x)))
+    parts.extend(
+        _period(_admin_free(x))
+        for x in exclusions
+        if not (
+            x.startswith(_ADMIN_PREFIX) or x in _ADMIN_EXACT or _INTERNAL_REGISTRATION.fullmatch(x)
+        )
+    )
     unique = tuple(dict.fromkeys(parts))
     # 의미 있는 값은 임의로 생략하지 않는다. 남은 숫자나 PII,
     # URL, 검증되지 않은 어구는 전체 제한 조합을 실패시킨다.
     if not unique or any(
-        not x.strip(". ") or _protected(x) or _UNSAFE_METADATA.search(x)
+        not x.strip(". ")
+        or _protected(x)
+        or _UNSAFE_METADATA.search(x)
         or any(ch.isnumeric() for ch in unicodedata.normalize("NFKC", x))
         for x in unique
     ):
         return None
     rendered = _SCOPE_LABEL + " ".join(unique)
     body = validation.evidence_text(match.evidence)
-    if r21_validation._numeric(rendered, body, "", "conditional",
-                               selected_span_text=body, authority=match.evidence.authority):
+    if r21_validation._numeric(
+        rendered,
+        body,
+        "",
+        "conditional",
+        selected_span_text=body,
+        authority=match.evidence.authority,
+    ):
         return None
     return unique
 
@@ -219,7 +264,7 @@ def scope_issue(text: str, match: EvidenceMatch) -> str | None:
     suffix = _SCOPE_LABEL + " ".join(requirements)
     if text.count(_SCOPE_LABEL) != 1 or not text.endswith(" " + suffix):
         return "r25_scope_missing"
-    body = text[:-len(suffix)].strip()
+    body = text[: -len(suffix)].strip()
     return None if any(ch.isalnum() for ch in body) else "r25_scope_missing"
 
 

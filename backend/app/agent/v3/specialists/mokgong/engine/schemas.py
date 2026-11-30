@@ -1,4 +1,5 @@
 """목공 상담의 독립 데이터 및 외부 경계 계약."""
+
 from typing import Literal, Protocol, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -49,7 +50,9 @@ class ConsultationState(StrictModel):
     active_subquestions: list[str] = Field(default_factory=list)
     relevant_evidence_ids: list[str] = Field(default_factory=list)
     revision: int = 0
-    request_records: list[StateRequest] = Field(default_factory=list, exclude_if=lambda value: not value)
+    request_records: list[StateRequest] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
 
 
 class ConsultInput(StrictModel):
@@ -150,7 +153,30 @@ class VerificationReport(StrictModel):
 
 
 class ConsultOptions(StrictModel):
-    strategy: Literal["B1", "B2", "B3", "B4", "B5", "oracle", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25", "R26", "R27"] = "B5"
+    strategy: Literal[
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+        "oracle",
+        "R12",
+        "R13",
+        "R14",
+        "R15",
+        "R16",
+        "R17",
+        "R18",
+        "R19",
+        "R20",
+        "R21",
+        "R22",
+        "R23",
+        "R24",
+        "R25",
+        "R26",
+        "R27",
+    ] = "B5"
     max_model_calls: int = Field(default=5, ge=1, le=5)
     max_search_calls: int = Field(default=2, ge=1, le=2)
     evidence_limit: int = Field(default=12, ge=1, le=30)
@@ -162,7 +188,9 @@ class Trace(StrictModel):
     strategy: str
     path: str = ""
     review_outcome: Literal["not_run", "approved", "rejected", "invalid"] = "not_run"
-    r27_generation_outcome: Literal["not_run", "review_required", "no_evidence", "invalid"] = "not_run"
+    r27_generation_outcome: Literal["not_run", "review_required", "no_evidence", "invalid"] = (
+        "not_run"
+    )
     model_calls: int = 0
     search_calls: int = 0
     dense_used: bool = False
@@ -187,7 +215,9 @@ class ConsultOutput(StrictModel):
     trace: Trace
     # 표시 전용 구조. 기술 주장과 인용은 claims/sources만 사용한다.
     notices: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
-    display_order: list[tuple[Literal["claim", "notice"], int]] | None = Field(default=None, exclude_if=lambda value: value is None)
+    display_order: list[tuple[Literal["claim", "notice"], int]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 T = TypeVar("T", bound=BaseModel)
@@ -205,6 +235,10 @@ class KnowledgeIndex(Protocol):
 
 class SearchPort(Protocol):
     async def search(
-        self, kb: KnowledgeIndex, plan: QuestionPlan, *,
-        mode: Literal["bm25", "hybrid", "rerank", "oracle"], limit: int,
+        self,
+        kb: KnowledgeIndex,
+        plan: QuestionPlan,
+        *,
+        mode: Literal["bm25", "hybrid", "rerank", "oracle"],
+        limit: int,
     ) -> SearchResult: ...

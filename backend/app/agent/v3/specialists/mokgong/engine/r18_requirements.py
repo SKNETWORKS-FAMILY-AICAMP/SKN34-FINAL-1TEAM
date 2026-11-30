@@ -1,14 +1,21 @@
 """R18: 실제 사용자 문의와 분석 모델의 검색용 해석을 분리한다."""
+
 from __future__ import annotations
 
+import itertools
 import re
 
 from .. import topics
-from . import generation, requirements as req, r15_requirements as r15_req
+from . import generation
+from . import r15_requirements as r15_req
+from . import requirements as req
 from . import stateful_requirements as stateful
 from .evidence import requirement_scope
 from .r15_requirements import (
-    R15Plan, RequirementAtom, build_r15_plan, validate_relation_graph,
+    R15Plan,
+    RequirementAtom,
+    build_r15_plan,
+    validate_relation_graph,
 )
 from .r16_requirements import build_r16_plan
 from .schemas import ConsultInput, QuestionPlan
@@ -21,9 +28,13 @@ _PRICE = re.compile(r"견적|총액|금액|가격|비용|단가|얼마(?!나\s*(
 _DURATION = re.compile(r"기간|며칠|몇\s*일|얼마나\s*걸|언제\s*끝")
 _COMPARE = re.compile(r"비교|차이|장단점|어느\s*쪽|(?:바꿀|유지할|살릴)지|살려도|재사용")
 _SYMPTOM = re.compile(r"결로|누수|곰팡이|물방울|물자국|젖|물기|습기|물이?\s*새")
-_DIAGNOSIS = re.compile(r"원인|왜|어디부터|뭐부터|무엇부터|(?:추가|보수|교체|시공).{0,18}(?:되[는나요]|해도|필요)")
+_DIAGNOSIS = re.compile(
+    r"원인|왜|어디부터|뭐부터|무엇부터|(?:추가|보수|교체|시공).{0,18}(?:되[는나요]|해도|필요)"
+)
 _PREP = re.compile(r"준비|점검|확인|실측|치수|무엇을\s*정|뭘\s*정")
-_REQUEST = re.compile(r"[?？]|(?:알고|확인하고|비교하고)\s*싶|궁금|(?:알려|설명|비교|확인|검토)\s*해?\s*(?:주세요|줘)")
+_REQUEST = re.compile(
+    r"[?？]|(?:알고|확인하고|비교하고)\s*싶|궁금|(?:알려|설명|비교|확인|검토)\s*해?\s*(?:주세요|줘)"
+)
 _OPEN = re.compile(r"^(?:먼저\s*)?(?:뭐|뭘|무엇|어떻게|어디|그럼|그러면)")
 _EXCLUDE_LINK = re.compile(r"말고|제외\s*하고|빼\s*고")
 _UNCONFIRMED = re.compile(r"아마|만약|가정|모르|같(?:아|아요|은데|습니다)|일지도")
@@ -69,24 +80,25 @@ _FIXING_POSITION = re.compile(r"고정\s*위치|설치\s*위치|보강\s*위치|
 _ALTERNATIVE_MODIFIER = re.compile(
     r"(?:벽면\s*)?(?:노출|매립|숨김|히든|일반|접이식|여닫이|미닫이)(?:형|식)?\s*$"
 )
-_COMPARISON_LINK = re.compile(r"와|과|이랑|랑|대|vs\.?|또는|혹은|중(?:에서|에)?|비교|차이|대조|장단점")
+_COMPARISON_LINK = re.compile(
+    r"와|과|이랑|랑|대|vs\.?|또는|혹은|중(?:에서|에)?|비교|차이|대조|장단점"
+)
 _POLICY = req._POLICY_INTENTS
 
 
-def analysis_messages(request: ConsultInput, scoped: ConsultInput,
-                      base: QuestionPlan) -> list[tuple[str, str]]:
+def analysis_messages(
+    request: ConsultInput, scoped: ConsultInput, base: QuestionPlan
+) -> list[tuple[str, str]]:
     messages = stateful.analysis_messages(request, scoped, base)
     messages[0] = ("system", messages[0][1] + "\n\n" + generation.prompt("requirements_r18"))
     return messages
 
 
 def _request_clauses(text: str) -> list[str]:
-    return [text[a:b].strip() for a, b in req._clause_spans(text)
-            if _REQUEST.search(text[a:b])]
+    return [text[a:b].strip() for a, b in req._clause_spans(text) if _REQUEST.search(text[a:b])]
 
 
-def _purpose(anchor: str, previous: str, original_intent: str,
-             model_intent: str | None) -> str:
+def _purpose(anchor: str, previous: str, original_intent: str, model_intent: str | None) -> str:
     # 배경 문장에 있는 견적/시공 명사로 마지막 문의의 목적을 바꾸지 않는다.
     # 같은 요청에 명시된 정책 목적은 유지하고, 복수 독립 질문은 기존 계획에 맡긴다.
     clauses = _request_clauses(anchor)
@@ -144,16 +156,21 @@ def _literal_item(item, request, scope, old):
         allowed.update(scope.subjects)
     if family(item.subject) not in allowed:
         return False
-    if item.intent in _POLICY and item.intent != old.intent:
+    if (
+        item.intent in _POLICY
+        and item.intent != old.intent
+        and (item.intent != "safety" or not stateful.risks(old.request_quote))
+    ):
         # 기존 위험은 안전 분류를 허용하지만 가격/기간/법률 요청을 만들어내지 않는다.
-        if item.intent != "safety" or not stateful.risks(old.request_quote):
-            return False
+        return False
     return bool(_REQUEST.search(quote))
 
 
 def _safe_atom_quote(quote: str, anchor: str) -> bool:
     return bool(
-        quote and quote == quote.strip() and anchor.count(quote) == 1
+        quote
+        and quote == quote.strip()
+        and anchor.count(quote) == 1
         and generation._mask_data(quote) == quote
         and req._literal_anchor(quote, anchor)
     )
@@ -187,8 +204,7 @@ def _relation_span_matches(pattern: re.Pattern, clause: str) -> list[str]:
             spans.append((match.start(), match.end(), quote))
     kept = []
     for start, end, quote in sorted(spans, key=lambda item: (-(item[1] - item[0]), item[0])):
-        if not any(start < other_end and end > other_start
-                   for other_start, other_end, _ in kept):
+        if not any(start < other_end and end > other_start for other_start, other_end, _ in kept):
             kept.append((start, end, quote))
     return list(dict.fromkeys(quote for _, _, quote in sorted(kept)))
 
@@ -207,8 +223,7 @@ def _comparison_alternatives(clause: str, *, anchor: str | None = None) -> list[
     # 짧은 별칭과 긴 표기가 같은 위치를 가리키면 하나의 대상으로 취급한다.
     kept = []
     for start, end, label in sorted(spans, key=lambda item: (-(item[1] - item[0]), item[0])):
-        if not any(start < other_end and end > other_start
-                   for other_start, other_end, _ in kept):
+        if not any(start < other_end and end > other_start for other_start, other_end, _ in kept):
             kept.append((start, end, label))
     positions = sorted(kept)
     if len(positions) < 2:
@@ -222,8 +237,8 @@ def _comparison_alternatives(clause: str, *, anchor: str | None = None) -> list[
         return []
     linked = any(
         _COMPARISON_LINK.search(clause[left_end:right_start])
-        for (_, left_end, _), (right_start, _, _) in zip(positions, positions[1:])
-    ) or bool(_COMPARISON_LINK.search(clause[positions[-1][1]:]))
+        for (_, left_end, _), (right_start, _, _) in itertools.pairwise(positions)
+    ) or bool(_COMPARISON_LINK.search(clause[positions[-1][1] :]))
     if not linked:
         return []
     expanded = []
@@ -257,16 +272,17 @@ def _clause_topic_labels(clause: str) -> dict[str, list[str]]:
                 continue
             start = match.start()
             modifiers = list(_ALTERNATIVE_MODIFIER.finditer(clause[:start]))
-            if modifiers and not clause[modifiers[-1].end():start].strip():
+            if modifiers and not clause[modifiers[-1].end() : start].strip():
                 start = modifiers[-1].start()
-                label = clause[start:match.end()].strip()
+                label = clause[start : match.end()].strip()
             grouped.setdefault(family(topic.name), []).append((start, match.end(), label))
     result = {}
     for family_name, spans in grouped.items():
         kept = []
         for start, end, label in sorted(spans, key=lambda item: (-(item[1] - item[0]), item[0])):
-            if not any(start < other_end and end > other_start
-                       for other_start, other_end, _ in kept):
+            if not any(
+                start < other_end and end > other_start for other_start, other_end, _ in kept
+            ):
                 kept.append((start, end, label))
         labels = list(dict.fromkeys(label for _, _, label in sorted(kept)))
         if labels:
@@ -278,14 +294,12 @@ def _prior_rain_observation(request: ConsultInput, sub) -> tuple[str, int] | Non
     """현재의 열린 확인 질문에 허용된 과거 사용자 관찰을 미확정 문맥으로만 연결."""
     scope = stateful._scope(request)
     if (
-        scope.reset or not _FOLLOW_UP_CHECK.search(sub.request_quote)
+        scope.reset
+        or not _FOLLOW_UP_CHECK.search(sub.request_quote)
         or not any(sub.request_quote in part for part in scope.parts)
     ):
         return None
-    allowed = {
-        (message.role, message.text) for message in scope.history
-        if message.role == "user"
-    }
+    allowed = {(message.role, message.text) for message in scope.history if message.role == "user"}
     for index in range(len(request.history) - 1, -1, -1):
         message = request.history[index]
         if message.role != "user" or (message.role, message.text) not in allowed:
@@ -294,7 +308,8 @@ def _prior_rain_observation(request: ConsultInput, sub) -> tuple[str, int] | Non
             continue
         for clause in reversed(stateful._clauses(message.text)):
             if (
-                stateful._RAIN.search(clause) and stateful._MOISTURE.search(clause)
+                stateful._RAIN.search(clause)
+                and stateful._MOISTURE.search(clause)
                 and stateful._ASSERTION.search(clause)
                 and not stateful._REQUEST.search(clause)
                 and not stateful._is_cancel(clause)
@@ -311,7 +326,7 @@ def _first_inspection_quote(quote: str) -> str | None:
         match = re.search(r"뭐부터|뭘부터|무엇부터|어디부터", clause)
         if match is None:
             continue
-        candidate = clause[match.start():]
+        candidate = clause[match.start() :]
         if (
             re.search(r"확인|점검|살펴|검사|조사", candidate)
             and _REQUEST.search(candidate)
@@ -335,15 +350,22 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
             return plan
         for atom in own:
             if atom.kind == "facet":
-                atoms[atoms.index(atom)] = atom.model_copy(update={
-                    "role": "facet", "relation": "part_of", "related_atom_ids": [root.id],
-                })
-        root = root.model_copy(update={
-            "role": "request", "relation": "root",
-            "related_atom_ids": list(dict.fromkeys(
-                atom.id for atom in own if atom.kind == "facet"
-            )),
-        })
+                atoms[atoms.index(atom)] = atom.model_copy(
+                    update={
+                        "role": "facet",
+                        "relation": "part_of",
+                        "related_atom_ids": [root.id],
+                    }
+                )
+        root = root.model_copy(
+            update={
+                "role": "request",
+                "relation": "root",
+                "related_atom_ids": list(
+                    dict.fromkeys(atom.id for atom in own if atom.kind == "facet")
+                ),
+            }
+        )
         atoms[atoms.index(next(a for a in atoms if a.id == root.id))] = root
         scope = requirement_scope(sub, plan)
         if scope is None:
@@ -353,13 +375,16 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
         if active_text == sub.request_quote:
             clauses = _positive_relation_clauses(active_text)
             raw_clauses = [
-                active_text[a:b].strip() for a, b in req._clause_spans(active_text)
+                active_text[a:b].strip()
+                for a, b in req._clause_spans(active_text)
                 if active_text[a:b].strip()
             ]
             eligible_context_clauses = list(clauses)
             eligible_context_clauses.extend(
-                clause for clause in raw_clauses
-                if clause not in clauses and not req._RESTRICTION.search(clause)
+                clause
+                for clause in raw_clauses
+                if clause not in clauses
+                and not req._RESTRICTION.search(clause)
                 and (_UNCONFIRMED.search(clause) or req._UNCERTAIN_CONDITION.search(clause))
             )
             eligible_context_clauses = list(dict.fromkeys(eligible_context_clauses))
@@ -367,22 +392,34 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
             action_quotes: list[str] = []
             comparison_quotes: list[str] = []
 
-            def add_nodes(quotes, role, relation, related_roles=()):
+            def add_nodes(
+                quotes,
+                role,
+                relation,
+                related_roles=(),
+                *,
+                request_quote=sub.request_quote,
+                target_specs=node_specs,
+            ):
                 for quote in quotes:
-                    if not _safe_atom_quote(quote, sub.request_quote):
+                    if not _safe_atom_quote(quote, request_quote):
                         continue
-                    if quote not in node_specs:
-                        node_specs[quote] = (role, relation, set(related_roles))
+                    if quote not in target_specs:
+                        target_specs[quote] = (role, relation, set(related_roles))
                     else:
-                        node_specs[quote][2].update(related_roles)
+                        target_specs[quote][2].update(related_roles)
 
             def add_comparison(alternatives, comparison_quotes, current_atoms):
                 nonlocal root
                 if not alternatives:
                     return
                 comparison_quotes.extend(alternatives)
-                add_nodes(alternatives, "comparison_alternative", "alternative_of",
-                          {"request", "comparison_alternative"})
+                add_nodes(
+                    alternatives,
+                    "comparison_alternative",
+                    "alternative_of",
+                    {"request", "comparison_alternative"},
+                )
                 current_root = next(a for a in current_atoms if a.id == root.id)
                 root = current_root.model_copy(update={"relation": "compares"})
                 current_atoms[current_atoms.index(current_root)] = root
@@ -392,9 +429,7 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
             request_clauses = [clause for clause in clauses if _REQUEST.search(clause)]
             if request_clauses:
                 action_quote = request_clauses[-1]
-                needs_action_facet = (
-                    len(clauses) > 1 or bool(_COMPARE.search(action_quote))
-                )
+                needs_action_facet = len(clauses) > 1 or bool(_COMPARE.search(action_quote))
                 if needs_action_facet and _safe_atom_quote(action_quote, sub.request_quote):
                     action_quotes.append(action_quote)
                     add_nodes([action_quote], "facet", "requires", {"comparison_alternative"})
@@ -405,22 +440,40 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                 clearances = _relation_span_matches(_CLEARANCE_CHECK, clause)
                 sequences = _relation_span_matches(_CLOSE_SEQUENCE, clause)
                 if targets and (deliverables or clearances or sequences):
-                    add_nodes(targets, "design_target", "requires",
-                              {"design_deliverable", "clearance_check", "sequence_check"})
+                    add_nodes(
+                        targets,
+                        "design_target",
+                        "requires",
+                        {"design_deliverable", "clearance_check", "sequence_check"},
+                    )
                     add_nodes(deliverables, "design_deliverable", "describes", {"design_target"})
                     add_nodes(clearances, "clearance_check", "applies_to", {"design_target"})
-                    add_nodes(sequences, "sequence_check", "precedes", {"design_target", "clearance_check"})
+                    add_nodes(
+                        sequences,
+                        "sequence_check",
+                        "precedes",
+                        {"design_target", "clearance_check"},
+                    )
 
                 assemblies = _relation_span_matches(_ASSEMBLY_SUBJECT, clause)
                 performances = _relation_span_matches(_ASSEMBLY_PERFORMANCE, clause)
                 applicability = _relation_span_matches(_APPLICABILITY, clause)
                 documents = _relation_span_matches(_DOCUMENTS, clause)
                 if assemblies and (performances or applicability or documents):
-                    add_nodes(assemblies, "assembly_subject", "requires",
-                              {"performance", "applicability", "document"})
+                    add_nodes(
+                        assemblies,
+                        "assembly_subject",
+                        "requires",
+                        {"performance", "applicability", "document"},
+                    )
                     add_nodes(performances, "performance", "applies_to", {"assembly_subject"})
                     add_nodes(applicability, "applicability", "applies_to", {"assembly_subject"})
-                    add_nodes(documents, "document", "documents", {"assembly_subject", "applicability", "performance"})
+                    add_nodes(
+                        documents,
+                        "document",
+                        "documents",
+                        {"assembly_subject", "applicability", "performance"},
+                    )
                 elif applicability and documents:
                     add_nodes(applicability, "applicability", "part_of")
                     add_nodes(documents, "document", "documents", {"applicability"})
@@ -431,12 +484,36 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                 positions = _relation_span_matches(_FIXING_POSITION, clause)
                 close_steps = _relation_span_matches(_CLOSE_SEQUENCE, clause)
                 if load_subjects and (loads or supports or positions or close_steps):
-                    add_nodes(load_subjects, "load_subject", "requires",
-                              {"load_requirement", "support_component", "fixing_position", "sequence_check"})
+                    add_nodes(
+                        load_subjects,
+                        "load_subject",
+                        "requires",
+                        {
+                            "load_requirement",
+                            "support_component",
+                            "fixing_position",
+                            "sequence_check",
+                        },
+                    )
                     add_nodes(loads, "load_requirement", "applies_to", {"load_subject"})
-                    add_nodes(supports, "support_component", "supports", {"load_subject", "load_requirement"})
-                    add_nodes(positions, "fixing_position", "locates", {"support_component", "load_subject"})
-                    add_nodes(close_steps, "sequence_check", "precedes", {"support_component", "fixing_position"})
+                    add_nodes(
+                        supports,
+                        "support_component",
+                        "supports",
+                        {"load_subject", "load_requirement"},
+                    )
+                    add_nodes(
+                        positions,
+                        "fixing_position",
+                        "locates",
+                        {"support_component", "load_subject"},
+                    )
+                    add_nodes(
+                        close_steps,
+                        "sequence_check",
+                        "precedes",
+                        {"support_component", "fixing_position"},
+                    )
 
                 add_comparison(
                     _comparison_alternatives(clause, anchor=sub.request_quote),
@@ -473,13 +550,16 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
             if action_quotes:
                 action_quote = action_quotes[-1]
                 context_clauses = [
-                    condition for condition in plan.explicit_conditions
-                    if condition in raw_clauses and condition != action_quote
+                    condition
+                    for condition in plan.explicit_conditions
+                    if condition in raw_clauses
+                    and condition != action_quote
                     and not req._RESTRICTION.search(condition)
                     and _safe_atom_quote(condition, sub.request_quote)
                 ]
                 context_clauses.extend(
-                    clause for clause in eligible_context_clauses
+                    clause
+                    for clause in eligible_context_clauses
                     if clause != action_quote
                     and any(label in clause for label in comparison_quotes)
                 )
@@ -490,15 +570,15 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                     if len(candidate) <= 300:
                         query = candidate
                 facet_count = sum(
-                    atom.subquestion_id == sid and atom.kind == "facet"
-                    for atom in atoms
+                    atom.subquestion_id == sid and atom.kind == "facet" for atom in atoms
                 )
                 if (
-                    (action_quote.rstrip(" \t\r\n.!?？。;")
-                     != sub.text.rstrip(" \t\r\n.!?？。;") or context_clauses
-                     or facet_count >= r15_req._MAX_FACETS)
-                    and
-                    req._safe_generated(query, 300)
+                    (
+                        action_quote.rstrip(" \t\r\n.!?？。;") != sub.text.rstrip(" \t\r\n.!?？。;")
+                        or context_clauses
+                        or facet_count >= r15_req._MAX_FACETS
+                    )
+                    and req._safe_generated(query, 300)
                     and req._preserves_restrictions(query, request.question)
                 ):
                     query_updates[sid] = query
@@ -506,19 +586,27 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
             # never exceed the existing per-request facet ceiling.
             current = [a for a in atoms if a.subquestion_id == sid]
             root_id = root.id
-            next_index = max(
-                (int(m.group(1)) for a in current
-                 if (m := re.fullmatch(re.escape(sid) + r"\.a(\d+)", a.id))),
-                default=0,
-            ) + 1
+            next_index = (
+                max(
+                    (
+                        int(m.group(1))
+                        for a in current
+                        if (m := re.fullmatch(re.escape(sid) + r"\.a(\d+)", a.id))
+                    ),
+                    default=0,
+                )
+                + 1
+            )
             quote_to_id = {a.request_quote: a.id for a in current if a.kind == "facet"}
             for quote, (role, relation, related_roles) in node_specs.items():
                 atom_id = quote_to_id.get(quote)
                 if atom_id is None:
                     if role == "comparison_alternative":
                         equivalent = [
-                            atom for atom in current
-                            if atom.kind == "facet" and atom.role == "facet"
+                            atom
+                            for atom in current
+                            if atom.kind == "facet"
+                            and atom.role == "facet"
                             and atom.relation == "part_of"
                             and atom.request_quote != quote
                             and atom.request_quote in quote
@@ -528,12 +616,14 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                         if len(equivalent) == 1:
                             old = equivalent[0]
                             canonical_quote = max((old.request_quote, quote), key=len)
-                            promoted = old.model_copy(update={
-                                "request_quote": canonical_quote,
-                                "role": role,
-                                "relation": relation,
-                                "related_atom_ids": [root_id],
-                            })
+                            promoted = old.model_copy(
+                                update={
+                                    "request_quote": canonical_quote,
+                                    "role": role,
+                                    "relation": relation,
+                                    "related_atom_ids": [root_id],
+                                }
+                            )
                             atoms[atoms.index(old)] = promoted
                             current[current.index(old)] = promoted
                             quote_to_id[quote] = old.id
@@ -548,18 +638,28 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                         atom_id = f"{sid}.a{next_index}"
                         next_index += 1
                         atom = RequirementAtom(
-                            id=atom_id, subquestion_id=sid, kind="facet", request_quote=quote,
-                            role=role, relation=relation, related_atom_ids=[root_id],
+                            id=atom_id,
+                            subquestion_id=sid,
+                            kind="facet",
+                            request_quote=quote,
+                            role=role,
+                            relation=relation,
+                            related_atom_ids=[root_id],
                         )
                         atoms.append(atom)
                         current.append(atom)
                         quote_to_id[quote] = atom_id
                 else:
                     old = next(a for a in current if a.id == atom_id)
-                    atom = old.model_copy(update={
-                        "role": role, "relation": relation,
-                        "related_atom_ids": list(dict.fromkeys([root_id, *old.related_atom_ids])),
-                    })
+                    atom = old.model_copy(
+                        update={
+                            "role": role,
+                            "relation": relation,
+                            "related_atom_ids": list(
+                                dict.fromkeys([root_id, *old.related_atom_ids])
+                            ),
+                        }
+                    )
                     atoms[atoms.index(old)] = atom
                     current[current.index(old)] = atom
             # Resolve role links only after every exact quote has an atom ID.
@@ -574,26 +674,35 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                 old = next(a for a in atoms if a.id == atom_id)
                 links = [root_id]
                 links.extend(
-                    candidate for related_role in sorted(related_roles)
+                    candidate
+                    for related_role in sorted(related_roles)
                     for candidate in role_ids.get(related_role, [])
                     if candidate != atom_id
                 )
-                new = old.model_copy(update={
-                    "role": role, "relation": relation,
-                    "related_atom_ids": list(dict.fromkeys(links)),
-                })
+                new = old.model_copy(
+                    update={
+                        "role": role,
+                        "relation": relation,
+                        "related_atom_ids": list(dict.fromkeys(links)),
+                    }
+                )
                 atoms[atoms.index(old)] = new
             current_ids = {a.id for a in atoms if a.subquestion_id == sid and a.kind == "facet"}
             root = next(a for a in atoms if a.id == root_id)
-            root_links = list(dict.fromkeys([
-                *root.related_atom_ids, *sorted(current_ids),
-            ]))
-            atoms[atoms.index(root)] = root.model_copy(update={
-                "related_atom_ids": root_links,
-            })
-            action_ids = {
-                quote_to_id[quote] for quote in action_quotes if quote in quote_to_id
-            }
+            root_links = list(
+                dict.fromkeys(
+                    [
+                        *root.related_atom_ids,
+                        *sorted(current_ids),
+                    ]
+                )
+            )
+            atoms[atoms.index(root)] = root.model_copy(
+                update={
+                    "related_atom_ids": root_links,
+                }
+            )
+            action_ids = {quote_to_id[quote] for quote in action_quotes if quote in quote_to_id}
             if action_ids:
                 positions = [i for i, atom in enumerate(atoms) if atom.subquestion_id == sid]
                 if positions:
@@ -606,7 +715,8 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                         atom for atom in sub_atoms if atom.kind == "facet" and atom.id in action_ids
                     ]
                     ordered_facets.extend(
-                        atom for atom in sub_atoms
+                        atom
+                        for atom in sub_atoms
                         if atom.kind == "facet" and atom.id not in action_ids
                     )
                     atoms = [*before, sub_root, *ordered_facets, *after]
@@ -619,44 +729,70 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
             first_atom_id = None
             if first_quote is not None:
                 existing = next(
-                    (a for a in atoms if a.subquestion_id == sid
-                     and a.kind == "facet" and a.request_quote == first_quote),
+                    (
+                        a
+                        for a in atoms
+                        if a.subquestion_id == sid
+                        and a.kind == "facet"
+                        and a.request_quote == first_quote
+                    ),
                     None,
                 )
                 if existing is not None:
-                    first_atom = existing.model_copy(update={
-                        "role": "first_inspection", "relation": "first_check",
-                        "related_atom_ids": [root.id],
-                    })
+                    first_atom = existing.model_copy(
+                        update={
+                            "role": "first_inspection",
+                            "relation": "first_check",
+                            "related_atom_ids": [root.id],
+                        }
+                    )
                     atoms[atoms.index(existing)] = first_atom
                     first_atom_id = first_atom.id
-                elif sum(a.subquestion_id == sid and a.kind == "facet" for a in atoms) < r15_req._MAX_FACETS:
-                    next_index = max(
-                        (int(m.group(1)) for a in atoms
-                         if a.subquestion_id == sid
-                         and (m := re.fullmatch(re.escape(sid) + r"\.a(\d+)", a.id))),
-                        default=0,
-                    ) + 1
+                elif (
+                    sum(a.subquestion_id == sid and a.kind == "facet" for a in atoms)
+                    < r15_req._MAX_FACETS
+                ):
+                    next_index = (
+                        max(
+                            (
+                                int(m.group(1))
+                                for a in atoms
+                                if a.subquestion_id == sid
+                                and (m := re.fullmatch(re.escape(sid) + r"\.a(\d+)", a.id))
+                            ),
+                            default=0,
+                        )
+                        + 1
+                    )
                     first_atom = RequirementAtom(
-                        id=f"{sid}.a{next_index}", subquestion_id=sid,
-                        kind="facet", request_quote=first_quote,
-                        role="first_inspection", relation="first_check",
+                        id=f"{sid}.a{next_index}",
+                        subquestion_id=sid,
+                        kind="facet",
+                        request_quote=first_quote,
+                        role="first_inspection",
+                        relation="first_check",
                         related_atom_ids=[root.id],
                     )
                     atoms.append(first_atom)
                     first_atom_id = first_atom.id
             root = next(a for a in atoms if a.id == root.id)
-            links = list(dict.fromkeys([
-                *root.related_atom_ids,
-                *([first_atom_id] if first_atom_id else []),
-            ]))
-            atoms[atoms.index(root)] = root.model_copy(update={
-                "context_quote": quote,
-                "context_history_index": history_index,
-                "context_source": "prior_user_history",
-                "context_status": "unconfirmed_user_observation",
-                "related_atom_ids": links,
-            })
+            links = list(
+                dict.fromkeys(
+                    [
+                        *root.related_atom_ids,
+                        *([first_atom_id] if first_atom_id else []),
+                    ]
+                )
+            )
+            atoms[atoms.index(root)] = root.model_copy(
+                update={
+                    "context_quote": quote,
+                    "context_history_index": history_index,
+                    "context_source": "prior_user_history",
+                    "context_status": "unconfirmed_user_observation",
+                    "related_atom_ids": links,
+                }
+            )
     updates = {"atoms": atoms}
     if query_updates:
         subquestions = []
@@ -665,18 +801,26 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
                 subquestions.append(sub)
                 continue
             # R18 query_plan은 0번 슬롯에 원문을 두고 1번 슬롯을 첫 검색 질의로 쓴다.
-            queries = req._unique([sub.text, query_updates[sub.id], *sub.queries])[:req._MAX_QUERIES]
+            queries = req._unique([sub.text, query_updates[sub.id], *sub.queries])[
+                : req._MAX_QUERIES
+            ]
             subquestions.append(sub.model_copy(update={"queries": queries}, deep=True))
-        updates.update({
-            "subquestions": subquestions,
-            "queries": req._unique(q for sub in subquestions for q in sub.queries)[:24],
-        })
+        updates.update(
+            {
+                "subquestions": subquestions,
+                "queries": req._unique(q for sub in subquestions for q in sub.queries)[:24],
+            }
+        )
     updated = plan.model_copy(update=updates, deep=True)
     return updated if validate_relation_graph(updated) else plan
 
 
-def build_plan(request: ConsultInput, scoped: ConsultInput, base: QuestionPlan,
-               analysis: stateful.R14Analysis | None) -> R15Plan:
+def build_plan(
+    request: ConsultInput,
+    scoped: ConsultInput,
+    base: QuestionPlan,
+    analysis: stateful.R14Analysis | None,
+) -> R15Plan:
     """기존 상태 전이·위험·제약을 유지하고 실제 문의 단위만 검색용 정규화."""
     checked = stateful._validated(analysis)
     original = build_r16_plan(request, stateful.build_stateful_plan(request, scoped, base, checked))
@@ -692,10 +836,12 @@ def build_plan(request: ConsultInput, scoped: ConsultInput, base: QuestionPlan,
     for sub in fallback.subquestions:
         if not requirement_scope(sub, fallback):
             return original
-        candidates = [(i, item) for i, item in enumerate(checked.subquestions)
-                      if _literal_item(item, request, scope, sub)
-                      and sum(item.request_quote in s.request_quote
-                              for s in fallback.subquestions) == 1]
+        candidates = [
+            (i, item)
+            for i, item in enumerate(checked.subquestions)
+            if _literal_item(item, request, scope, sub)
+            and sum(item.request_quote in s.request_quote for s in fallback.subquestions) == 1
+        ]
         if len(candidates) != 1:
             projected.append(sub)
             continue
@@ -706,7 +852,7 @@ def build_plan(request: ConsultInput, scoped: ConsultInput, base: QuestionPlan,
             continue
         text = sub.request_quote
         prior_context = " ".join(m.text for m in scope.history if m.role == "user")
-        context = " ".join([text, prior_context])
+        context = f"{text} {prior_context}"
         if scope.moisture:
             # 기존 안전한 진단 재서술은 그대로 유지한다.
             text = sub.text
@@ -721,36 +867,50 @@ def build_plan(request: ConsultInput, scoped: ConsultInput, base: QuestionPlan,
         policies = set(topics.goals(sub.request_quote)) & _POLICY
         if sub.intent in _POLICY:
             policies.add(sub.intent)
-        queries = req._query_list(text, item.queries, sub.request_quote,
-                                  allowed, policies, request.question)
+        queries = req._query_list(
+            text, item.queries, sub.request_quote, allowed, policies, request.question
+        )
         # 원문 및 기존의 안전한 진단 질의를 함께 보존한다.
-        queries = req._unique([*queries, *sub.queries])[:req._MAX_QUERIES]
-        projected.append(sub.model_copy(update={"text": text, "subject": subject,
-                                               "intent": intent, "queries": queries}))
+        queries = req._unique([*queries, *sub.queries])[: req._MAX_QUERIES]
+        projected.append(
+            sub.model_copy(
+                update={"text": text, "subject": subject, "intent": intent, "queries": queries}
+            )
+        )
         used.add(i)
 
     # 일부 원문 단위라도 투영 못 하면 기존에 검증된 다른 독립 요구를 잃지 않는다.
     if not used:
         return original
-    if any(not any(s.request_quote in p.request_quote for p in projected)
-           for s in original.subquestions):
+    if any(
+        not any(s.request_quote in p.request_quote for p in projected)
+        for s in original.subquestions
+    ):
         return original
     # 같은 문의 원문에 대한 기존 관찰/질문 재서술만 정규화한다.
     # 기존 위험 플래그를 하나라도 제거하지 않는다.
-    plan = req.RequirementPlan.model_validate(original.model_dump(exclude={"atoms", "validation_revision"}))
-    plan = plan.model_copy(update={
-        "subquestions": projected,
-        "intents": req._unique(s.intent for s in projected),
-        "operation": projected[0].intent if projected else plan.operation,
-        "queries": req._unique(q for s in projected for q in s.queries)[:24],
-        "risk_flags": req._unique([*original.risk_flags, *fallback.risk_flags]),
-        "analysis_fallback": len(used) < len(projected),
-        "analysis_rejected_count": max(0, len(checked.subquestions) - len(used)),
-    })
+    plan = req.RequirementPlan.model_validate(
+        original.model_dump(exclude={"atoms", "validation_revision"})
+    )
+    plan = plan.model_copy(
+        update={
+            "subquestions": projected,
+            "intents": req._unique(s.intent for s in projected),
+            "operation": projected[0].intent if projected else plan.operation,
+            "queries": req._unique(q for s in projected for q in s.queries)[:24],
+            "risk_flags": req._unique([*original.risk_flags, *fallback.risk_flags]),
+            "analysis_fallback": len(used) < len(projected),
+            "analysis_rejected_count": max(0, len(checked.subquestions) - len(used)),
+        }
+    )
     return build_r15_plan(request, plan)
 
 
-def build_r27_plan(request: ConsultInput, scoped: ConsultInput, base: QuestionPlan,
-                   analysis: stateful.R14Analysis | None) -> R15Plan:
+def build_r27_plan(
+    request: ConsultInput,
+    scoped: ConsultInput,
+    base: QuestionPlan,
+    analysis: stateful.R14Analysis | None,
+) -> R15Plan:
     """Attach relationship metadata only for the R27 workflow."""
     return _attach_relation_atoms(request, build_plan(request, scoped, base, analysis))

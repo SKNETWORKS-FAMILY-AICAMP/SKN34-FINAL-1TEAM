@@ -262,7 +262,9 @@ def _comparison_insufficiency_notice(
     return r27_answers._safe(message)
 
 
-def _is_clean_review_rejection(output, prepared: PreparedWoodConsultation, citations_valid: bool) -> bool:
+def _is_clean_review_rejection(
+    output, prepared: PreparedWoodConsultation, citations_valid: bool
+) -> bool:
     """Allow a normal refusal only when review rejected everything with intact proofs."""
     trace = output.trace
     if (
@@ -279,9 +281,7 @@ def _is_clean_review_rejection(output, prepared: PreparedWoodConsultation, citat
         return False
     rows = trace.requirement_coverage
     if not rows or any(
-        not isinstance(row, dict)
-        or row.get("accepted_claim_indices")
-        or row.get("evidence_ids")
+        not isinstance(row, dict) or row.get("accepted_claim_indices") or row.get("evidence_ids")
         for row in rows
     ):
         return False
@@ -289,8 +289,7 @@ def _is_clean_review_rejection(output, prepared: PreparedWoodConsultation, citat
     if "r27_source_resolution_proof_invalid" in issues:
         return False
     if any(
-        issue.startswith("r27_final_use_")
-        and issue != "r27_final_use_independent_report_missing"
+        issue.startswith("r27_final_use_") and issue != "r27_final_use_independent_report_missing"
         for issue in issues
     ):
         return False
@@ -321,11 +320,15 @@ def _outcome_status(output, prepared: PreparedWoodConsultation, citations_valid:
         row_ids = [row.get("requirement_id") for row in rows if isinstance(row, dict)]
         if (
             trace.review_outcome != "not_run"
-            or output.claims or output.sources or trace.evidence_ids
+            or output.claims
+            or output.sources
+            or trace.evidence_ids
             or output.next_state.relevant_evidence_ids
-            or output.clarification or output.next_state.pending_question
+            or output.clarification
+            or output.next_state.pending_question
             or _FATAL_WARNINGS.intersection(trace.warnings)
-            or len(row_ids) != len(rows) or not row_ids
+            or len(row_ids) != len(rows)
+            or not row_ids
             or len(row_ids) != len(set(row_ids))
             or set(row_ids) != set(output.next_state.unresolved)
             or any(
@@ -333,7 +336,11 @@ def _outcome_status(output, prepared: PreparedWoodConsultation, citations_valid:
                 or row.get("evidence_ids")
                 or row.get("accepted_claim_indices")
                 or not isinstance(row.get("r15_atoms"), list)
-                or not any(atom.get("kind") == "facet" for atom in row["r15_atoms"] if isinstance(atom, dict))
+                or not any(
+                    atom.get("kind") == "facet"
+                    for atom in row["r15_atoms"]
+                    if isinstance(atom, dict)
+                )
                 or any(
                     not isinstance(atom, dict)
                     or atom.get("status") != "unanswered"

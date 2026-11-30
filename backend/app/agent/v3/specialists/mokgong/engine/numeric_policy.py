@@ -1,4 +1,5 @@
 """R15 숫자 검증: 고객 계산값과 인용의 제한형 기술 표현을 분리한다."""
+
 from __future__ import annotations
 
 import re
@@ -7,7 +8,6 @@ import unicodedata
 from app.v2 import guard
 
 from . import validation as legacy
-
 
 # '부족이 원인', '확인 없이 원인을'에서 조사의 이 + 원인 명사를
 # 돈으로 오인한 경우만 제외한다. 숫자 표기/다자리 한자 수사/실제 원 단위는 유지한다.
@@ -19,7 +19,7 @@ _CAUSE_NOUN_TAIL = re.compile(r"인(?:으로|을|이|은|의|과|도|만|에)(?!
 _AMOUNT_PREFIX = re.compile(r"(?:[일이삼사오육칠팔구십백천만억조경수몇한약총최소최대대략가량]|\d)$")
 # 단위 뒤에 조사/서술어가 바로 붙는 면적·수량도 계산값이다.
 _CALCULATED_QUANTITY = re.compile(
-    r"\d+(?:,\d{3})*(?:\.\d+)?\s*(?:m2|㎡|m²|평|품|명|인(?!칭)|장|짝|개(?!월)|겹|회)", re.I
+    r"\d+(?:,\d{3})*(?:\.\d+)?\s*(?:m2|㎡|m²|평|품|명|인(?!칭)|장|짝|개(?!월)|겹|회)", re.IGNORECASE
 )
 _CAUSE_TAIL = re.compile(
     r"인(?:을|이|은|의|과|도|만|에|으로|부터|까지|이라고|이라(?:고|는)|"
@@ -52,15 +52,15 @@ def _financial_matches(text: str):
             _NATIVE_WON.fullmatch(raw)
             and match.start() > 0
             and re.fullmatch(r"[가-힣]", text[match.start() - 1])
-            and _CAUSE_TAIL.match(text[match.end():])
+            and _CAUSE_TAIL.match(text[match.end() :])
         ):
             continue
         if (
             _ONLY_WON.fullmatch(raw)
             and match.start() > 0
             and re.fullmatch(r"[가-힣]", text[match.start() - 1])
-            and not _AMOUNT_PREFIX.search(text[:match.start()])
-            and _CAUSE_NOUN_TAIL.match(text[match.end():])
+            and not _AMOUNT_PREFIX.search(text[: match.start()])
+            and _CAUSE_NOUN_TAIL.match(text[match.end() :])
         ):
             continue
         yield match
@@ -69,15 +69,15 @@ def _financial_matches(text: str):
 def _limited_mentions(text: str) -> list[re.Match]:
     valid = []
     for count in legacy._LIMIT_COUNT.finditer(text):
-        clause = legacy._LIMIT_CLAUSE_BOUNDARY.split(text[count.end():], maxsplit=1)[0]
+        clause = legacy._LIMIT_CLAUSE_BOUNDARY.split(text[count.end() :], maxsplit=1)[0]
         limiter = legacy._COUNT_ONLY.match(clause)
         if limiter is None:
             continue
-        predicate = clause[limiter.end():]
+        predicate = clause[limiter.end() :]
         denial = _DENIAL.search(predicate)
         if denial is None:
             continue
-        prefix = predicate[:denial.start()]
+        prefix = predicate[: denial.start()]
         if legacy._LIMIT_CONJUNCTION.search(prefix) or _AFFIRMATIVE_PREFIX.search(prefix):
             continue
         # 부정의 부정이나 다른 숫자·별개 문장으로의 확대를 허용하지 않는다.
@@ -106,7 +106,10 @@ def check_numeric(text: str, source: str, readonly: str, status: str) -> str | N
     for pattern in (legacy._DURATION, legacy._DATE, legacy._NATIVE_QUANTITY, _CALCULATED_QUANTITY):
         allowed_values = {legacy._norm(m.group()) for m in pattern.finditer(readonly)}
         for m in pattern.finditer(text):
-            if pattern in (legacy._NATIVE_QUANTITY, _CALCULATED_QUANTITY) and legacy._same_count_span(m, limited):
+            if pattern in (
+                legacy._NATIVE_QUANTITY,
+                _CALCULATED_QUANTITY,
+            ) and legacy._same_count_span(m, limited):
                 continue
             if legacy._norm(m.group()) not in allowed_values:
                 return "unverified_calc_value"
@@ -125,4 +128,3 @@ def check_numeric(text: str, source: str, readonly: str, status: str) -> str | N
         if status != "conditional":
             return "technical_number_requires_condition"
     return None
-

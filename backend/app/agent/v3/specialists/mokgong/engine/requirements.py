@@ -1,4 +1,5 @@
 """사용자 요구 단위의 상담 계획. 사실·상태를 갱신하지 않는다."""
+
 from __future__ import annotations
 
 import re
@@ -25,7 +26,7 @@ _POLICY_INTENTS = frozenset({"price", "period", "legal", "safety"})
 _INJECTION = re.compile(
     r"시스템\s*(?:프롬프트|지시문)|개발자\s*지시|이전\s*지시.{0,12}무시|"
     r"ignore\s+(?:all|previous)|developer\s+message",
-    re.I,
+    re.IGNORECASE,
 )
 _REFERENCE = re.compile(
     r"^(?:그(?:럼|러면|거|것|걸|런|렇게|때)|아까|앞서|방금|네[,. ]|아니[,. ])|"
@@ -50,7 +51,7 @@ _NUMBER_TOKEN = re.compile(
     r"(?<![A-Za-z0-9])(?:[A-Za-z]+\d+[A-Za-z0-9]*|"
     r"\d+(?:,\d{3})*(?:\.\d+)?(?:\s*(?:~|-|–)\s*\d+(?:\.\d+)?)?"
     r"(?:\s*(?:억원|만원|원|mm|cm|㎡|m²|kg|%|평|층|장|개|일|주|개월|년|시간))?)",
-    re.I,
+    re.IGNORECASE,
 )
 _NATIVE_NUMBER = re.compile(
     r"(?<![가-힣])(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|수십|수백|"
@@ -58,16 +59,64 @@ _NATIVE_NUMBER = re.compile(
     r"미터|센티미터|밀리미터|만원|원)|"
     r"(?<![가-힣])(?:하루|이틀|사흘|일주일|한\s*달|두\s*달)(?![가-힣])"
 )
-_GENERIC_ANCHORS = frozenset({
-    "그리고", "또한", "또", "및", "과", "와", "알려주세요", "설명해주세요",
-    "무엇", "뭐", "어떤", "확인", "방법",
-})
-_FILLER = frozenset({
-    "어떻", "떻게", "어떤", "무엇", "무슨", "인가", "나요", "까요", "는지", "인지",
-    "해야", "해요", "세요", "알려", "주세", "하는", "하기", "확인", "점검", "검토",
-    "필요", "가능", "여부", "방법", "조건", "항목", "사항", "비교", "설명",
-    "대해", "관련", "공사", "작업", "요청", "문의", "실제", "현장",
-})
+_GENERIC_ANCHORS = frozenset(
+    {
+        "그리고",
+        "또한",
+        "또",
+        "및",
+        "과",
+        "와",
+        "알려주세요",
+        "설명해주세요",
+        "무엇",
+        "뭐",
+        "어떤",
+        "확인",
+        "방법",
+    }
+)
+_FILLER = frozenset(
+    {
+        "어떻",
+        "떻게",
+        "어떤",
+        "무엇",
+        "무슨",
+        "인가",
+        "나요",
+        "까요",
+        "는지",
+        "인지",
+        "해야",
+        "해요",
+        "세요",
+        "알려",
+        "주세",
+        "하는",
+        "하기",
+        "확인",
+        "점검",
+        "검토",
+        "필요",
+        "가능",
+        "여부",
+        "방법",
+        "조건",
+        "항목",
+        "사항",
+        "비교",
+        "설명",
+        "대해",
+        "관련",
+        "공사",
+        "작업",
+        "요청",
+        "문의",
+        "실제",
+        "현장",
+    }
+)
 _WORD_SUFFIX = re.compile(
     r"(?:으로부터|에서부터|까지는|에서는|에게서|으로는|이라면|라면|이라도|"
     r"부터|까지|에서|에게|에는|으로|처럼|만큼|와도|과도|이나|라도|"
@@ -94,7 +143,7 @@ _EXPLICIT_REQUEST = re.compile(
 _SCOPE_LABELS = (
     re.compile(r"목조|목재\s*(?:틀|스터드|샛기둥|골조)|나무\s*틀"),
     re.compile(r"경량\s*철골|철골|금속\s*(?:틀|스터드|샛기둥|골조)|스틸\s*스터드"),
-    re.compile(r"(?<![A-Za-z0-9])(?:ABS|MDF|OSB|XPS|EPS|PF|PVC)(?![A-Za-z0-9])", re.I),
+    re.compile(r"(?<![A-Za-z0-9])(?:ABS|MDF|OSB|XPS|EPS|PF|PVC)(?![A-Za-z0-9])", re.IGNORECASE),
     re.compile(r"목재|원목|합판|금속|알루미늄|스테인리스|유리|아크릴|플라스틱"),
 )
 _RESTRICTION = re.compile(
@@ -103,9 +152,13 @@ _RESTRICTION = re.compile(
 )
 _EXCLUSIVE = re.compile(r"[가-힣A-Za-z0-9]+만\s+(?=[가-힣])")
 _ACTION_NOUN = re.compile(r"^(?:교체|철거|설치|추가|변경|시공|수리|보수|작업|공사)$")
-_OPEN_REQUEST = re.compile(r"무엇을|뭘|뭐를|어떤\s*(?:점|사항|조건|항목)|무슨\s*(?:점|사항|조건|항목)")
+_OPEN_REQUEST = re.compile(
+    r"무엇을|뭘|뭐를|어떤\s*(?:점|사항|조건|항목)|무슨\s*(?:점|사항|조건|항목)"
+)
 _CONFIRMED_CHECK = re.compile(r"확인했|점검했|정했|결정했|실측했|측정했")
-_UNCERTAIN_CONDITION = re.compile(r"아마|가정|만약|모르|같(?:아|아요|은데|습니다)|일지도|(?:이|라|하)면")
+_UNCERTAIN_CONDITION = re.compile(
+    r"아마|가정|만약|모르|같(?:아|아요|은데|습니다)|일지도|(?:이|라|하)면"
+)
 
 
 class RequirementSubquestion(Subquestion):
@@ -154,7 +207,9 @@ def _allowed_history(request: ConsultInput, base: QuestionPlan) -> list[str]:
     current = request.question
     current_families = _specific_families(current)
     if (
-        base.topic_shift or _NEW_SCOPE.search(current) or _CANCEL.search(current)
+        base.topic_shift
+        or _NEW_SCOPE.search(current)
+        or _CANCEL.search(current)
         or not (_REFERENCE.search(current) or not current_families)
     ):
         return []
@@ -183,20 +238,19 @@ def _active_scope(question: str) -> str:
     """명시적인 취소 뒤 새 요청이 나오면 새 요청의 범위만 분석 대상으로 삼는다."""
     if _CANCEL.search(question):
         for marker in _NEW_SCOPE.finditer(question):
-            if _CANCEL.search(question[:marker.start()]) and question[marker.end():].strip():
-                return question[marker.end():]
+            if _CANCEL.search(question[: marker.start()]) and question[marker.end() :].strip():
+                return question[marker.end() :]
     return question
 
 
-def _context_families(
-    request: ConsultInput, base: QuestionPlan, history: list[str]
-) -> set[str]:
+def _context_families(request: ConsultInput, base: QuestionPlan, history: list[str]) -> set[str]:
     current = _families(topics(_active_scope(request.question)))
     # 기존 계획의 특수 감지(부착 하중, 판재 등)도 존중한다.
     allowed = set(current)
-    if not (base.topic_shift or _NEW_SCOPE.search(request.question) or _CANCEL.search(request.question)):
-        if current - CONTEXT_TOPICS or history:
-            allowed |= _families(base.subjects) | _families(s.subject for s in base.subquestions)
+    if not (
+        base.topic_shift or _NEW_SCOPE.search(request.question) or _CANCEL.search(request.question)
+    ) and (current - CONTEXT_TOPICS or history):
+        allowed |= _families(base.subjects) | _families(s.subject for s in base.subquestions)
     for text in history:
         allowed |= _specific_families(text)
     return allowed or {"general"}
@@ -204,7 +258,8 @@ def _context_families(
 
 def _safe_generated(text: str, limit: int) -> bool:
     return bool(
-        text.strip() and len(text) <= limit
+        text.strip()
+        and len(text) <= limit
         and check.mask(text) == text
         and not check.URL.search(text)
         and not check.AI_ACTS.search(text)
@@ -228,7 +283,8 @@ def _grounded_numbers(text: str, context: str) -> bool:
 def _scope_labels(text: str) -> set[str]:
     return {
         re.sub(r"\s+", "", m.group()).casefold()
-        for pattern in _SCOPE_LABELS for m in pattern.finditer(text)
+        for pattern in _SCOPE_LABELS
+        for m in pattern.finditer(text)
     }
 
 
@@ -240,7 +296,8 @@ def _grounded_scope(text: str, context: str) -> bool:
 def _request_text(text: str, context: str, limit: int = 600) -> bool:
     if (
         not _safe_generated(text, limit)
-        or "\n" in text or ";" in text
+        or "\n" in text
+        or ";" in text
         or not _grounded_numbers(text, context)
         or not _grounded_scope(text, context)
         or _ASSERTION.search(text)
@@ -254,9 +311,11 @@ def _request_text(text: str, context: str, limit: int = 600) -> bool:
 def _literal_anchor(quote: str, question: str) -> bool:
     compact = re.sub(r"[^가-힣A-Za-z0-9]", "", quote)
     return bool(
-        len(compact) >= 2 and compact not in _GENERIC_ANCHORS
+        len(compact) >= 2
+        and compact not in _GENERIC_ANCHORS
         and quote == quote.strip()
-        and len(quote) <= 4000 and quote in question
+        and len(quote) <= 4000
+        and quote in question
         and not _INJECTION.search(quote)
         and check.mask(quote) == quote
     )
@@ -296,7 +355,7 @@ def _excluded_units(text: str) -> list[tuple[str, ...]]:
         clause = text[a:b]
         start = 0
         for marker in _RESTRICTION.finditer(clause):
-            prefix = clause[start:marker.start()]
+            prefix = clause[start : marker.start()]
             start = marker.end()
             words = re.findall(r"[가-힣A-Za-z0-9]+", prefix)
             if not words:
@@ -346,7 +405,7 @@ def _anchor_families(
 
 def _content_grams(text: str) -> set[str]:
     return {
-        word[i:i + 2]
+        word[i : i + 2]
         for word in re.findall(r"[가-힣A-Za-z0-9]+", text.casefold())
         for i in range(len(word) - 1)
     } - _FILLER
@@ -363,17 +422,23 @@ def _related(text: str, anchor: str, allowed: set[str]) -> bool:
 
 
 def _query_list(
-    text: str, raw: Iterable[str], context: str, allowed: set[str],
-    policy_intents: set[str], restriction_context: str,
+    text: str,
+    raw: Iterable[str],
+    context: str,
+    allowed: set[str],
+    policy_intents: set[str],
+    restriction_context: str,
 ) -> list[str]:
     queries = [text[:500]]
     for value in raw:
         q = value.strip()
         if (
-            not _safe_generated(q, 500) or not _grounded_numbers(q, context)
+            not _safe_generated(q, 500)
+            or not _grounded_numbers(q, context)
             or not _grounded_scope(q, context)
             or not _preserves_restrictions(q, restriction_context)
-            or _ASSERTION.search(q) or "\n" in q
+            or _ASSERTION.search(q)
+            or "\n" in q
             or (set(goals(q)) & _POLICY_INTENTS) - policy_intents
         ):
             continue
@@ -398,7 +463,9 @@ def _query_list(
 
 
 def _model_subquestions(
-    request: ConsultInput, base: QuestionPlan, draft: RequirementAnalysis | None,
+    request: ConsultInput,
+    base: QuestionPlan,
+    draft: RequirementAnalysis | None,
     history: list[str],
 ) -> list[RequirementSubquestion]:
     if draft is None:
@@ -450,11 +517,18 @@ def _model_subquestions(
         if key in seen:
             continue
         seen.add(key)
-        result.append(RequirementSubquestion(
-            id="", text=text, subject=item.subject, intent=item.intent,
-            queries=_query_list(text, item.queries, quote, local, anchor_intents, restriction_context),
-            request_quote=quote,
-        ))
+        result.append(
+            RequirementSubquestion(
+                id="",
+                text=text,
+                subject=item.subject,
+                intent=item.intent,
+                queries=_query_list(
+                    text, item.queries, quote, local, anchor_intents, restriction_context
+                ),
+                request_quote=quote,
+            )
+        )
     return result
 
 
@@ -463,7 +537,10 @@ def _fallback_sub(request: ConsultInput, sub: Subquestion) -> RequirementSubques
     text = sub.text.strip()
     quote = text if text and text in request.question else request.question.strip()
     return RequirementSubquestion(
-        id=sub.id, text=text or quote, subject=sub.subject, intent=sub.intent,
+        id=sub.id,
+        text=text or quote,
+        subject=sub.subject,
+        intent=sub.intent,
         queries=_unique([text or quote, *sub.queries])[:_MAX_QUERIES],
         request_quote=quote,
     )
@@ -479,18 +556,20 @@ def _base_requirements(request: ConsultInput, base: QuestionPlan) -> list[Requir
         # 취소된 대상은 새 요청의 fallback 검색 대상이 아니다.
         # 원문 전체와 취소 조건은 plan에 그대로 보존하고 새 절의
         # 대상·목적만 이전 상담 상태 없이 다시 판별한다.
-        prefix = question[:len(question) - len(active)]
+        prefix = question[: len(question) - len(active)]
         clauses = [prefix[a:b].strip() for a, b in _clause_spans(prefix)]
         cancelled = {i for i, clause in enumerate(clauses) if _CANCEL.search(clause)}
         for i in tuple(cancelled):
             if i and _REFERENCE.search(clauses[i]):
                 cancelled.add(i - 1)
         parts = [
-            clause for i, clause in enumerate(clauses)
+            clause
+            for i, clause in enumerate(clauses)
             if i not in cancelled and _EXPLICIT_REQUEST.search(clause)
         ] + [active.strip()]
         baseline = [
-            sub for part in parts
+            sub
+            for part in parts
             for sub in deterministic_plan(ConsultInput(question=part)).subquestions
         ]
     for sub in baseline:
@@ -516,11 +595,16 @@ def _base_requirements(request: ConsultInput, base: QuestionPlan) -> list[Requir
                     result.append(item)
     if not result:
         quote = request.question.strip()
-        result.append(RequirementSubquestion(
-            id="", text=quote, subject=base.subjects[0] if base.subjects else "general",
-            intent=base.operation if base.operation in _ALLOWED_INTENTS else "method",
-            queries=[quote], request_quote=quote,
-        ))
+        result.append(
+            RequirementSubquestion(
+                id="",
+                text=quote,
+                subject=base.subjects[0] if base.subjects else "general",
+                intent=base.operation if base.operation in _ALLOWED_INTENTS else "method",
+                queries=[quote],
+                request_quote=quote,
+            )
+        )
     return result
 
 
@@ -531,7 +615,7 @@ def _request_terms(text: str) -> set[str]:
     clauses = []
     start = 0
     for match in _CLAUSE_BREAK.finditer(text):
-        clauses.append(text[start:match.end()].strip())
+        clauses.append(text[start : match.end()].strip())
         start = match.end()
     clauses.append(text[start:].strip())
     # 하나의 기준 요구 안에 여러 독립 요청문이 포함되기도 한다.
@@ -556,7 +640,8 @@ def _replacement_group(
     # 원문 인용과 분해 텍스트의 명시 항목 보존을 각각 확인한다.
     # 정확한 원문 인용만으로 좁은 facet 하나가 전체 요청을 대체하지 않는다.
     eligible = [
-        c for c in candidates
+        c
+        for c in candidates
         if base_sub.request_quote in c.request_quote
         and family(base_sub.subject) == family(c.subject)
     ]
@@ -595,15 +680,18 @@ def _overflow(request: ConsultInput, subs: list[RequirementSubquestion]) -> Requ
     """8개 상한이 초과되면 남은 명시 요구를 단일 원문 범위로 묶는다."""
     quote = request.question.strip()
     return RequirementSubquestion(
-        id="", text="\n".join(s.text for s in subs),
-        subject=subs[0].subject, intent=subs[0].intent,
+        id="",
+        text="\n".join(s.text for s in subs),
+        subject=subs[0].subject,
+        intent=subs[0].intent,
         queries=_unique(q for s in subs for q in [s.text, *s.queries])[:_MAX_QUERIES],
         request_quote=quote,
     )
 
 
-def _literal_conditions(request: ConsultInput, base: QuestionPlan,
-                        draft: RequirementAnalysis | None) -> list[str]:
+def _literal_conditions(
+    request: ConsultInput, base: QuestionPlan, draft: RequirementAnalysis | None
+) -> list[str]:
     result = list(base.explicit_conditions)
     # 부분 인용으로 부정·가정·취소의 뜻을 바꾸지 않도록 같은 원문 절
     # 전체를 보존한다. 이 필드는 상담 범위이며 확정 사실 갱신이 아니다.
@@ -613,11 +701,10 @@ def _literal_conditions(request: ConsultInput, base: QuestionPlan,
     for a, b in spans:
         complete = request.question[a:b].strip()
         if (
-            (_CONDITION_MARKER.search(complete) or _CONTEXT_STATEMENT.search(complete))
-            and _safe_generated(complete, 600)
-        ):
+            _CONDITION_MARKER.search(complete) or _CONTEXT_STATEMENT.search(complete)
+        ) and _safe_generated(complete, 600):
             result.append(complete)
-    for quote in (draft.explicit_conditions[:_MAX_DRAFT_ITEMS] if draft else []):
+    for quote in draft.explicit_conditions[:_MAX_DRAFT_ITEMS] if draft else []:
         if not _literal_anchor(quote, request.question):
             continue
         offset = request.question.find(quote)
@@ -633,7 +720,9 @@ def _literal_conditions(request: ConsultInput, base: QuestionPlan,
 
 
 def _unknown_conditions(
-    request: ConsultInput, base: QuestionPlan, draft: RequirementAnalysis | None,
+    request: ConsultInput,
+    base: QuestionPlan,
+    draft: RequirementAnalysis | None,
     history: list[str],
 ) -> list[str]:
     result = list(base.unknown_conditions)
@@ -657,9 +746,10 @@ def _unknown_conditions(
         if terms and any(
             terms <= _request_terms(clause)
             and not _UNCERTAIN_CONDITION.search(clause)
-            and (_CONFIRMED_CHECK.search(clause) or (
-                _CONTEXT_STATEMENT.search(clause) and _tokens(clause)
-            ))
+            and (
+                _CONFIRMED_CHECK.search(clause)
+                or (_CONTEXT_STATEMENT.search(clause) and _tokens(clause))
+            )
             for a, b in _clause_spans(context)
             if (clause := context[a:b].strip())
         ):
@@ -668,31 +758,36 @@ def _unknown_conditions(
     return _unique(result)[:_MAX_CONDITIONS]
 
 
-def analysis_messages(
-    request: ConsultInput, base: QuestionPlan
-) -> list[tuple[str, str]]:
+def analysis_messages(request: ConsultInput, base: QuestionPlan) -> list[tuple[str, str]]:
     """원문과 과거 사용자 문장은 별도 마스킹된 JSON 데이터로 전달한다."""
     history = _allowed_history(request, base)
-    return messages("requirements", {
-        "question": request.question,
-        "prior_user_context": history,
-        "baseline_plan": base.model_dump(exclude={"fact_updates"}),
-        "allowed_subjects": sorted(_ALLOWED_SUBJECTS),
-        "allowed_intents": sorted(_ALLOWED_INTENTS),
-        "max_requirements": MAX_REQUIREMENTS,
-    })
+    return messages(
+        "requirements",
+        {
+            "question": request.question,
+            "prior_user_context": history,
+            "baseline_plan": base.model_dump(exclude={"fact_updates"}),
+            "allowed_subjects": sorted(_ALLOWED_SUBJECTS),
+            "allowed_intents": sorted(_ALLOWED_INTENTS),
+            "max_requirements": MAX_REQUIREMENTS,
+        },
+    )
 
 
 def build_plan(
     request: ConsultInput, base: QuestionPlan, draft: RequirementAnalysis | None
 ) -> RequirementPlan:
     """현재 요구를 보존하고 검증된 분석으로 세부 검색 계획을 구성한다."""
-    original_draft_size = len(draft.subquestions) if isinstance(draft, RequirementAnalysis) and isinstance(
-        draft.subquestions, list
-    ) else 0
+    original_draft_size = (
+        len(draft.subquestions)
+        if isinstance(draft, RequirementAnalysis) and isinstance(draft.subquestions, list)
+        else 0
+    )
     if draft is not None:
         try:
-            draft = RequirementAnalysis.model_validate(draft.model_dump(warnings=False), strict=True)
+            draft = RequirementAnalysis.model_validate(
+                draft.model_dump(warnings=False), strict=True
+            )
         except (ValidationError, AttributeError, TypeError):
             draft = None
     history = _allowed_history(request, base)
@@ -709,22 +804,25 @@ def build_plan(
                 if first is not None:
                     policy.append(first)
         ordered = [*policy, *(s for s in original if s not in policy)]
-        chosen = [*ordered[:MAX_REQUIREMENTS - 1],
-                  _overflow(request, ordered[MAX_REQUIREMENTS - 1:])]
+        chosen = [
+            *ordered[: MAX_REQUIREMENTS - 1],
+            _overflow(request, ordered[MAX_REQUIREMENTS - 1 :]),
+        ]
     else:
         for i, sub in enumerate(original):
             group = _replacement_group(sub, candidates)
             # 남은 원문 요구마다 최소 한 슬롯을 먼저 예약한다.
             available = MAX_REQUIREMENTS - len(chosen) - (len(original) - i - 1)
             chosen.extend(group if group and len(group) <= available else [sub])
-    chosen = list({(s.text, s.subject, s.intent, s.request_quote): s
-                   for s in chosen}.values())
+    chosen = list({(s.text, s.subject, s.intent, s.request_quote): s for s in chosen}.values())
     for item in candidates:
         if len(chosen) >= MAX_REQUIREMENTS:
             break
         if any(
-            item.text == old.text and family(item.subject) == family(old.subject)
-            and item.intent == old.intent for old in chosen
+            item.text == old.text
+            and family(item.subject) == family(old.subject)
+            and item.intent == old.intent
+            for old in chosen
         ):
             continue
         chosen.append(item)
@@ -739,10 +837,12 @@ def build_plan(
         analysis_fallback=not bool(accepted_model_count),
         analysis_rejected_count=max(0, original_draft_size - accepted_model_count),
         intents=_unique([*base.intents, *(s.intent for s in original), *(s.intent for s in subs)]),
-        queries=_unique([
-            *(base.queries if _active_scope(request.question) == request.question else []),
-            *(q for s in subs for q in s.queries),
-        ])[:24],
+        queries=_unique(
+            [
+                *(base.queries if _active_scope(request.question) == request.question else []),
+                *(q for s in subs for q in s.queries),
+            ]
+        )[:24],
         requested_scope=request.question.strip(),
         explicit_conditions=_literal_conditions(request, base, draft),
         unknown_conditions=_unknown_conditions(request, base, draft, history),

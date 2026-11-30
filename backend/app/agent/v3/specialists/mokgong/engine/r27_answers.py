@@ -1,13 +1,14 @@
 """Intent-specific, evidence-only answer assembly for R27."""
+
 from __future__ import annotations
 
 import re
 from typing import Any
 
 from . import generation, r23_review, r27_sources, validation
-from .state_transitions import _grounded_clause, _is_question, _COMMIT, _UNCERTAIN
+from .state_transitions import _COMMIT, _UNCERTAIN, _grounded_clause, _is_question
 
-_COMPARISON = re.compile(r"비교|차이|대조|장단점|어느\s*쪽|어떤\s*쪽|\bvs\b", re.I)
+_COMPARISON = re.compile(r"비교|차이|대조|장단점|어느\s*쪽|어떤\s*쪽|\bvs\b", re.IGNORECASE)
 _DOCUMENT_ARTIFACT = re.compile(
     r"서류|문서|성적서|인정서|증빙|시방서|인증서|증명서|품질관리서|납품확인서|설계도서"
 )
@@ -19,9 +20,7 @@ _DRAWING_REQUEST = re.compile(
     r"(?:평면도|단면도|상세도|배치도|천장도|도면|설계도|스케치)\s*(?:목록|종류)"
 )
 _GENERIC_DOCUMENT_ARTIFACT = re.compile(r"자료|제출물")
-_REQUESTED_OUTPUT = re.compile(
-    r"제출|요청|발급|작성|준비|제공|첨부|목록|필요|받"
-)
+_REQUESTED_OUTPUT = re.compile(r"제출|요청|발급|작성|준비|제공|첨부|목록|필요|받")
 _DOCUMENT_NEGATION_LINK = re.compile(
     r"아니고|아니라|아닌|아니지만|아닙니다|아니에요|아니다|아니었다|말고|"
     r"않고|않습니다|않아요|않을|않기로|"
@@ -85,10 +84,7 @@ def _document_subquestion_ids(plan) -> set[str]:
             or _has_drawing_request(text)
             or (
                 intent in _DOCUMENT_INTENTS
-                and (
-                    _DOCUMENT_ARTIFACT.search(text)
-                    or _GENERIC_DOCUMENT_ARTIFACT.search(text)
-                )
+                and (_DOCUMENT_ARTIFACT.search(text) or _GENERIC_DOCUMENT_ARTIFACT.search(text))
             )
         ):
             ids.add(sub.id)
@@ -123,8 +119,7 @@ def _mixed_document_and_prep_request(plan, document_ids: set[str]) -> bool:
     prep_ids.update(
         atom.subquestion_id
         for atom in getattr(plan, "atoms", []) or []
-        if getattr(atom, "kind", "") == "facet"
-        and getattr(atom, "role", "") in _DESIGN_CHECK_ROLES
+        if getattr(atom, "kind", "") == "facet" and getattr(atom, "role", "") in _DESIGN_CHECK_ROLES
     )
     return bool(document_ids and prep_ids - document_ids)
 
@@ -138,19 +133,20 @@ def _kind(request, plan, state) -> str | None:
     intents = _intents(plan)
     if getattr(plan, "question_frame_projection", False):
         from .question_plan import action_text, requirement_scope, substrate_precheck_query
+
         # 확정된 요청 목적이 답변 서식을 결정한다. 배경 관찰은 진단의
         # 조건일 수 있지만 독립 정의/재료 문의를 진단 요청으로 바꾸지 않는다.
         if intents and intents <= {"meaning", "material"}:
             return None
         text = " ".join(action_text(sub.request_quote) for sub in plan.subquestions)
-        if "defect" in intents and (
-            _MOISTURE.search(request.question) or plan_observations
-        ):
+        if "defect" in intents and (_MOISTURE.search(request.question) or plan_observations):
             return "moisture"
         if plan_observations and intents & _PREP_INTENTS:
             return "moisture"
-        if any(substrate_precheck_query(plan, sub, requirement_scope(sub, plan))
-               for sub in plan.subquestions):
+        if any(
+            substrate_precheck_query(plan, sub, requirement_scope(sub, plan))
+            for sub in plan.subquestions
+        ):
             return "moisture"
         if intents & {"compare", "comparison", "choose"}:
             return "comparison"
@@ -195,8 +191,8 @@ def _claim_lines(accepted, sources) -> tuple[dict[int, str], bool]:
 def _facet_groups(plan, coverage_rows, by_index):
     rows = {
         row.get("requirement_id"): row
-        for row in coverage_rows or [] if isinstance(row, dict)
-        and isinstance(row.get("requirement_id"), str)
+        for row in coverage_rows or []
+        if isinstance(row, dict) and isinstance(row.get("requirement_id"), str)
     }
     groups = []
     for atom in plan.atoms:
@@ -204,21 +200,31 @@ def _facet_groups(plan, coverage_rows, by_index):
             continue
         row = rows.get(atom.subquestion_id)
         details = row.get("r15_atoms", []) if isinstance(row, dict) else []
-        detail = next((
-            d for d in details if isinstance(d, dict)
-            and d.get("atom_id") == atom.id and d.get("kind") == "facet"
-            and _safe(d.get("request_quote")) == _safe(atom.request_quote)
-        ), None)
+        detail = next(
+            (
+                d
+                for d in details
+                if isinstance(d, dict)
+                and d.get("atom_id") == atom.id
+                and d.get("kind") == "facet"
+                and _safe(d.get("request_quote")) == _safe(atom.request_quote)
+            ),
+            None,
+        )
         if detail is None:
             continue
         indices = detail.get("accepted_claim_indices", [])
         lines = list(dict.fromkeys(by_index[i] for i in indices if i in by_index))
-        groups.append({
-            "atom_id": atom.id, "requirement_id": atom.subquestion_id,
-            "quote": _safe(atom.request_quote), "status": detail.get("status", "unanswered"),
-            "claim_indices": tuple(i for i in indices if isinstance(i, int)),
-            "lines": lines,
-        })
+        groups.append(
+            {
+                "atom_id": atom.id,
+                "requirement_id": atom.subquestion_id,
+                "quote": _safe(atom.request_quote),
+                "status": detail.get("status", "unanswered"),
+                "claim_indices": tuple(i for i in indices if isinstance(i, int)),
+                "lines": lines,
+            }
+        )
     return groups
 
 
@@ -226,9 +232,13 @@ def _by_requirement(plan, accepted, by_index):
     out = []
     for sub in plan.subquestions:
         lines = [
-            by_index[index] for index, claim in zip(
-                accepted.accepted_indices, accepted.claims, strict=True,
-            ) if claim.subquestion_id == sub.id and index in by_index
+            by_index[index]
+            for index, claim in zip(
+                accepted.accepted_indices,
+                accepted.claims,
+                strict=True,
+            )
+            if claim.subquestion_id == sub.id and index in by_index
         ]
         if lines:
             out.append((_safe(sub.text or sub.request_quote), list(dict.fromkeys(lines))))
@@ -252,10 +262,17 @@ def _plan_observations(plan) -> list[str]:
 
 def _moisture_observations(request, plan) -> list[str]:
     from . import evidence as ev
+
     # 상위에서 전달된 사용자 관찰은 질문 원자나 새 확정 사실이 아니다.
-    context = [c for c in getattr(request, "context_conditions", ())
-               if c in getattr(plan, "explicit_conditions", ()) and not ev._qualified(c)
-               and not re.search(r"(?:^|\s)안\s*젖|(?:젖|누수|결로|물기|습기|곰팡이|물방울|물자국).{0,12}없", c)]
+    context = [
+        c
+        for c in getattr(request, "context_conditions", ())
+        if c in getattr(plan, "explicit_conditions", ())
+        and not ev._qualified(c)
+        and not re.search(
+            r"(?:^|\s)안\s*젖|(?:젖|누수|결로|물기|습기|곰팡이|물방울|물자국).{0,12}없", c
+        )
+    ]
     candidates = [request.question, *_plan_observations(plan), *context]
     out = []
     for text in candidates:
@@ -290,7 +307,8 @@ def _claim_document_bucket(source_filter, atom, claim):
     if source_filter is None:
         return "unknown", ()
     facets = [
-        facet for facet in getattr(source_filter, "facets", ())
+        facet
+        for facet in getattr(source_filter, "facets", ())
         if facet.subquestion_id == atom.subquestion_id
         and _safe(facet.text) == _safe(atom.request_quote)
     ]
@@ -301,7 +319,8 @@ def _claim_document_bucket(source_filter, atom, claim):
     buckets = set()
     for evidence_id in claim.evidence_ids:
         matches = [
-            decision for decision in getattr(source_filter, "decisions", ())
+            decision
+            for decision in getattr(source_filter, "decisions", ())
             if decision.facet_id == facet_id and decision.evidence_id == evidence_id
         ]
         if len(matches) != 1 or matches[0].eligible is not True:
@@ -334,7 +353,9 @@ def _document_sections(plan, accepted, by_index, groups, source_filter):
             bucket, decisions = "unknown", ()
         else:
             bucket, decisions = _claim_document_bucket(
-                source_filter, next(iter(unique_atoms.values())), claim,
+                source_filter,
+                next(iter(unique_atoms.values())),
+                claim,
             )
         sections[bucket].append(line)
         for decision in decisions:
@@ -373,12 +394,21 @@ def _facet_gap_lines(plan, coverage_rows):
         if not quote:
             continue
         requirement = by_requirement.get(atom.subquestion_id)
-        details = requirement.get("r15_atoms", []) if requirement and atom.subquestion_id not in duplicate_requirements else []
-        matches = [row for row in details if isinstance(row, dict) and row.get("atom_id") == atom.id] if isinstance(details, list) else []
+        details = (
+            requirement.get("r15_atoms", [])
+            if requirement and atom.subquestion_id not in duplicate_requirements
+            else []
+        )
+        matches = (
+            [row for row in details if isinstance(row, dict) and row.get("atom_id") == atom.id]
+            if isinstance(details, list)
+            else []
+        )
         detail = matches[0] if len(matches) == 1 else None
         status = (
             detail.get("status")
-            if detail is not None and _safe(detail.get("request_quote")) == quote
+            if detail is not None
+            and _safe(detail.get("request_quote")) == quote
             and detail.get("status") in {"complete", "partial", "unanswered"}
             else "unknown"
         )
@@ -389,11 +419,15 @@ def _facet_gap_lines(plan, coverage_rows):
             continue
         seen.add(key)
         if status == "partial":
-            lines.append(f"부분 확인: “{quote}” — 관련 설명은 제공했지만 이 세부 요청 전체를 뒷받침하는 근거는 아직 부족합니다.")
+            lines.append(
+                f"부분 확인: “{quote}” — 관련 설명은 제공했지만 이 세부 요청 전체를 뒷받침하는 근거는 아직 부족합니다."
+            )
         elif status == "unanswered":
             lines.append(f"미확인: “{quote}” — 승인된 근거가 없어 답변을 확정하지 않았습니다.")
         else:
-            lines.append(f"미확인: “{quote}” — 세부 검증 결과가 누락되거나 요청과 일치하지 않아 충족 여부를 확인하지 못했습니다.")
+            lines.append(
+                f"미확인: “{quote}” — 세부 검증 결과가 누락되거나 요청과 일치하지 않아 충족 여부를 확인하지 못했습니다."
+            )
     return lines
 
 
@@ -408,12 +442,21 @@ def _current_user_context(request, state) -> str:
     for record in state.request_records:
         if record.status == "active" and record.turn == state.revision:
             clause = _grounded_clause(request.question, record.quote)
-            if clause and _COMMIT.search(clause) and not _is_question(clause) and not _UNCERTAIN.search(clause):
+            if (
+                clause
+                and _COMMIT.search(clause)
+                and not _is_question(clause)
+                and not _UNCERTAIN.search(clause)
+            ):
                 quotes.append(clause)
     unique = list(dict.fromkeys(quotes))
     if not unique:
         return ""
-    return "말씀하신 이번 상담 전제: " + " / ".join(f"“{quote}”" for quote in unique[:3]) + " (사용자 진술이며 현장 확인이나 시공 승인은 아닙니다.)"
+    return (
+        "말씀하신 이번 상담 전제: "
+        + " / ".join(f"“{quote}”" for quote in unique[:3])
+        + " (사용자 진술이며 현장 확인이나 시공 승인은 아닙니다.)"
+    )
 
 
 def _append_gaps(lines: list[str], plan, coverage_rows) -> None:
@@ -423,7 +466,9 @@ def _append_gaps(lines: list[str], plan, coverage_rows) -> None:
         lines.extend(gaps)
 
 
-def _append_common_notices(lines: list[str], request, plan, state, accepted, output, *, include_missing=True) -> None:
+def _append_common_notices(
+    lines: list[str], request, plan, state, accepted, output, *, include_missing=True
+) -> None:
     if any(r.status == "cancelled" and r.turn == state.revision for r in state.request_records):
         lines.insert(0, "말씀하신 작업 취소를 이번 상담 범위에 반영했어요.")
     if accepted.missing and include_missing:
@@ -449,10 +494,14 @@ def _neutral_comparison_answer(request, plan, state, accepted, output, coverage_
     groups = {g["atom_id"]: g for g in _facet_groups(plan, coverage_rows, by_index)}
     if set(groups) != {a.id for a in alternatives}:
         return None
-    ordered = list(dict.fromkeys(
-        index for atom in alternatives for index in groups[atom.id]["claim_indices"]
-        if index in by_index
-    ))
+    ordered = list(
+        dict.fromkeys(
+            index
+            for atom in alternatives
+            for index in groups[atom.id]["claim_indices"]
+            if index in by_index
+        )
+    )
     if set(ordered) != set(by_index):
         return None
     lines = []
@@ -461,7 +510,8 @@ def _neutral_comparison_answer(request, plan, state, accepted, output, coverage_
         lines.extend("- " + by_index[index] for index in ordered)
     if accepted.missing:
         incomplete = [
-            _safe(atom.request_quote) for atom in alternatives
+            _safe(atom.request_quote)
+            for atom in alternatives
             if groups[atom.id]["status"] != "complete"
         ]
         if incomplete:
@@ -504,7 +554,9 @@ def _record_display(output, accepted, lines, by_index):
     output.display_order = order
 
 
-def assemble(request, plan, state, accepted, output, coverage_rows, source_filter=None, final_use=None) -> str:
+def assemble(
+    request, plan, state, accepted, output, coverage_rows, source_filter=None, final_use=None
+) -> str:
     """Format accepted claims by intent while preserving citations and state.
 
     The function returns answer text only. It never changes claims, sources,
@@ -512,7 +564,9 @@ def assemble(request, plan, state, accepted, output, coverage_rows, source_filte
     """
     if output.trace.api_failed:
         return output.answer
-    if source_filter is not None and not r27_sources.is_verified_source_filter_result(source_filter):
+    if source_filter is not None and not r27_sources.is_verified_source_filter_result(
+        source_filter
+    ):
         raise TypeError("R27 answer assembly requires an issued, unchanged SourceFilterResult")
     if source_filter is not None:
         if final_use is None:
@@ -520,11 +574,9 @@ def assemble(request, plan, state, accepted, output, coverage_rows, source_filte
         expected = final_use.accepted
         if getattr(final_use, "fatal", True) and expected.claims:
             raise TypeError("Fatal FinalUseResult cannot carry final claims")
-        if (
-            list(getattr(accepted, "accepted_indices", ())) != list(expected.accepted_indices)
-            or [claim.model_dump(mode="json") for claim in getattr(accepted, "claims", ())]
-            != [claim.model_dump(mode="json") for claim in expected.claims]
-        ):
+        if list(getattr(accepted, "accepted_indices", ())) != list(expected.accepted_indices) or [
+            claim.model_dump(mode="json") for claim in getattr(accepted, "claims", ())
+        ] != [claim.model_dump(mode="json") for claim in expected.claims]:
             raise TypeError("R27 answer assembly received claims outside FinalUseResult")
         accepted = expected
         coverage_rows = final_use.coverage_rows
@@ -537,7 +589,12 @@ def assemble(request, plan, state, accepted, output, coverage_rows, source_filte
         coverage_rows = final_use.coverage_rows
     if final_use is not None and not final_use.fatal:
         comparison = _neutral_comparison_answer(
-            request, plan, state, accepted, output, coverage_rows,
+            request,
+            plan,
+            state,
+            accepted,
+            output,
+            coverage_rows,
         )
         if comparison is not None:
             return comparison
@@ -587,7 +644,10 @@ def assemble(request, plan, state, accepted, output, coverage_rows, source_filte
     elif kind == "documents":
         sections, notes = _document_sections(plan, accepted, by_index, groups, source_filter)
         labels = (
-            ("mandatory", "법적 제출 의무로 확인된 자료 (법정 대상·의무 주체·제출 상대 범위에 한함)"),
+            (
+                "mandatory",
+                "법적 제출 의무로 확인된 자료 (법정 대상·의무 주체·제출 상대 범위에 한함)",
+            ),
             ("recommended", "품질 확인을 위해 권장되는 자료 (법정 의무 아님)"),
             ("official_scope", "공식 기관 점검 범위 참고 (소비자 제출 의무 아님)"),
             ("unknown", "법적 분류가 확인되지 않은 자료 (필수 제출로 단정하지 않음)"),

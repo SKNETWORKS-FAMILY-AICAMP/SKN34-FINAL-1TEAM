@@ -3,6 +3,7 @@
 Technical text stays tied to one canonical whole span. Conservative scope is
 composed before independent review and never substitutes for technical proof.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,8 +14,17 @@ from dataclasses import dataclass
 from pydantic import Field, ValidationError
 
 from . import (
-    generation, r17_generation, r17_review, r18_generation, r19_generation,
-    r21_validation, r23_generation, r23_review, r24_generation, r25_scope, validation,
+    generation,
+    r17_generation,
+    r17_review,
+    r18_generation,
+    r19_generation,
+    r21_validation,
+    r23_generation,
+    r23_review,
+    r24_generation,
+    r25_scope,
+    validation,
 )
 from .schemas import Claim, GenerationDraft, StrictModel
 
@@ -54,9 +64,7 @@ _COMPARATIVE = re.compile(
 _GENERIC_SCOPE = (
     "자료의 일반적인 설명에 한정하며, 실제 현장 적용 여부는 현장 조건을 확인한 뒤 판단해야 합니다."
 )
-_PROFILE_SCOPE = re.compile(
-    r"대상: [a-z_, ]+; 상담 목적: [a-z_, ]+; 원자료 범위: [a-z_, ]+"
-)
+_PROFILE_SCOPE = re.compile(r"대상: [a-z_, ]+; 상담 목적: [a-z_, ]+; 원자료 범위: [a-z_, ]+")
 _GENERIC_EXCLUSIONS = {
     "검토된 문장 범위만 사용; 원문 인용 허가를 뜻하지 않음",
     "현장 조건·수치·안전 확정으로 확대하지 않음",
@@ -90,7 +98,8 @@ def _generic_original_definition(proposal, match, plan, sub, body):
     return (
         getattr(plan, "question_frame_projection", False)
         and proposal.mode == "grounded_text"
-        and sub is not None and sub.intent == "meaning"
+        and sub is not None
+        and sub.intent == "meaning"
         and not plan.risk_flags
         and not r25_scope._is_overlay(match)
         and item.source_type == "original"
@@ -128,6 +137,7 @@ def _protected(value):
 
 def _prepare_pair(proposal, sid, span, match, plan, by_id, state, request):
     """Recompute exact selection and enforce the existing precheck/condition proof."""
+
     def fail(problem):
         return PreparedPair(span, None, problem)
 
@@ -161,10 +171,12 @@ def _prepare_pair(proposal, sid, span, match, plan, by_id, state, request):
         if (
             proposal.mode == "exact_reviewed"
             and match.evidence.source_type == "reviewed_claim"
-            and sub is not None and sub.intent in {"choose", "meaning", "material"}
+            and sub is not None
+            and sub.intent in {"choose", "meaning", "material"}
             and not r25_scope.scope_requirements(match)
             and _generic_metadata(match)
-            and body == span.text and _COMPARATIVE.search(span.text)
+            and body == span.text
+            and _COMPARATIVE.search(span.text)
         ):
             body = body + " " + _GENERIC_SCOPE
             applicability = r19_generation._literal_scope(body)
@@ -174,8 +186,10 @@ def _prepare_pair(proposal, sid, span, match, plan, by_id, state, request):
             body = body + " " + _GENERIC_SCOPE
             applicability = r19_generation._literal_scope(body)
         elif (
-            proposal.mode == "exact_reviewed" and body == span.text
-            and sub is not None and sub.intent == "meaning"
+            proposal.mode == "exact_reviewed"
+            and body == span.text
+            and sub is not None
+            and sub.intent == "meaning"
             and not r25_scope.scope_requirements(match)
             and _generic_metadata(match)
         ):
@@ -197,19 +211,28 @@ def _prepare_pair(proposal, sid, span, match, plan, by_id, state, request):
     if r25_scope.scope_issue(body, match):
         return fail("canonical_scope_missing")
     claim = Claim(
-        subquestion_id=sid, text=body, evidence_ids=[span.id],
-        applicability=applicability, status="conditional" if conditional else "answered",
+        subquestion_id=sid,
+        text=body,
+        evidence_ids=[span.id],
+        applicability=applicability,
+        status="conditional" if conditional else "answered",
     )
     canonical = claim.model_copy(update={"evidence_ids": [span.evidence_id]})
     problem = r21_validation.claim_issue(
-        canonical, plan, by_id, state, request.question,
-        selected_span_text=span.text, require_review=True,
+        canonical,
+        plan,
+        by_id,
+        state,
+        request.question,
+        selected_span_text=span.text,
+        require_review=True,
     )
     if problem:
         return fail(problem)
-    if conditional and not r17_review.claim_spans(
-        GenerationDraft(claims=[canonical], clarification="")
-    )[1]:
+    if (
+        conditional
+        and not r17_review.claim_spans(GenerationDraft(claims=[canonical], clarification=""))[1]
+    ):
         return fail("condition_proof_unavailable")
     return PreparedPair(span, claim, None)
 
@@ -250,10 +273,13 @@ def answer_messages(request, plan, state, matches):
         for alias in requirement["allowed_evidence_ids"]:
             pair = pairs[sid, alias]
             row = {
-                "requirement_id": sid, "evidence_id": alias,
+                "requirement_id": sid,
+                "evidence_id": alias,
                 "whole_span_id": whole[alias].id,
                 "exact_reviewed_allowed": pair.claim is not None,
-                "dimension_hints": list(r24_generation.dimensions(by_alias[alias]["technical_body"])),
+                "dimension_hints": list(
+                    r24_generation.dimensions(by_alias[alias]["technical_body"])
+                ),
             }
             if pair.claim is not None and pair.claim.text != whole[alias].text:
                 row["exact_reviewed_text"] = pair.claim.text
@@ -301,8 +327,11 @@ def prepare_draft(raw, plan, matches, state, request):
         selected = Counter(p.evidence_id for p in decision.proposals)
         skipped = Counter(p.evidence_id for p in decision.skipped_sources)
         for j, skip in enumerate(decision.skipped_sources):
-            if (skip.evidence_id not in allowed or skipped[skip.evidence_id] != 1
-                    or not 0 < len(skip.reason.strip()) <= MAX_SKIP_REASON):
+            if (
+                skip.evidence_id not in allowed
+                or skipped[skip.evidence_id] != 1
+                or not 0 < len(skip.reason.strip()) <= MAX_SKIP_REASON
+            ):
                 issues.append(f"{prefix}_skip_{j}:invalid_skip")
         for alias in sorted(allowed - set(selected) - set(skipped)):
             issues.append(f"{prefix}:unconsidered_source:{alias}")
@@ -341,4 +370,3 @@ def prepare_draft(raw, plan, matches, state, request):
     if draft is None:
         issues.append("r25_invalid_resolved_draft")
     return result(draft, origins, issues, count, 0)
-

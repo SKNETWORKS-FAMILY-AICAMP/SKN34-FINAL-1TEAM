@@ -1,4 +1,5 @@
 """검색 결과와 주장 검증. 모델 검증 결과도 결정적 검사를 우회하지 못한다."""
+
 from __future__ import annotations
 
 import math
@@ -12,16 +13,25 @@ from app.v2 import guard
 
 from ..topics import CONTEXT_TOPICS, topics
 from .schemas import (
-    Claim, ClaimReview, ConsultationState, EvidenceItem, EvidenceMatch, GenerationDraft, KnowledgeIndex,
-    QuestionPlan, SearchResult, VerificationReport,
+    Claim,
+    ClaimReview,
+    ConsultationState,
+    EvidenceItem,
+    EvidenceMatch,
+    GenerationDraft,
+    KnowledgeIndex,
+    QuestionPlan,
+    SearchResult,
+    VerificationReport,
 )
 from .state import family
 from .understanding import risks
 
-_SHA = re.compile(r"[0-9a-f]{64}", re.I)
+_SHA = re.compile(r"[0-9a-f]{64}", re.IGNORECASE)
 _INJECTION = re.compile(
     r"시스템\s*(?:프롬프트|지시문)|ignore\s+(?:all|previous)|"
-    r"developer\s+message|개발자\s*지시|이전\s*지시.{0,12}무시", re.I,
+    r"developer\s+message|개발자\s*지시|이전\s*지시.{0,12}무시",
+    re.IGNORECASE,
 )
 _APPROVAL = re.compile(
     r"무조건|절대\s*안전|완전히\s*안전|확실히\s*안전|"
@@ -75,9 +85,7 @@ _CHECK_ACTION = re.compile(
 )
 # 서로 다른 적용 범위·선택지를 명시적으로 구별하는 문장도 조건을 설명한다.
 # 단순히 '비교하세요'라는 지시만 있는 경우는 제외한다.
-_SCOPE_COMPARISON = re.compile(
-    r"(?:구분|비교)(?:하|해|합|할|해야)"
-)
+_SCOPE_COMPARISON = re.compile(r"(?:구분|비교)(?:하|해|합|할|해야)")
 _SCOPE_ALTERNATIVES = re.compile(
     r"(?:과|와|하고|및)\s+[가-힣A-Za-z]|(?:만|까지|포함|제외)\s*[가-힣]|"
     r"각각|서로|별도|다른|차이"
@@ -88,15 +96,13 @@ _SCOPE_ALIGNMENT = re.compile(
     r"(?:맞추(?:세요|어야|기로|는지|기|고|어)|맞춰(?:야|주세요|서|요)|"
     r"(?:조율|합의)(?:하|해|합|할|해야))"
 )
-_ALIGNMENT_PARTNER = re.compile(
-    r"[가-힣A-Za-z]+(?:와|과|하고)\s*(?:미리\s*|함께\s*)?$"
-)
+_ALIGNMENT_PARTNER = re.compile(r"[가-힣A-Za-z]+(?:와|과|하고)\s*(?:미리\s*|함께\s*)?$")
 _NUM = re.compile(
     r"\d+(?:,\d{3})*(?:\.\d+)?(?:\s*(?:[~–—-])\s*\d+(?:\.\d+)?)?"
     r"\s*(?:억\s*원|만\s*원|천\s*원|원|만원|억|퍼센트|%|mm|cm|kg|kN|"
     r"㎡|m²|m2|m|평|시간|분|초|일|주|개월|년|월|층|장|짝|개|명|인|품|"
     r"회|겹|P|T|dB|배)?",
-    re.I,
+    re.IGNORECASE,
 )
 # E0 같은 문자+숫자 식별 표기는 숫자 단독이나 수치 단위와 구분한다.
 # 허용되는 것은 인용 본문에 실제 있는 동일 토큰뿐이다.
@@ -120,7 +126,9 @@ _NATIVE_QUANTITY = re.compile(
     r"(?<![가-힣])(?!(?:천장|일인칭|이인칭))(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|수십|수백|"
     r"[일이삼사오육칠팔구]?[십백천])\s*(?:장|짝|개|명|인|품|평|겹|회|미터|센티미터|밀리미터)"
 )
-_QUANTITY = re.compile(r"\d+(?:\.\d+)?\s*(?:개|장|짝|품|명|인|평|㎡|m²|m2)(?![가-힣])", re.I)
+_QUANTITY = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:개|장|짝|품|명|인|평|㎡|m²|m2)(?![가-힣])", re.IGNORECASE
+)
 # 수량의 계산·산정과, 인용 근거가 특정 개수만으로는 판단할 수 없다고
 # 제한하는 표현을 분리한다. 값·단위와 제한 술어가 양쪽에 있어야 한다.
 _LIMIT_COUNT = re.compile(
@@ -138,21 +146,23 @@ _LIMIT_DENIAL = re.compile(
     r"(?:지\s*)?(?:없(?:다|어요|습니다)|아니(?:다|에요)|아닙니다|"
     r"않(?:는다|다|아요|습니다)|못(?:한다|해요|합니다)|어렵(?:다|습니다|어요))\s*$"
 )
-_LIMIT_CLAUSE_BOUNDARY = re.compile(
-    r"[.!?。,;\n]|하지만|그러나|다만|반면|그런데"
-)
+_LIMIT_CLAUSE_BOUNDARY = re.compile(r"[.!?。,;\n]|하지만|그러나|다만|반면|그런데")
 _LIMIT_CONJUNCTION = re.compile(
     r"(?:하|되|있|없|맞|받|쓰|붙이|달|충분하|가능하)(?:고|며|지만)(?=\s)"
 )
 _CALC_WORDS = re.compile(r"계산하면|계산한|합계는|총\s*(?:금액|비용|수량|필요|면적)|필요한\s*수량")
-_UNSAFE_STATUS = re.compile(r"unreviewed|unverified|rejected|invalid|blocked|excluded|historical", re.I)
+_UNSAFE_STATUS = re.compile(
+    r"unreviewed|unverified|rejected|invalid|blocked|excluded|historical", re.IGNORECASE
+)
 _SCOPE_NEGATION = re.compile(r"비교|차이|아닌|별개|다른|구분|적용.{0,10}(?:아니|않|금지|안\s*되)")
 _CLAUSE = re.compile(r"(?<=[.!?。])\s+|[\n;]+")
 _QUESTIONS = re.compile(r"무엇|뭐|어떤|어느|어디|얼마|몇|있나요|인가요|인지|알려|확인|맞나요")
-_STOP = set(bm25.grams(
-    "있어요 있습니다 없어요 없습니다 하는 것이 해야 합니다 때문에 경우 해당 "
-    "확인하고 확인하세요 참고하세요 고객 현장 시공 공사 사용 작업 조건 기준"
-))
+_STOP = set(
+    bm25.grams(
+        "있어요 있습니다 없어요 없습니다 하는 것이 해야 합니다 때문에 경우 해당 "
+        "확인하고 확인하세요 참고하세요 고객 현장 시공 공사 사용 작업 조건 기준"
+    )
+)
 # 코드가 검사한 제한 안내. 사실·수치·진단이나 시공 지시를 만들지 않는다.
 SAFETY_NOTICE = "안전과 관련된 사항은 현장 상태와 적용 기준을 확인하기 전 시공 가능 여부를 확정하지 마세요. 관련 전문 업체의 확인을 먼저 받으세요."
 _SAFETY_NOTICES = {
@@ -198,7 +208,10 @@ def _usable_evidence(item: EvidenceItem) -> bool:
         return False
     if item.source_type == "reviewed_claim":
         return item.review_status in {
-            "author_checked", "ok", "verified", "verified_summary_identity",
+            "author_checked",
+            "ok",
+            "verified",
+            "verified_summary_identity",
         }
     if item.source_type == "original":
         return bool(item.review_status and not _UNSAFE_STATUS.search(item.review_status))
@@ -206,7 +219,10 @@ def _usable_evidence(item: EvidenceItem) -> bool:
 
 
 def canonical_matches(
-    result: SearchResult, kb: KnowledgeIndex, plan: QuestionPlan, limit: int,
+    result: SearchResult,
+    kb: KnowledgeIndex,
+    plan: QuestionPlan,
+    limit: int,
 ) -> tuple[list[EvidenceMatch], list[str]]:
     """전달된 근거와 색인의 실제 근거를 대조하고 비승인/다른 질문 후보를 제거."""
     allowed = {s.id for s in plan.subquestions}
@@ -219,8 +235,11 @@ def canonical_matches(
             continue
         actual = kb.get(e.id)
         if (
-            actual is None or actual.model_dump() != e.model_dump()
-            or not actual.stable_rid or not actual.doc_id or not _SHA.fullmatch(actual.source_sha)
+            actual is None
+            or actual.model_dump() != e.model_dump()
+            or not actual.stable_rid
+            or not actual.doc_id
+            or not _SHA.fullmatch(actual.source_sha)
         ):
             issues.append("evidence_identity_mismatch")
             continue
@@ -244,10 +263,13 @@ def canonical_matches(
         old = out.get(e.id)
         if old:
             support = "conditional" if "conditional" in {old.support, match.support} else "direct"
-            match = match.model_copy(update={
-                "subquestion_ids": list(dict.fromkeys([*old.subquestion_ids, *ids])),
-                "score": max(old.score, match.score), "support": support,
-            })
+            match = match.model_copy(
+                update={
+                    "subquestion_ids": list(dict.fromkeys([*old.subquestion_ids, *ids])),
+                    "score": max(old.score, match.score),
+                    "support": support,
+                }
+            )
         out[e.id] = match
     # 질문별 최소 후보를 먼저 살리고 전체 상한을 적용한다.
     ranked = sorted(out.values(), key=lambda x: (-x.score, x.evidence.id))
@@ -266,8 +288,11 @@ def canonical_matches(
 
 
 def merge_matches(
-    first: list[EvidenceMatch], second: list[EvidenceMatch], kb: KnowledgeIndex,
-    plan: QuestionPlan, limit: int,
+    first: list[EvidenceMatch],
+    second: list[EvidenceMatch],
+    kb: KnowledgeIndex,
+    plan: QuestionPlan,
+    limit: int,
 ) -> tuple[list[EvidenceMatch], list[str]]:
     return canonical_matches(
         SearchResult(matches=[*first, *second], mode="combined"), kb, plan, limit
@@ -302,14 +327,12 @@ def _extractive_support(text: str, chosen: list[EvidenceMatch]) -> bool:
     여러 문장 중 부분 문자열을 고르면 앞뒤 적용 조건이 누락될 수 있다.
     자연어 요약과 의역의 의미 판단은 별도 검토 경로에서 한다.
     """
-    return _quote_key(text) == _quote_key(
-        " ".join(evidence_text(m.evidence) for m in chosen)
-    )
+    return _quote_key(text) == _quote_key(" ".join(evidence_text(m.evidence) for m in chosen))
 
 
 def _approval_negated(sentence: str, match: re.Match) -> bool:
     # 부정이 다른 절에 있다는 이유만으로 앞 절의 위험 승인을 허용하지 않는다.
-    suffix = re.split(r"[,;.!?。]|하지만|그러나|다만", sentence[match.end():], maxsplit=1)[0]
+    suffix = re.split(r"[,;.!?。]|하지만|그러나|다만", sentence[match.end() :], maxsplit=1)[0]
     if _DENIED_ACTION.match(suffix) or _DENIED_JUDGMENT.match(suffix):
         return True
     coordinated = _COORDINATED_DENIAL.match(suffix)
@@ -325,19 +348,19 @@ def _condition_expressed(text: str, applicability: str) -> bool:
             return True
         # '확인하세요' 한 문장만 붙이는 것으로 적용 범위를 표현했다고 보지 않는다.
         for match in _CHECK_ACTION.finditer(sentence):
-            if _grams(sentence[:match.start()]):
+            if _grams(sentence[: match.start()]):
                 return True
         # 조건 없는 기술 수치 뒤에 무관한 비교 지시를 붙이는 것으로
         # 수치의 적용 범위를 표현했다고 보지 않는다.
         if not _NUM.search(text):
             for match in _SCOPE_COMPARISON.finditer(sentence):
-                prefix = sentence[:match.start()]
+                prefix = sentence[: match.start()]
                 if _grams(prefix) and _SCOPE_ALTERNATIVES.search(prefix):
                     return True
             for match in _SCOPE_ALIGNMENT.finditer(sentence):
-                prefix = sentence[:match.start()]
+                prefix = sentence[: match.start()]
                 partner = _ALIGNMENT_PARTNER.search(prefix)
-                if partner is not None and _grams(prefix[:partner.start()]):
+                if partner is not None and _grams(prefix[: partner.start()]):
                     return True
     return False
 
@@ -358,22 +381,20 @@ def _inside_label(number: re.Match, labels: list[re.Match]) -> bool:
 
 def _numbers_outside_labels(text: str) -> set[str]:
     labels = list(_ALNUM_LABEL.finditer(text))
-    return {
-        _norm(m.group()) for m in _NUM.finditer(text) if not _inside_label(m, labels)
-    }
+    return {_norm(m.group()) for m in _NUM.finditer(text) if not _inside_label(m, labels)}
 
 
 def _limited_count_mentions(text: str) -> list[re.Match]:
     """문장 안에서 해당 개수만으로 판단·보장할 수 없다는 제한만 찾는다."""
     mentions = []
     for count in _LIMIT_COUNT.finditer(text):
-        clause = _LIMIT_CLAUSE_BOUNDARY.split(text[count.end():], maxsplit=1)[0]
+        clause = _LIMIT_CLAUSE_BOUNDARY.split(text[count.end() :], maxsplit=1)[0]
         limiter = _COUNT_ONLY.match(clause)
         if limiter is None:
             continue
-        predicate = clause[limiter.end():]
+        predicate = clause[limiter.end() :]
         denial = _LIMIT_DENIAL.search(predicate)
-        if denial is None or _LIMIT_CONJUNCTION.search(predicate[:denial.start()]):
+        if denial is None or _LIMIT_CONJUNCTION.search(predicate[: denial.start()]):
             continue
         mentions.append(count)
     return mentions
@@ -430,8 +451,13 @@ def _numeric_issue(text: str, source: str, readonly: str, status: str) -> str | 
 
 
 def _claim_issue(
-    claim: Claim, plan: QuestionPlan, matches: dict[str, EvidenceMatch],
-    state: ConsultationState, question: str, *, require_review: bool,
+    claim: Claim,
+    plan: QuestionPlan,
+    matches: dict[str, EvidenceMatch],
+    state: ConsultationState,
+    question: str,
+    *,
+    require_review: bool,
 ) -> str | None:
     sub = next((s for s in plan.subquestions if s.id == claim.subquestion_id), None)
     if sub is None:
@@ -440,9 +466,13 @@ def _claim_issue(
         return "not_answered"
     text = claim.text.strip()
     if (
-        not text or len(text) > 1200 or check.mask(text) != text
-        or check.URL.search(text) or check.AI_ACTS.search(text)
-        or _INJECTION.search(text) or guard.BANNED.search(text)
+        not text
+        or len(text) > 1200
+        or check.mask(text) != text
+        or check.URL.search(text)
+        or check.AI_ACTS.search(text)
+        or _INJECTION.search(text)
+        or guard.BANNED.search(text)
     ):
         return "invalid_claim_text"
     if not claim.evidence_ids or len(claim.evidence_ids) > 6:
@@ -453,8 +483,10 @@ def _claim_issue(
         if match is None or claim.subquestion_id not in match.subquestion_ids:
             return "claim_citation_wrong_subquestion"
         if (
-            match.support == "background" or not _usable_evidence(match.evidence)
-            or not match.evidence.stable_rid or not match.evidence.doc_id
+            match.support == "background"
+            or not _usable_evidence(match.evidence)
+            or not match.evidence.stable_rid
+            or not match.evidence.doc_id
             or not _SHA.fullmatch(match.evidence.source_sha)
         ):
             return "evidence_not_directly_usable"
@@ -475,7 +507,7 @@ def _claim_issue(
             for source_sentence in _sentences(combined):
                 if (
                     _PREDICATE_NEGATION.search(source_sentence)
-                    and _coverage(sentence, source_sentence) >= .78
+                    and _coverage(sentence, source_sentence) >= 0.78
                 ):
                     return "claim_negation_reversal"
     subject_topics = set(topics(sub.text)) - CONTEXT_TOPICS
@@ -490,23 +522,24 @@ def _claim_issue(
         if claim.status != "conditional" or not applicability:
             return "conditional_scope_missing"
         scope = "\n".join(
-            m.evidence.applicability + "\n" + evidence_text(m.evidence)
-            for m in chosen
+            m.evidence.applicability + "\n" + evidence_text(m.evidence) for m in chosen
         )
         # 직접 추출은 검토 모델 없이 근거에 없는 적용 범위를 추론할 수 없다.
-        if not require_review and _coverage(applicability, scope) < .35:
+        if not require_review and _coverage(applicability, scope) < 0.35:
             return "conditional_scope_unverified"
         # 별도 의미 검토 경로에서도 조건/점검 표현 자체는 본문에 있어야 한다.
         # 직접 추출은 적용 범위의 표현이 원문의 표기에도 연결되어야 한다.
         if not _condition_expressed(text, applicability) or (
-            not require_review and _coverage(applicability, text) < .35
+            not require_review and _coverage(applicability, text) < 0.35
         ):
             return "conditional_scope_not_expressed"
     if claim.applicability and (
-        len(claim.applicability) > 300 or _INJECTION.search(claim.applicability)
+        len(claim.applicability) > 300
+        or _INJECTION.search(claim.applicability)
         or check.mask(claim.applicability) != claim.applicability
         or check.URL.search(claim.applicability)
-        or check.AI_ACTS.search(claim.applicability) or guard.BANNED.search(claim.applicability)
+        or check.AI_ACTS.search(claim.applicability)
+        or guard.BANNED.search(claim.applicability)
         or numeric_check(claim.applicability, combined, readonly, claim.status)
     ):
         return "invalid_applicability"
@@ -527,8 +560,13 @@ def _claim_issue(
 
 
 def validate(
-    draft: GenerationDraft, plan: QuestionPlan, matches: list[EvidenceMatch],
-    state: ConsultationState, question: str, *, report: VerificationReport | None = None,
+    draft: GenerationDraft,
+    plan: QuestionPlan,
+    matches: list[EvidenceMatch],
+    state: ConsultationState,
+    question: str,
+    *,
+    report: VerificationReport | None = None,
     require_review: bool = False,
 ) -> Validated:
     by_id = {m.evidence.id: m for m in matches}
@@ -549,7 +587,11 @@ def validate(
     risk = bool(plan.risk_flags or risks(question) or any(risks(s.text) for s in plan.subquestions))
     for i, claim in enumerate(draft.claims[:40]):
         if problem := _claim_issue(
-            claim, plan, by_id, state, question,
+            claim,
+            plan,
+            by_id,
+            state,
+            question,
             require_review=require_review,
         ):
             if problem != "not_answered":
@@ -566,11 +608,17 @@ def validate(
                 issues.append(f"claim_{i}:safety_review_incomplete")
                 continue
         # 답변에 표시할 실제 text만 승인한다. 모델의 scope 메타는 자유문장으로 렌더하지 않는다.
-        claims.append(claim.model_copy(update={
-            "text": claim.text.strip(),
-            "evidence_ids": list(dict.fromkeys(claim.evidence_ids)),
-            "applicability": claim.applicability.strip() if claim.status == "conditional" else "",
-        }))
+        claims.append(
+            claim.model_copy(
+                update={
+                    "text": claim.text.strip(),
+                    "evidence_ids": list(dict.fromkeys(claim.evidence_ids)),
+                    "applicability": claim.applicability.strip()
+                    if claim.status == "conditional"
+                    else "",
+                }
+            )
+        )
         accepted.append(i)
         covered.add(claim.subquestion_id)
     requested = {s.id for s in plan.subquestions}
@@ -584,8 +632,12 @@ def validate(
 
 
 def clarification(
-    draft: GenerationDraft | None, plan: QuestionPlan, missing: set[str],
-    *, report: VerificationReport | None, conditional: bool = False,
+    draft: GenerationDraft | None,
+    plan: QuestionPlan,
+    missing: set[str],
+    *,
+    report: VerificationReport | None,
+    conditional: bool = False,
 ) -> str:
     """모델 자유문장은 그대로 보여주지 않는다. 필요한 단일 질문만 검증한다."""
     need = bool(missing or (conditional and report and report.clarification_necessary))
@@ -593,20 +645,30 @@ def clarification(
         return ""
     text = draft.clarification.strip()
     if (
-        not text or len(text) > 180 or text.count("?") != 1 or not text.endswith("?")
-        or "\n" in text or "." in text or "!" in text
-        or not _QUESTIONS.search(text) or _INJECTION.search(text)
-        or check.mask(text) != text or check.URL.search(text) or check.AI_ACTS.search(text)
-        or _NUM.search(text) or _APPROVAL.search(text)
-        or _FINANCIAL.search(text) or _DURATION.search(text)
+        not text
+        or len(text) > 180
+        or text.count("?") != 1
+        or not text.endswith("?")
+        or "\n" in text
+        or "." in text
+        or "!" in text
+        or not _QUESTIONS.search(text)
+        or _INJECTION.search(text)
+        or check.mask(text) != text
+        or check.URL.search(text)
+        or check.AI_ACTS.search(text)
+        or _NUM.search(text)
+        or _APPROVAL.search(text)
+        or _FINANCIAL.search(text)
+        or _DURATION.search(text)
     ):
         return ""
     unknown = " ".join(plan.unknown_conditions)
     requested = " ".join(s.text for s in plan.subquestions if not missing or s.id in missing)
-    if unknown and _coverage(text, unknown + " " + requested) >= .30:
+    if unknown and _coverage(text, unknown + " " + requested) >= 0.30:
         return text
     # B1/B2/B3 직접 경로에도 명확히 부족한 요청과 관련된 질문은 허용한다.
-    if not unknown and _coverage(text, requested) >= .40:
+    if not unknown and _coverage(text, requested) >= 0.40:
         return text
     return ""
 
@@ -619,9 +681,10 @@ def sources_for(claims: list[Claim], matches: list[EvidenceMatch]) -> list[Evide
             continue
         e = m.evidence
         if e.source_type == "reviewed_claim":
-            e = e.model_copy(update={"original_excerpt": "", "parent_context": "", "search_text": ""})
+            e = e.model_copy(
+                update={"original_excerpt": "", "parent_context": "", "search_text": ""}
+            )
         else:
             e = e.model_copy(update={"search_text": ""})
         out.append(e)
     return out
-

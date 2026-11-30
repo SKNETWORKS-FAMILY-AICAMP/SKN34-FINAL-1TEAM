@@ -4,12 +4,13 @@ Role tags are retrieval/generation hints, never proof or an eligibility decision
 No source is promoted, and no reserve statement bypasses the unchanged R15/R17
 citation, condition, semantic-review, numeric or safety boundaries.
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import re
 import unicodedata
+from dataclasses import dataclass
 
 from . import generation, r17_generation, r17_review, validation
 from .schemas import Claim, GenerationDraft
@@ -60,9 +61,14 @@ def roles(text: str) -> tuple[str, ...]:
 
 def expected_roles(sub) -> tuple[str, ...]:
     # Explicit request cues supplement the high-level intent, not the factual plan.
-    explicit = tuple(r for r in roles(sub.text)
-                     if r in ("difference", "documentation", "cost_scope", "cause", "inspection"))
-    return tuple(dict.fromkeys([*_INTENT_ROLES.get(sub.intent, ("inspection", "condition")), *explicit]))
+    explicit = tuple(
+        r
+        for r in roles(sub.text)
+        if r in ("difference", "documentation", "cost_scope", "cause", "inspection")
+    )
+    return tuple(
+        dict.fromkeys([*_INTENT_ROLES.get(sub.intent, ("inspection", "condition")), *explicit])
+    )
 
 
 def inventory(plan, matches, spans):
@@ -82,21 +88,27 @@ def inventory(plan, matches, spans):
                 tagged = tuple(r for r in roles(span.text) if r in expected)
                 available.append({"span_id": span.id, "role_hints": list(tagged)})
             rows.append({"support": m.support, "spans": available})
-        result.append({
-            "requirement_id": sub.id, "request_quote": sub.request_quote,
-            "answer_dimensions": list(expected),
-            "available_source_spans": rows,
-        })
+        result.append(
+            {
+                "requirement_id": sub.id,
+                "request_quote": sub.request_quote,
+                "answer_dimensions": list(expected),
+                "available_source_spans": rows,
+            }
+        )
     return result
 
 
 def answer_messages(request, plan, state, matches):
     spans = r17_generation.source_spans(plan, matches)
-    return generation.messages("answer_r18", {
-        **r17_generation.context_payload(request, plan, state),
-        "evidence": r17_generation.evidence_payload(plan, matches, spans),
-        "request_inventory": inventory(plan, matches, spans),
-    })
+    return generation.messages(
+        "answer_r18",
+        {
+            **r17_generation.context_payload(request, plan, state),
+            "evidence": r17_generation.evidence_payload(plan, matches, spans),
+            "request_inventory": inventory(plan, matches, spans),
+        },
+    )
 
 
 def _text_key(text):
@@ -108,7 +120,7 @@ def _condition_from_body(body):
         part = match.group().strip(" ,·:;")
         # The limitation '-만으로' is meaningful only in the same negative clause.
         if part.endswith("만으로"):
-            tail = re.split(r"[.!?。！？\n;]", body[match.end():], maxsplit=1)[0]
+            tail = re.split(r"[.!?。！？\n;]", body[match.end() :], maxsplit=1)[0]
             if not _NEGATION.search(tail):
                 continue
         if 6 <= len(part) <= 140 and part in body:
@@ -150,7 +162,12 @@ def prepare_draft(raw, plan, matches, state, request, *, reserve_limit=_MAX_RESE
                 issues.append(f"r18_precheck_model_{i}:unanswered_citation")
             continue
         problem = validation._claim_issue(
-            canonical, plan, by_id, state, request.question, require_review=True,
+            canonical,
+            plan,
+            by_id,
+            state,
+            request.question,
+            require_review=True,
         )
         if problem:
             issues.append(f"r18_precheck_model_{i}:{problem}")
@@ -178,8 +195,14 @@ def prepare_draft(raw, plan, matches, state, request, *, reserve_limit=_MAX_RESE
         body = validation.evidence_text(m.evidence)
         if m.evidence.source_type != "reviewed_claim" or not 12 <= len(body) <= _MAX_EXACT_BODY:
             continue
-        span = next((s for s in spans.values()
-                     if s.evidence_id == m.evidence.id and s.text == body.strip()), None)
+        span = next(
+            (
+                s
+                for s in spans.values()
+                if s.evidence_id == m.evidence.id and s.text == body.strip()
+            ),
+            None,
+        )
         if span is None:
             continue
         conditional = m.support == "conditional"
@@ -193,11 +216,16 @@ def prepare_draft(raw, plan, matches, state, request, *, reserve_limit=_MAX_RESE
             if key in keys:
                 continue
             candidate = Claim(
-                subquestion_id=sub.id, text=span.text, evidence_ids=[span.id],
-                applicability=qualifier, status="conditional" if conditional else "answered",
+                subquestion_id=sub.id,
+                text=span.text,
+                evidence_ids=[span.id],
+                applicability=qualifier,
+                status="conditional" if conditional else "answered",
             )
             canonical = candidate.model_copy(update={"evidence_ids": [m.evidence.id]})
-            if validation._claim_issue(canonical, plan, by_id, state, request.question, require_review=True):
+            if validation._claim_issue(
+                canonical, plan, by_id, state, request.question, require_review=True
+            ):
                 continue
             tagged = set(roles(span.text)) & set(expected_roles(sub))
             if not tagged:
@@ -210,8 +238,14 @@ def prepare_draft(raw, plan, matches, state, request, *, reserve_limit=_MAX_RESE
         def priority(row):
             rank, sid, eid, _, tagged, _ = row
             missing = tagged - covered_roles[sid]
-            return ((sid, eid) in failed_sources, bool(missing), len(missing),
-                    -sum(c.subquestion_id == sid for c in kept), -rank)
+            return (
+                (sid, eid) in failed_sources,
+                bool(missing),
+                len(missing),
+                -sum(c.subquestion_id == sid for c in kept),
+                -rank,
+            )
+
         rank, sid, eid, candidate, tagged, key = max(candidates, key=priority)
         candidates.remove((rank, sid, eid, candidate, tagged, key))
         if key in keys or (sid, eid) in used:
@@ -220,8 +254,11 @@ def prepare_draft(raw, plan, matches, state, request, *, reserve_limit=_MAX_RESE
         # a quota. At least one dimension must be new or the requirement empty.
         # The full candidate is still useful if an actual model selection
         # failed the existing precheck (e.g. a lost literal condition).
-        if ((sid, eid) not in failed_sources and not tagged - covered_roles[sid]
-                and any(c.subquestion_id == sid for c in kept)):
+        if (
+            (sid, eid) not in failed_sources
+            and not tagged - covered_roles[sid]
+            and any(c.subquestion_id == sid for c in kept)
+        ):
             continue
         kept.append(candidate)
         origins.append("source_reserve:" + candidate.evidence_ids[0])
@@ -230,7 +267,9 @@ def prepare_draft(raw, plan, matches, state, request, *, reserve_limit=_MAX_RESE
         covered_roles[sid].update(tagged)
         reserve_count += 1
     final = r17_generation.resolve_draft(
-        GenerationDraft(claims=kept, clarification=raw.clarification), matches, plan,
+        GenerationDraft(claims=kept, clarification=raw.clarification),
+        matches,
+        plan,
     )
     if final is None:
         return PreparedDraft(None, [], [*issues, "r18_invalid_expanded_draft"], count, 0)
@@ -239,13 +278,20 @@ def prepare_draft(raw, plan, matches, state, request, *, reserve_limit=_MAX_RESE
 
 def review_messages(request, plan, state, matches, prepared, *, safety_notices):
     result = r17_review.verification_messages(
-        request, plan, state, matches, prepared.draft, safety_notices=safety_notices,
+        request,
+        plan,
+        state,
+        matches,
+        prepared.draft,
+        safety_notices=safety_notices,
     )
     payload = json.loads(result[1][1])
     payload["candidate_origins"] = [
         {"claim_index": i, "origin": origin} for i, origin in enumerate(prepared.origins)
     ]
-    payload["request_inventory"] = inventory(plan, matches, r17_generation.source_spans(plan, matches))
+    payload["request_inventory"] = inventory(
+        plan, matches, r17_generation.source_spans(plan, matches)
+    )
     # Independent review does not trust an exact-source proposal as an approval.
     system = result[0][1] + (
         "\n\nR18: source_reserve 후보도 미검토 초안이다. 그대로 옮긴 문장도 질문에 직접 "
@@ -255,4 +301,7 @@ def review_messages(request, plan, state, matches, prepared, *, safety_notices):
         "중복 또는 불필요한 일반 설명은 승인하지 않는다. 다른 주장의 누락만으로 독립적으로 "
         "유효한 기술 명제를 거절하지 않는다."
     )
-    return [("system", system), ("user", json.dumps(generation._mask_data(payload), ensure_ascii=False))]
+    return [
+        ("system", system),
+        ("user", json.dumps(generation._mask_data(payload), ensure_ascii=False)),
+    ]

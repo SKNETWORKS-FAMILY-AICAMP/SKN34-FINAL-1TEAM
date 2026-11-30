@@ -1,11 +1,12 @@
 """R15 비용 제어. 단순 질의와 검증 가능한 회복만 호출한다."""
+
 from __future__ import annotations
 
 import json
 import re
 
 from . import generation, understanding
-from .schemas import ConsultInput, QuestionPlan, GenerationDraft
+from .schemas import ConsultInput, GenerationDraft, QuestionPlan
 from .state import user_subjects
 
 _SIMPLE = re.compile(
@@ -28,17 +29,30 @@ def simple_analysis_free(request: ConsultInput, scoped: ConsultInput, base: Ques
     q = request.question.strip()
     return bool(
         q == scoped.question.strip()
-        and len(q) <= 80 and q.count("?") + q.count("？") <= 1
+        and len(q) <= 80
+        and q.count("?") + q.count("？") <= 1
         and not any(c in q.rstrip("?？") for c in ".!?。？")
-        and _SIMPLE.search(q) and not _COMPLEX.search(q)
-        and not request.history and not request.readonly_facts
+        and _SIMPLE.search(q)
+        and not _COMPLEX.search(q)
+        and not request.history
+        and not request.readonly_facts
         and request.state.revision == 0
-        and not any((request.state.current_subjects, request.state.confirmed_facts,
-                     request.state.constraints, request.state.preferences,
-                     request.state.assumptions, request.state.unresolved,
-                     request.state.pending_question, request.state.active_subquestions,
-                     request.state.relevant_evidence_ids, request.state.request_records))
-        and not base.risk_flags and len(base.subquestions) == 1
+        and not any(
+            (
+                request.state.current_subjects,
+                request.state.confirmed_facts,
+                request.state.constraints,
+                request.state.preferences,
+                request.state.assumptions,
+                request.state.unresolved,
+                request.state.pending_question,
+                request.state.active_subquestions,
+                request.state.relevant_evidence_ids,
+                request.state.request_records,
+            )
+        )
+        and not base.risk_flags
+        and len(base.subquestions) == 1
         and len(set(user_subjects(q))) == 1
         and base.operation in {"meaning", "material"}
         and set(base.intents) <= {"meaning", "material"}
@@ -47,8 +61,10 @@ def simple_analysis_free(request: ConsultInput, scoped: ConsultInput, base: Ques
 
 
 def has_reviewable_claim(draft: GenerationDraft) -> bool:
-    return any(c.status in {"answered", "conditional"} and c.text.strip() and c.evidence_ids
-               for c in draft.claims)
+    return any(
+        c.status in {"answered", "conditional"} and c.text.strip() and c.evidence_ids
+        for c in draft.claims
+    )
 
 
 def repair_messages(messages, rows, targets):
@@ -60,17 +76,25 @@ def repair_messages(messages, rows, targets):
             continue
         for atom in row.get("r15_atoms", []):
             details = [
-                {"kind": d.get("kind"), "status": d.get("status"),
-                 "reason_codes": d.get("reason_codes", [])}
+                {
+                    "kind": d.get("kind"),
+                    "status": d.get("status"),
+                    "reason_codes": d.get("reason_codes", []),
+                }
                 for d in atom.get("important_details", [])
                 if d.get("status") != "complete"
             ]
             if atom.get("status") != "complete" or details:
-                missing.append({
-                    "requirement_id": row["requirement_id"], "atom_id": atom["atom_id"],
-                    "kind": atom["kind"], "request_quote": atom["request_quote"],
-                    "status": atom["status"], "important_details": details,
-                })
+                missing.append(
+                    {
+                        "requirement_id": row["requirement_id"],
+                        "atom_id": atom["atom_id"],
+                        "kind": atom["kind"],
+                        "request_quote": atom["request_quote"],
+                        "status": atom["status"],
+                        "important_details": details,
+                    }
+                )
     data["missing_atoms"] = missing
     return [
         ("system", messages[0][1] + "\n\n" + generation.prompt("answer_r15")),
@@ -82,18 +106,28 @@ def repair_progress(old, new, old_rows, new_rows, targets) -> bool:
     """원자 회복 없는 단순 점수 변동 또는 이미 확인된 세부 사항 손실은 거부."""
     if len(new.claims) <= len(old.claims):
         return False
-    before = {a["atom_id"]: (row["requirement_id"], a)
-              for row in old_rows for a in row.get("r15_atoms", [])}
-    after = {a["atom_id"]: (row["requirement_id"], a)
-             for row in new_rows for a in row.get("r15_atoms", [])}
+    before = {
+        a["atom_id"]: (row["requirement_id"], a)
+        for row in old_rows
+        for a in row.get("r15_atoms", [])
+    }
+    after = {
+        a["atom_id"]: (row["requirement_id"], a)
+        for row in new_rows
+        for a in row.get("r15_atoms", [])
+    }
     if not before or before.keys() != after.keys():
         return False
     improved = False
     # 결합 draft는 기존 승인 주장으로 시작하므로 신규 인덱스는 이 경계 이후다.
-    new_indices = set(new.accepted_indices[len(old.claims):])
+    new_indices = set(new.accepted_indices[len(old.claims) :])
     for aid, (sid, atom) in before.items():
         nsid, nxt = after[aid]
-        if sid != nsid or atom["kind"] != nxt["kind"] or atom["request_quote"] != nxt["request_quote"]:
+        if (
+            sid != nsid
+            or atom["kind"] != nxt["kind"]
+            or atom["request_quote"] != nxt["request_quote"]
+        ):
             return False
         old_status, new_status = _STATUS.get(atom["status"], -1), _STATUS.get(nxt["status"], -1)
         if old_status < 0 or new_status < old_status:
@@ -101,10 +135,12 @@ def repair_progress(old, new, old_rows, new_rows, targets) -> bool:
         linked = new_indices.intersection(nxt.get("accepted_claim_indices", []))
         if sid in targets and linked and new_status > old_status:
             improved = True
-        old_details = {(d.get("kind"), d.get("evidence_id")): d
-                       for d in atom.get("important_details", [])}
-        new_details = {(d.get("kind"), d.get("evidence_id")): d
-                       for d in nxt.get("important_details", [])}
+        old_details = {
+            (d.get("kind"), d.get("evidence_id")): d for d in atom.get("important_details", [])
+        }
+        new_details = {
+            (d.get("kind"), d.get("evidence_id")): d for d in nxt.get("important_details", [])
+        }
         for key, detail in old_details.items():
             other = new_details.get(key)
             status = _STATUS.get(detail.get("status"), -1)
@@ -117,9 +153,10 @@ def repair_progress(old, new, old_rows, new_rows, targets) -> bool:
             next_status = _STATUS.get(other.get("status"), -1)
             if next_status < status:
                 return False
-            if sid in targets and next_status > status and new_indices.intersection(
-                other.get("accepted_claim_indices", [])
+            if (
+                sid in targets
+                and next_status > status
+                and new_indices.intersection(other.get("accepted_claim_indices", []))
             ):
                 improved = True
     return improved
-

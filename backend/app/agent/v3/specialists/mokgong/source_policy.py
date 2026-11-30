@@ -3,6 +3,7 @@
 검색 조각 번호는 활성 자료 구성에 따라 달라진다. 행 키와 본문 해시가
 일치하는 정책만 사용하고 실제 인용 번호는 현재 색인의 번호를 유지한다.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +20,17 @@ from .topics import topics as detect_topics
 
 _RISK_GOALS = frozenset({"safety", "legal", "defect", "price", "period"})
 _BACKGROUND_KINDS = frozenset(
-    {"blog", "community", "platform", "experience", "news", "book", "pumsem", "public_data", "industry"}
+    {
+        "blog",
+        "community",
+        "platform",
+        "experience",
+        "news",
+        "book",
+        "pumsem",
+        "public_data",
+        "industry",
+    }
 )
 _CROSS_TRADE = frozenset({"cross_trade_consult", "cross_trade_summary"})
 _COMMON_TAGS = frozenset({"전체", "공통"})
@@ -67,8 +78,14 @@ def _manifest() -> Manifest:
     """배포된 specialist 자체 파일만 읽는다. 평가·적재 파일은 읽지 않는다."""
     raw = json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))
     if raw["schema_version"] != 1 or raw["fields"] != [
-        "content_sha256", "doc", "source_type", "scope", "raw_extract",
-        "retrieval", "baseline_ref", "duplicate_group",
+        "content_sha256",
+        "doc",
+        "source_type",
+        "scope",
+        "raw_extract",
+        "retrieval",
+        "baseline_ref",
+        "duplicate_group",
     ]:
         raise ValueError("목공 지식 정책 형식이 맞지 않아요")
 
@@ -143,15 +160,15 @@ def _scope_matches(item: bm25.Item, scope: str, question: str, topics: set[str])
         return False
     if rule.required_question_regex and not rule.required_question_regex.search(question):
         return False
-    if scope in _CROSS_TRADE:
-        # 타 공종의 일반 설명은 목공의 실제 접점이 확인될 때만 후보에 둔다.
-        if not topics - CONTEXT_TOPICS or not _relevant(item, topics):
-            return False
-    if scope == _WOOD_SCOPE and re.search(r"철골|금속\s*(?:틀|스터드)", question):
-        # 비교 문의와 달리 철골 시공 문의에서 목조 수치를 검색 근거로 우선하지 않는다.
-        if not re.search(r"비교|차이|중\s*뭐|어느\s*쪽|장단점", question):
-            return False
-    return True
+    # 타 공종의 일반 설명은 목공의 실제 접점이 확인될 때만 후보에 둔다.
+    if scope in _CROSS_TRADE and (not topics - CONTEXT_TOPICS or not _relevant(item, topics)):
+        return False
+    # 비교 문의와 달리 철골 시공 문의에서 목조 수치를 검색 근거로 우선하지 않는다.
+    return not (
+        scope == _WOOD_SCOPE
+        and re.search(r"철골|금속\s*(?:틀|스터드)", question)
+        and not re.search(r"비교|차이|중\s*뭐|어느\s*쪽|장단점", question)
+    )
 
 
 def _fallback_scope(item: bm25.Item) -> str | None:
@@ -233,9 +250,8 @@ def _direct_allowed(item: bm25.Item, question: str, topics: set[str], goal: str)
 
 def extract_allowed(item: bm25.Item, question: str, topics: set[str], goal: str) -> bool:
     """검증된 조건부 근거만 원문/요약 발췌 대상으로 사용한다."""
-    return (
-        extract.display_of(item.doc.kind) != "none"
-        and _direct_allowed(item, question, topics, goal)
+    return extract.display_of(item.doc.kind) != "none" and _direct_allowed(
+        item, question, topics, goal
     )
 
 
@@ -248,4 +264,3 @@ def duplicate_group(item: bm25.Item) -> str | None:
     """정확한 본문 중복 그룹. 같은 질문에서 허용된 후보끼리만 하나로 접는다."""
     row = entry(item)
     return row.duplicate_group if row is not None else None
-

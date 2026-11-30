@@ -1,4 +1,5 @@
 """R17 독립 의미 검토: 실제 선택 ID만 기존 승인 자료로 변환."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -108,39 +109,52 @@ def claim_spans(draft: GenerationDraft) -> tuple[dict[str, ClaimSpan], dict[str,
 
 
 def verification_messages(
-    request: ConsultInput, plan: R15Plan, state: ConsultationState,
-    matches: list[EvidenceMatch], draft: GenerationDraft,
-    *, safety_notices: list[str] | None = None,
+    request: ConsultInput,
+    plan: R15Plan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
+    *,
+    safety_notices: list[str] | None = None,
 ) -> list[tuple[str, str]]:
     valid = r17_generation.resolved_valid(draft, plan, matches)
     spans = r17_generation.source_spans(plan, matches) if valid else {}
     proofs, conditions = claim_spans(draft) if valid else ({}, {})
     rows = []
     if valid:
-        for i, (claim, selected) in enumerate(zip(draft.claims, draft.selected_span_ids, strict=True)):
+        for i, (claim, selected) in enumerate(
+            zip(draft.claims, draft.selected_span_ids, strict=True)
+        ):
             row = claim.model_dump(exclude={"evidence_ids"})
-            row.update({
-                "claim_index": i,
-                "selected_source_span_id": selected,
-                # 전체 본문 T0은 text와 동일하여 복사하지 않는다.
-                "whole_claim_span_id": f"C{i}.T0" if f"C{i}.T0" in proofs else "",
-                "claim_parts": [
-                    {"span_id": p.id, "text": p.text} for p in proofs.values()
-                    if p.claim_index == i and not p.id.endswith(".T0")
-                ],
-                "condition_spans": [
-                    {"span_id": p.id, "text": p.text} for p in conditions.values()
-                    if p.claim_index == i
-                ],
-            })
+            row.update(
+                {
+                    "claim_index": i,
+                    "selected_source_span_id": selected,
+                    # 전체 본문 T0은 text와 동일하여 복사하지 않는다.
+                    "whole_claim_span_id": f"C{i}.T0" if f"C{i}.T0" in proofs else "",
+                    "claim_parts": [
+                        {"span_id": p.id, "text": p.text}
+                        for p in proofs.values()
+                        if p.claim_index == i and not p.id.endswith(".T0")
+                    ],
+                    "condition_spans": [
+                        {"span_id": p.id, "text": p.text}
+                        for p in conditions.values()
+                        if p.claim_index == i
+                    ],
+                }
+            )
             rows.append(row)
-    return generation.messages("verify_r17", {
-        **r17_generation.context_payload(request, plan, state),
-        "draft": rows,
-        "draft_selection_valid": valid,
-        "evidence": r17_generation.evidence_payload(plan, matches, spans),
-        "fixed_safety_notices": safety_notices or [],
-    })
+    return generation.messages(
+        "verify_r17",
+        {
+            **r17_generation.context_payload(request, plan, state),
+            "draft": rows,
+            "draft_selection_valid": valid,
+            "evidence": r17_generation.evidence_payload(plan, matches, spans),
+            "fixed_safety_notices": safety_notices or [],
+        },
+    )
 
 
 def _strict(result: R17Review | None) -> R17Review | None:
@@ -153,8 +167,10 @@ def _strict(result: R17Review | None) -> R17Review | None:
 
 
 def _claim_reviews(
-    draft: r17_generation.R17ResolvedDraft, matches: list[EvidenceMatch],
-    checked: R17Review, source_spans: dict[str, r17_generation.SourceSpan],
+    draft: r17_generation.R17ResolvedDraft,
+    matches: list[EvidenceMatch],
+    checked: R17Review,
+    source_spans: dict[str, r17_generation.SourceSpan],
     conditions: dict[str, ClaimSpan],
 ) -> tuple[list[ClaimReview], list[CitationCheck]] | None:
     indices = [r.claim_index for r in checked.reviews]
@@ -167,8 +183,11 @@ def _claim_reviews(
         i = row.claim_index
         claim = draft.claims[i]
         review = ClaimReview(
-            claim_index=i, supported=row.supported, applicable=row.applicable,
-            safe=row.safe, issue=row.issue,
+            claim_index=i,
+            supported=row.supported,
+            applicable=row.applicable,
+            safe=row.safe,
+            issue=row.issue,
         )
         if row.supported and row.applicable and row.safe:
             span = source_spans.get(row.source_span_id)
@@ -180,11 +199,14 @@ def _claim_reviews(
                 and claim.status in {"answered", "conditional"}
             )
             condition_quote = ""
-            if valid and (claim.status == "conditional" or by_id[span.evidence_id].support == "conditional"):
+            if valid and (
+                claim.status == "conditional" or by_id[span.evidence_id].support == "conditional"
+            ):
                 condition = conditions.get(row.condition_span_id)
                 valid = bool(
                     claim.status == "conditional"
-                    and condition is not None and condition.claim_index == i
+                    and condition is not None
+                    and condition.claim_index == i
                     and r15_coverage._condition_proof(condition.text, claim)
                 )
                 if valid:
@@ -194,22 +216,32 @@ def _claim_reviews(
             if valid:
                 # 모델이 명시적으로 주장 전체를 승인하고 실제 선택 ID를
                 # 확인한 경우에만 서버의 원문 범위를 정확히 연결한다.
-                citations.append(CitationCheck(
-                    claim_index=i, evidence_id=span.alias,
-                    claim_quote=claim.text.strip(), evidence_quote=span.text,
-                    status="entailed", condition_quote=condition_quote,
-                    reason=row.issue.strip() or "selected_span_whole_claim_supported",
-                ))
+                citations.append(
+                    CitationCheck(
+                        claim_index=i,
+                        evidence_id=span.alias,
+                        claim_quote=claim.text.strip(),
+                        evidence_quote=span.text,
+                        status="entailed",
+                        condition_quote=condition_quote,
+                        reason=row.issue.strip() or "selected_span_whole_claim_supported",
+                    )
+                )
             else:
-                review = review.model_copy(update={
-                    "supported": False, "issue": "r17_selected_span_unconfirmed",
-                })
+                review = review.model_copy(
+                    update={
+                        "supported": False,
+                        "issue": "r17_selected_span_unconfirmed",
+                    }
+                )
         reviews.append(review)
     return reviews, citations
 
 
 def _coverage_proofs(
-    span_ids: list[str], sid: str, draft: GenerationDraft,
+    span_ids: list[str],
+    sid: str,
+    draft: GenerationDraft,
     proofs: dict[str, ClaimSpan],
 ) -> list[ClaimSupport] | None:
     if len(span_ids) != len(set(span_ids)):
@@ -247,8 +279,12 @@ def _same_quote_root_for_facet(plan: R15Plan, facet):
 
 
 def _atom_checks(
-    plan: R15Plan, matches: list[EvidenceMatch], draft: r17_generation.R17ResolvedDraft,
-    checked: R17Review, spans: dict[str, r17_generation.SourceSpan], proofs: dict[str, ClaimSpan],
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
+    draft: r17_generation.R17ResolvedDraft,
+    checked: R17Review,
+    spans: dict[str, r17_generation.SourceSpan],
+    proofs: dict[str, ClaimSpan],
 ) -> list[AtomCheck] | None:
     atoms = r15_coverage._atoms(plan)
     if atoms is None:
@@ -291,49 +327,65 @@ def _atom_checks(
             for support in supports:
                 selected = spans.get(draft.selected_span_ids[support.claim_index])
                 if (
-                    selected is None or selected.evidence_id != span.evidence_id
+                    selected is None
+                    or selected.evidence_id != span.evidence_id
                     or not selected.start <= span.start < span.end <= selected.end
                 ):
                     return None
-            details.append(DetailCheck(
-                kind=detail.kind, evidence_id=span.alias, evidence_quote=span.text,
-                status=detail.status, claim_supports=supports, reason=detail.reason,
-            ))
-        result.append(AtomCheck(
-            atom_id=row.atom_id, subquestion_id=sid, status=row.status,
-            claim_supports=own, conditions_preserved=row.conditions_preserved,
-            important_details=details, reason=row.reason,
-        ))
+            details.append(
+                DetailCheck(
+                    kind=detail.kind,
+                    evidence_id=span.alias,
+                    evidence_quote=span.text,
+                    status=detail.status,
+                    claim_supports=supports,
+                    reason=detail.reason,
+                )
+            )
+        result.append(
+            AtomCheck(
+                atom_id=row.atom_id,
+                subquestion_id=sid,
+                status=row.status,
+                claim_supports=own,
+                conditions_preserved=row.conditions_preserved,
+                important_details=details,
+                reason=row.reason,
+            )
+        )
     return result
 
 
 def _align_requirement_claim_indices(
-    plan: R15Plan, draft: GenerationDraft, report: R15VerificationReport,
+    plan: R15Plan,
+    draft: GenerationDraft,
+    report: R15VerificationReport,
 ) -> R15VerificationReport | None:
     """검증된 원자 근거 인덱스의 누락분만 요구사항 요약에 연결한다."""
     atoms = r15_coverage._atoms(plan)
     if atoms is None:
         return None
     verified = {
-        row.claim_index for row in report.reviews
-        if row.supported and row.applicable and row.safe
-    } & {
-        row.claim_index for row in report.citation_checks
-        if row.status == "entailed"
-    }
+        row.claim_index for row in report.reviews if row.supported and row.applicable and row.safe
+    } & {row.claim_index for row in report.citation_checks if row.status == "entailed"}
     required_by_subquestion: dict[str, set[int]] = {}
     for check in report.atom_checks:
         atom = atoms.get(check.atom_id)
         if atom is None or atom.subquestion_id != check.subquestion_id:
             return None
-        groups = [check.claim_supports, *(detail.claim_supports for detail in check.important_details)]
+        groups = [
+            check.claim_supports,
+            *(detail.claim_supports for detail in check.important_details),
+        ]
         for group in groups:
             for support in group:
                 index = support.claim_index
                 quote = support.claim_quote.strip()
                 if (
-                    type(index) is int and 0 <= index < len(draft.claims)
-                    and index in verified and quote
+                    type(index) is int
+                    and 0 <= index < len(draft.claims)
+                    and index in verified
+                    and quote
                     and quote in draft.claims[index].text
                     and draft.claims[index].subquestion_id == check.subquestion_id
                 ):
@@ -352,7 +404,8 @@ def _align_requirement_claim_indices(
         missing = sorted(required_by_subquestion.get(sid, set()) - set(current))
         if missing:
             row = row.model_copy(
-                update={"claim_indices": [*current, *missing]}, deep=True,
+                update={"claim_indices": [*current, *missing]},
+                deep=True,
             )
         aligned.append(row)
     if set(required_by_subquestion) - seen_subquestions:
@@ -361,13 +414,16 @@ def _align_requirement_claim_indices(
 
 
 def to_guarded_report(
-    plan: R15Plan, matches: list[EvidenceMatch], draft: GenerationDraft,
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
     result: R17Review | None,
 ) -> R15VerificationReport | None:
     """독립 의미 판정과 실제 선택만 기존 R15 guard에 전달한다."""
     checked = _strict(result)
     if (
-        checked is None or not checked.combination_safe
+        checked is None
+        or not checked.combination_safe
         or not r17_generation.resolved_valid(draft, plan, matches)
     ):
         return None
@@ -379,7 +435,8 @@ def to_guarded_report(
     reviews, citations = converted
     atom_checks = _atom_checks(plan, matches, draft, checked, spans, proofs)
     report = R15VerificationReport(
-        reviews=reviews, citation_checks=citations,
+        reviews=reviews,
+        citation_checks=citations,
         atom_checks=atom_checks or [],
         requirement_checks=checked.requirement_checks,
         # 모델이 명시한 완결 상태에서만 결정한다. 별도의 중복 ID 목록을

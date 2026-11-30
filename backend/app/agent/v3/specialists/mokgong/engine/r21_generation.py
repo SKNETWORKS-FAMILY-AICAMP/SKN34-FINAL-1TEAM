@@ -6,6 +6,7 @@ claim. Each proposed claim binds one real source span. No source is promoted,
 and no claim is accepted until the existing independent semantic and safety
 review, citation, scope and numerical guards all accept it.
 """
+
 from __future__ import annotations
 
 from collections import Counter
@@ -71,22 +72,30 @@ def answer_messages(request, plan, state, matches):
     for row in rows:
         row["source_spans"] = [
             {"span_id": s.id, "start": s.start, "end": s.end, "text": s.text}
-            for s in spans.values() if s.alias == row["evidence_id"]
+            for s in spans.values()
+            if s.alias == row["evidence_id"]
         ]
         # The whole selected span is explicit, never reconstructed from parts.
         row.pop("body_parts", None)
-    return generation.messages("answer_r21", {
-        **r17_generation.context_payload(request, plan, state),
-        "evidence": rows,
-        "source_decisions_required": [
-            {"requirement_id": p.requirement_id, "evidence_id": p.alias,
-             "allowed_source_span_ids": list(p.span_ids), "support": by_alias[p.alias]["support"]}
-            for p in pairs.values()
-        ],
-        "request_inventory": r18_generation.inventory(plan, matches, spans),
-        "max_total_proposals": MAX_PROPOSALS,
-        "max_per_source_requirement": MAX_PER_PAIR,
-    })
+    return generation.messages(
+        "answer_r21",
+        {
+            **r17_generation.context_payload(request, plan, state),
+            "evidence": rows,
+            "source_decisions_required": [
+                {
+                    "requirement_id": p.requirement_id,
+                    "evidence_id": p.alias,
+                    "allowed_source_span_ids": list(p.span_ids),
+                    "support": by_alias[p.alias]["support"],
+                }
+                for p in pairs.values()
+            ],
+            "request_inventory": r18_generation.inventory(plan, matches, spans),
+            "max_total_proposals": MAX_PROPOSALS,
+            "max_per_source_requirement": MAX_PER_PAIR,
+        },
+    )
 
 
 def prepare_draft(raw, plan, matches, state, request):
@@ -147,12 +156,22 @@ def prepare_draft(raw, plan, matches, state, request):
             if conditional and not applicability:
                 issues.append(origin + ":conditional_scope_missing")
                 continue
-            claim = Claim(subquestion_id=pair.requirement_id, text=body,
-                          evidence_ids=[span.id], applicability=applicability,
-                          status="conditional" if conditional else "answered")
+            claim = Claim(
+                subquestion_id=pair.requirement_id,
+                text=body,
+                evidence_ids=[span.id],
+                applicability=applicability,
+                status="conditional" if conditional else "answered",
+            )
             canonical = claim.model_copy(update={"evidence_ids": [span.evidence_id]})
             problem = r21_validation.claim_issue(
-                canonical, plan, by_id, state, request.question, selected_span_text=span.text, require_review=True,
+                canonical,
+                plan,
+                by_id,
+                state,
+                request.question,
+                selected_span_text=span.text,
+                require_review=True,
             )
             if problem:
                 issues.append(origin + ":" + problem)
@@ -170,7 +189,9 @@ def prepare_draft(raw, plan, matches, state, request):
             origins.append(origin + ":" + span.id)
             seen_text.add(normalized)
     draft = r17_generation.resolve_draft(
-        GenerationDraft(claims=kept, clarification=raw.clarification), matches, plan,
+        GenerationDraft(claims=kept, clarification=raw.clarification),
+        matches,
+        plan,
     )
     if draft is None:
         issues.append("r21_invalid_resolved_draft")

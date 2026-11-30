@@ -1,15 +1,25 @@
 """R27 selective facet repair with a fresh, complete R26 branch review."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
+from dataclasses import dataclass
 from typing import Any
 
-from . import generation, r17_generation, r24_retrieval, r25_review, r26_generation, r26_review, r23_review, validation
+from . import (
+    generation,
+    r17_generation,
+    r23_review,
+    r24_retrieval,
+    r25_review,
+    r26_generation,
+    r26_review,
+    validation,
+)
 from .r15_requirements import R15Plan
 from .r27_sources import SourceFilterResult, is_verified_source_filter_result
-from .schemas import ConsultInput, ConsultationState, EvidenceMatch, GenerationDraft
+from .schemas import ConsultationState, ConsultInput, EvidenceMatch, GenerationDraft
 
 _STATUS_RANK = {"unanswered": 0, "partial": 1, "complete": 2}
 _MAX_TARGETS = 12
@@ -72,9 +82,14 @@ class RepairSelection:
 
 
 def _digest(value: Any) -> str:
-    return hashlib.sha256(json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-    ).encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
 
 
 def _safe_quote(value: Any) -> str:
@@ -117,8 +132,10 @@ def _coverage_maps(plan: R15Plan, rows: list[dict]) -> tuple[dict[str, str], dic
             continue
         for atom in (a for a in plan.atoms if a.kind == "facet" and a.subquestion_id == sub.id):
             found = [
-                item for item in details
-                if isinstance(item, dict) and item.get("atom_id") == atom.id
+                item
+                for item in details
+                if isinstance(item, dict)
+                and item.get("atom_id") == atom.id
                 and item.get("kind") == "facet"
                 and _safe_quote(item.get("request_quote")) == _safe_quote(atom.request_quote)
             ]
@@ -135,10 +152,14 @@ def _incomplete_facets(plan: R15Plan, rows: list[dict]) -> tuple[RepairTarget, .
             continue
         status = statuses.get(atom.id)
         if status in {"partial", "unanswered"}:
-            out.append(RepairTarget(
-                atom_id=atom.id, requirement_id=atom.subquestion_id,
-                request_quote=_safe_quote(atom.request_quote), status=status,
-            ))
+            out.append(
+                RepairTarget(
+                    atom_id=atom.id,
+                    requirement_id=atom.subquestion_id,
+                    request_quote=_safe_quote(atom.request_quote),
+                    status=status,
+                )
+            )
     return tuple(out[:_MAX_TARGETS])
 
 
@@ -151,25 +172,44 @@ def _request_sha(request: ConsultInput) -> str:
 
 
 def _no_call_context(
-    request, plan, state, matches, targets, accepted, draft, coverage_rows,
-    issues, *, prior_branch_ids=(),
+    request,
+    plan,
+    state,
+    matches,
+    targets,
+    accepted,
+    draft,
+    coverage_rows,
+    issues,
+    *,
+    prior_branch_ids=(),
 ) -> RepairContext:
     facet_status, requirement_status = _coverage_maps(plan, coverage_rows)
     return RepairContext(
         # A no-call context is deliberately evidence-free. In particular, a
         # failed source-policy check must never leave raw retrieval matches in
         # a context that a later caller could accidentally forward to a model.
-        request=request, plan=plan, state=state, matches=(),
-        target_plan=None, candidate_matches=(), targets=tuple(targets),
-        active_targets=(), unresolved_targets=tuple(targets),
-        allowed_sources_by_atom={}, allowed_sources_by_requirement={},
+        request=request,
+        plan=plan,
+        state=state,
+        matches=(),
+        target_plan=None,
+        candidate_matches=(),
+        targets=tuple(targets),
+        active_targets=(),
+        unresolved_targets=tuple(targets),
+        allowed_sources_by_atom={},
+        allowed_sources_by_requirement={},
         prior_accepted_claims=tuple(getattr(accepted, "claims", [])),
         prior_accepted_indices=tuple(getattr(accepted, "accepted_indices", [])),
         prior_draft_sha256=getattr(draft, "draft_sha256", ""),
         prior_branch_ids=tuple(prior_branch_ids),
-        state_sha256=_state_sha(state), request_sha256=_request_sha(request),
-        coverage_status=facet_status, requirement_status=requirement_status,
-        messages=(), issues=tuple(dict.fromkeys(issues)),
+        state_sha256=_state_sha(state),
+        request_sha256=_request_sha(request),
+        coverage_status=facet_status,
+        requirement_status=requirement_status,
+        messages=(),
+        issues=tuple(dict.fromkeys(issues)),
     )
 
 
@@ -179,7 +219,8 @@ def _target_plan(plan: R15Plan, targets: list[RepairTarget]) -> R15Plan | None:
     if len(subquestions) != len(sids):
         return None
     atoms = [
-        a for a in plan.atoms
+        a
+        for a in plan.atoms
         if a.subquestion_id in sids
         and (a.kind == "request" or any(t.atom_id == a.id for t in targets))
     ]
@@ -190,9 +231,15 @@ def _target_plan(plan: R15Plan, targets: list[RepairTarget]) -> R15Plan | None:
     # A narrowed repair packet must not contain links to removed facets.
     # The original full plan remains the independent-review authority.
     retained = {a.id for a in atoms}
-    atoms = [a.model_copy(update={"related_atom_ids": [
-        ref for ref in a.related_atom_ids if ref in retained
-    ]}, deep=True) if getattr(a, "related_atom_ids", ()) else a for a in atoms]
+    atoms = [
+        a.model_copy(
+            update={"related_atom_ids": [ref for ref in a.related_atom_ids if ref in retained]},
+            deep=True,
+        )
+        if getattr(a, "related_atom_ids", ())
+        else a
+        for a in atoms
+    ]
     return plan.model_copy(update={"subquestions": subquestions, "atoms": atoms}, deep=True)
 
 
@@ -243,91 +290,171 @@ def prepare_context(
     targets = _incomplete_facets(plan, coverage_rows)
     if not targets:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_no_incomplete_facet"],
         )
     if report is None or getattr(report, "safety_complete", False) is not True:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_initial_review_not_repairable"],
         )
     indices = list(getattr(accepted, "accepted_indices", []))
     claims = list(getattr(accepted, "claims", []))
     if (
-        len(indices) != len(claims) or len(indices) != len(set(indices))
+        len(indices) != len(claims)
+        or len(indices) != len(set(indices))
         or indices != sorted(indices)
         or any(not isinstance(i, int) or i < 0 or i >= len(draft.claims) for i in indices)
     ):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_initial_accepted_set_invalid"],
         )
     for index, claim in zip(indices, claims, strict=True):
         original = draft.claims[index]
-        expected = original.model_copy(update={
-            "text": original.text.strip(),
-            "evidence_ids": list(dict.fromkeys(original.evidence_ids)),
-            "applicability": original.applicability.strip() if original.status == "conditional" else "",
-        })
+        expected = original.model_copy(
+            update={
+                "text": original.text.strip(),
+                "evidence_ids": list(dict.fromkeys(original.evidence_ids)),
+                "applicability": original.applicability.strip()
+                if original.status == "conditional"
+                else "",
+            }
+        )
         if expected.model_dump(mode="json") != claim.model_dump(mode="json"):
             return _no_call_context(
-                request, plan, state, matches, targets, accepted, draft, coverage_rows,
+                request,
+                plan,
+                state,
+                matches,
+                targets,
+                accepted,
+                draft,
+                coverage_rows,
                 ["r27_initial_claim_binding_invalid"],
             )
     if not isinstance(source_filter, SourceFilterResult):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_source_filter_result_required"],
         )
     if not is_verified_source_filter_result(source_filter):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_source_filter_proof_unverified"],
         )
     original_by_id = {m.evidence.id: m for m in matches}
     filtered_by_id = {m.evidence.id: m for m in source_filter.matches}
-    if (
-        len(filtered_by_id) != len(source_filter.matches)
-        or any(
-            eid not in original_by_id
-            or original_by_id[eid].evidence.model_dump(mode="json")
-            != match.evidence.model_dump(mode="json")
-            or not set(match.subquestion_ids).issubset(set(original_by_id[eid].subquestion_ids))
-            for eid, match in filtered_by_id.items()
-        )
+    if len(filtered_by_id) != len(source_filter.matches) or any(
+        eid not in original_by_id
+        or original_by_id[eid].evidence.model_dump(mode="json")
+        != match.evidence.model_dump(mode="json")
+        or not set(match.subquestion_ids).issubset(set(original_by_id[eid].subquestion_ids))
+        for eid, match in filtered_by_id.items()
     ):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_source_filter_evidence_identity_mismatch"],
         )
     facet_ids = [facet.facet_id for facet in source_filter.facets]
-    if len(facet_ids) != len(set(facet_ids)) or set(source_filter.eligible_by_facet) != set(facet_ids):
+    if len(facet_ids) != len(set(facet_ids)) or set(source_filter.eligible_by_facet) != set(
+        facet_ids
+    ):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_source_filter_facet_binding_invalid"],
         )
     candidate_pairs: set[tuple[str, str]] = set()
     for facet in source_filter.facets:
         if len(facet.candidate_evidence_ids) != len(set(facet.candidate_evidence_ids)):
             return _no_call_context(
-                request, plan, state, matches, targets, accepted, draft, coverage_rows,
+                request,
+                plan,
+                state,
+                matches,
+                targets,
+                accepted,
+                draft,
+                coverage_rows,
                 ["r27_source_filter_duplicate_candidate"],
             )
         if any(eid not in original_by_id for eid in facet.candidate_evidence_ids):
             return _no_call_context(
-                request, plan, state, matches, targets, accepted, draft, coverage_rows,
+                request,
+                plan,
+                state,
+                matches,
+                targets,
+                accepted,
+                draft,
+                coverage_rows,
                 ["r27_source_filter_candidate_not_retrieved"],
             )
         candidate_pairs.update((facet.facet_id, eid) for eid in facet.candidate_evidence_ids)
     decisions_by_pair: dict[tuple[str, str], list] = {}
     for decision in source_filter.decisions:
         decisions_by_pair.setdefault((decision.facet_id, decision.evidence_id), []).append(decision)
-    if (
-        set(decisions_by_pair) != candidate_pairs
-        or any(len(rows) != 1 for rows in decisions_by_pair.values())
+    if set(decisions_by_pair) != candidate_pairs or any(
+        len(rows) != 1 for rows in decisions_by_pair.values()
     ):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_source_filter_decision_binding_invalid"],
         )
     eligible_union: set[str] = set()
@@ -337,7 +464,14 @@ def prepare_context(
         allowed = source_filter.eligible_by_facet.get(facet.facet_id, ())
         if len(allowed) != len(set(allowed)):
             return _no_call_context(
-                request, plan, state, matches, targets, accepted, draft, coverage_rows,
+                request,
+                plan,
+                state,
+                matches,
+                targets,
+                accepted,
+                draft,
+                coverage_rows,
                 ["r27_source_filter_duplicate_facet_allowlist"],
             )
         allowed_set = set(allowed)
@@ -345,7 +479,14 @@ def prepare_context(
             decision = decisions_by_pair[(facet.facet_id, eid)][0]
             if (decision.eligible is True) != (eid in allowed_set):
                 return _no_call_context(
-                    request, plan, state, matches, targets, accepted, draft, coverage_rows,
+                    request,
+                    plan,
+                    state,
+                    matches,
+                    targets,
+                    accepted,
+                    draft,
+                    coverage_rows,
                     ["r27_source_filter_allowlist_decision_mismatch"],
                 )
             if eid in allowed_set:
@@ -356,7 +497,14 @@ def prepare_context(
                 expected_supports.setdefault(eid, []).append(decision.support_after)
     if set(filtered_by_id) != eligible_union:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_source_filter_filtered_matches_not_eligible"],
         )
     for eid, match in filtered_by_id.items():
@@ -368,24 +516,47 @@ def prepare_context(
             or match.support != expected_support
         ):
             return _no_call_context(
-                request, plan, state, matches, targets, accepted, draft, coverage_rows,
+                request,
+                plan,
+                state,
+                matches,
+                targets,
+                accepted,
+                draft,
+                coverage_rows,
                 ["r27_source_filter_owner_or_support_mismatch"],
             )
     try:
         # R27's facet-local jurisdiction/edition/applicability result is the
         # authoritative allowlist. R24 is rechecked on that filtered subset.
         eligible, eligibility_issues = r24_retrieval.eligible_matches(
-            kb, plan, list(source_filter.matches),
+            kb,
+            plan,
+            list(source_filter.matches),
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_r24_eligibility_check_failed"],
         )
     eligible_ids = [m.evidence.id for m in eligible]
     if len(eligible_ids) != len(set(eligible_ids)):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_duplicate_eligible_source"],
         )
     eligible_by_id = {m.evidence.id: m for m in eligible}
@@ -397,30 +568,53 @@ def prepare_context(
         for eid, match in eligible_by_id.items()
     ):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_r24_result_not_subset_of_r27_filter"],
         )
     if not r17_generation.resolved_valid(draft, plan, eligible):
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_initial_review_not_repairable"],
         )
     scope_issues = r25_review.scope_issues(plan, eligible, draft)
     if scope_issues:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_initial_scope_gate_failed", *scope_issues],
         )
     used = {eid for claim in claims for eid in claim.evidence_ids}
     facets_by_owner_quote: dict[tuple[str, str], list[Any]] = {}
     for facet in source_filter.facets:
         facets_by_owner_quote.setdefault(
-            (facet.subquestion_id, _safe_quote(facet.text)), [],
+            (facet.subquestion_id, _safe_quote(facet.text)),
+            [],
         ).append(facet)
     allowed_by_atom: dict[str, tuple[str, ...]] = {}
     for target in targets:
         facet_rows = facets_by_owner_quote.get(
-            (target.requirement_id, _safe_quote(target.request_quote)), [],
+            (target.requirement_id, _safe_quote(target.request_quote)),
+            [],
         )
         if len(facet_rows) != 1:
             allowed_by_atom[target.atom_id] = ()
@@ -428,8 +622,10 @@ def prepare_context(
         facet_id = facet_rows[0].facet_id
         r27_ids = tuple(source_filter.eligible_by_facet.get(facet_id, ()))
         allowed_by_atom[target.atom_id] = tuple(
-            eid for eid in r27_ids
-            if eid in eligible_by_id and eid not in used
+            eid
+            for eid in r27_ids
+            if eid in eligible_by_id
+            and eid not in used
             and eligible_by_id[eid].support in {"direct", "conditional"}
             and _usable(eligible_by_id[eid])
             and target.requirement_id in eligible_by_id[eid].subquestion_ids
@@ -438,31 +634,57 @@ def prepare_context(
     unresolved = [t for t in targets if not allowed_by_atom.get(t.atom_id)]
     if not active:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_no_unused_eligible_evidence_by_facet", *eligibility_issues],
         )
     active_plan = _target_plan(plan, active)
     if active_plan is None:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_active_target_plan_invalid"],
         )
     active_sids = {s.id for s in active_plan.subquestions}
     allowed_by_requirement: dict[str, set[str]] = {}
     allowed_union = set()
     for target in active:
-        allowed_by_requirement.setdefault(target.requirement_id, set()).update(allowed_by_atom[target.atom_id])
+        allowed_by_requirement.setdefault(target.requirement_id, set()).update(
+            allowed_by_atom[target.atom_id]
+        )
         allowed_union.update(allowed_by_atom[target.atom_id])
     candidate_matches = [
-        m.model_copy(update={
-            "subquestion_ids": [sid for sid in m.subquestion_ids if sid in active_sids],
-        }, deep=True)
-        for m in eligible if m.evidence.id in allowed_union
-        and any(sid in active_sids for sid in m.subquestion_ids)
+        m.model_copy(
+            update={
+                "subquestion_ids": [sid for sid in m.subquestion_ids if sid in active_sids],
+            },
+            deep=True,
+        )
+        for m in eligible
+        if m.evidence.id in allowed_union and any(sid in active_sids for sid in m.subquestion_ids)
     ]
     if not candidate_matches:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_no_unused_candidate_after_facet_binding", *eligibility_issues],
         )
     messages = r26_generation.answer_messages(request, active_plan, state, candidate_matches)
@@ -474,16 +696,19 @@ def prepare_context(
     policy_notes = []
     for target in active:
         allowed = allowed_by_atom[target.atom_id]
-        source_hints.append({
-            "atom_id": target.atom_id,
-            "requirement_id": target.requirement_id,
-            "request_quote": target.request_quote,
-            "facet_dimensions": [],
-            "candidate_sources": [
-                {"evidence_id": aliases[eid], "shared_terms": [], "dimension_overlap": []}
-                for eid in allowed if eid in aliases
-            ],
-        })
+        source_hints.append(
+            {
+                "atom_id": target.atom_id,
+                "requirement_id": target.requirement_id,
+                "request_quote": target.request_quote,
+                "facet_dimensions": [],
+                "candidate_sources": [
+                    {"evidence_id": aliases[eid], "shared_terms": [], "dimension_overlap": []}
+                    for eid in allowed
+                    if eid in aliases
+                ],
+            }
+        )
         facet = facets_by_owner_quote[(target.requirement_id, _safe_quote(target.request_quote))][0]
         notes = source_filter.policy_notes_by_facet.get(facet.facet_id, ())
         if notes:
@@ -501,24 +726,55 @@ def prepare_context(
     prior_ids = tuple(b.branch_id for b in prior_branches)
     if not prior_ids:
         return _no_call_context(
-            request, plan, state, matches, targets, accepted, draft, coverage_rows,
+            request,
+            plan,
+            state,
+            matches,
+            targets,
+            accepted,
+            draft,
+            coverage_rows,
             ["r27_prior_branch_identity_missing"],
         )
     facet_status, requirement_status = _coverage_maps(plan, coverage_rows)
     return RepairContext(
-        request=request, plan=plan, state=state, matches=tuple(eligible),
-        target_plan=active_plan, candidate_matches=tuple(candidate_matches),
-        targets=tuple(targets), active_targets=tuple(active), unresolved_targets=tuple(unresolved),
+        request=request,
+        plan=plan,
+        state=state,
+        matches=tuple(eligible),
+        target_plan=active_plan,
+        candidate_matches=tuple(candidate_matches),
+        targets=tuple(targets),
+        active_targets=tuple(active),
+        unresolved_targets=tuple(unresolved),
         allowed_sources_by_atom={t.atom_id: allowed_by_atom[t.atom_id] for t in active},
-        allowed_sources_by_requirement={sid: tuple(sorted(ids)) for sid, ids in allowed_by_requirement.items()},
-        prior_accepted_claims=tuple(claims), prior_accepted_indices=tuple(indices),
-        prior_draft_sha256=draft.draft_sha256, prior_branch_ids=prior_ids,
-        state_sha256=_state_sha(state), request_sha256=_request_sha(request),
-        coverage_status=facet_status, requirement_status=requirement_status,
-        messages=tuple(messages), issues=tuple(dict.fromkeys([
-            *eligibility_issues,
-            *(["r27_facets_without_unused_source:" + ",".join(t.atom_id for t in unresolved)] if unresolved else []),
-        ])),
+        allowed_sources_by_requirement={
+            sid: tuple(sorted(ids)) for sid, ids in allowed_by_requirement.items()
+        },
+        prior_accepted_claims=tuple(claims),
+        prior_accepted_indices=tuple(indices),
+        prior_draft_sha256=draft.draft_sha256,
+        prior_branch_ids=prior_ids,
+        state_sha256=_state_sha(state),
+        request_sha256=_request_sha(request),
+        coverage_status=facet_status,
+        requirement_status=requirement_status,
+        messages=tuple(messages),
+        issues=tuple(
+            dict.fromkeys(
+                [
+                    *eligibility_issues,
+                    *(
+                        [
+                            "r27_facets_without_unused_source:"
+                            + ",".join(t.atom_id for t in unresolved)
+                        ]
+                        if unresolved
+                        else []
+                    ),
+                ]
+            )
+        ),
     )
 
 
@@ -531,7 +787,7 @@ def _claim_prefix_valid(context: RepairContext, draft) -> bool:
     old = list(context.prior_accepted_claims)
     if len(draft.claims) < len(old):
         return False
-    return [c.model_dump(mode="json") for c in draft.claims[:len(old)]] == [
+    return [c.model_dump(mode="json") for c in draft.claims[: len(old)]] == [
         c.model_dump(mode="json") for c in old
     ]
 
@@ -539,9 +795,18 @@ def _claim_prefix_valid(context: RepairContext, draft) -> bool:
 def prepare_repair(raw, context: RepairContext, original_draft) -> RepairPrepared:
     """Resolve target-only proposals and rebuild a fresh full canonical draft."""
     if not context.should_call or context.target_plan is None:
-        return RepairPrepared(None, 0, tuple(dict.fromkeys([
-            *context.issues, "r27_repair_call_not_authorized",
-        ])))
+        return RepairPrepared(
+            None,
+            0,
+            tuple(
+                dict.fromkeys(
+                    [
+                        *context.issues,
+                        "r27_repair_call_not_authorized",
+                    ]
+                )
+            ),
+        )
     if (
         original_draft.draft_sha256 != context.prior_draft_sha256
         or not r17_generation.resolved_valid(original_draft, context.plan, list(context.matches))
@@ -553,20 +818,32 @@ def prepare_repair(raw, context: RepairContext, original_draft) -> RepairPrepare
         return RepairPrepared(None, 0, ("r27_invalid_repair_draft",))
     try:
         raw = r26_generation.R23Draft.model_validate(raw.model_dump(warnings=False), strict=True)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return RepairPrepared(None, 0, ("r27_invalid_repair_draft",))
     # 복구 facet은 실제 신규 답변 기여 또는 미해결 중 하나를 선택한다.
     # 답을 모른다는 설명만으로 근거 할당을 정당화하지 않는다.
     if any(row.evidence_ids and row.gap_reason.strip() for row in raw.facet_allocations):
         return RepairPrepared(None, 0, ("r27_repair_conflicting_contribution_and_gap",))
     prepared = r26_generation.prepare_draft(
-        raw, context.target_plan, list(context.candidate_matches),
-        context.state, context.request,
+        raw,
+        context.target_plan,
+        list(context.candidate_matches),
+        context.state,
+        context.request,
     )
     if prepared.draft is None:
-        return RepairPrepared(None, 0, tuple(dict.fromkeys([
-            "r27_repair_generation_rejected", *prepared.issues,
-        ])))
+        return RepairPrepared(
+            None,
+            0,
+            tuple(
+                dict.fromkeys(
+                    [
+                        "r27_repair_generation_rejected",
+                        *prepared.issues,
+                    ]
+                )
+            ),
+        )
     from . import repair
 
     target_spans = r17_generation.source_spans(context.target_plan, list(context.candidate_matches))
@@ -578,26 +855,37 @@ def prepare_repair(raw, context: RepairContext, original_draft) -> RepairPrepare
             return RepairPrepared(None, 0, ("r27_repair_unknown_facet_allocation",))
         allowed = set(context.allowed_sources_by_atom[row.atom_id])
         for alias in row.evidence_ids:
-            eid = next((actual for actual, known in candidate_aliases.items() if known == alias), None)
+            eid = next(
+                (actual for actual, known in candidate_aliases.items() if known == alias), None
+            )
             if eid is None or eid not in allowed:
                 return RepairPrepared(None, 0, ("r27_repair_unowned_source_allocation",))
             allocated.setdefault(row.atom_id, set()).add(eid)
     old_keys = {
-        (claim.subquestion_id, repair._text_key(claim))
-        for claim in context.prior_accepted_claims
+        (claim.subquestion_id, repair._text_key(claim)) for claim in context.prior_accepted_claims
     }
     raw_claims = []
-    for index, claim in zip(context.prior_accepted_indices, context.prior_accepted_claims, strict=True):
+    for index, claim in zip(
+        context.prior_accepted_indices, context.prior_accepted_claims, strict=True
+    ):
         selected_id = original_draft.selected_span_ids[index]
         span = full_spans.get(selected_id)
-        if span is None or len(claim.evidence_ids) != 1 or span.evidence_id != claim.evidence_ids[0]:
+        if (
+            span is None
+            or len(claim.evidence_ids) != 1
+            or span.evidence_id != claim.evidence_ids[0]
+        ):
             return RepairPrepared(None, 0, ("r27_prior_accepted_span_changed",))
         raw_claims.append(claim.model_copy(update={"evidence_ids": [selected_id]}))
     if len(prepared.draft.claims) != len(prepared.draft.selected_span_ids):
         return RepairPrepared(None, 0, ("r27_repair_span_count_mismatch",))
     new_keys = set()
-    old_used = {eid for old_claim in context.prior_accepted_claims for eid in old_claim.evidence_ids}
-    for claim, selected_id in zip(prepared.draft.claims, prepared.draft.selected_span_ids, strict=True):
+    old_used = {
+        eid for old_claim in context.prior_accepted_claims for eid in old_claim.evidence_ids
+    }
+    for claim, selected_id in zip(
+        prepared.draft.claims, prepared.draft.selected_span_ids, strict=True
+    ):
         if (
             claim.subquestion_id not in context.allowed_sources_by_requirement
             or len(claim.evidence_ids) != 1
@@ -606,10 +894,13 @@ def prepare_repair(raw, context: RepairContext, original_draft) -> RepairPrepare
             return RepairPrepared(None, 0, ("r27_repair_claim_outside_unused_scope",))
         evidence_id = claim.evidence_ids[0]
         eligible_atoms = [
-            atom_id for atom_id, sources in context.allowed_sources_by_atom.items()
+            atom_id
+            for atom_id, sources in context.allowed_sources_by_atom.items()
             if evidence_id in sources
-            and any(t.atom_id == atom_id and t.requirement_id == claim.subquestion_id
-                    for t in context.active_targets)
+            and any(
+                t.atom_id == atom_id and t.requirement_id == claim.subquestion_id
+                for t in context.active_targets
+            )
             and evidence_id in allocated.get(atom_id, set())
         ]
         if not eligible_atoms:
@@ -617,10 +908,15 @@ def prepare_repair(raw, context: RepairContext, original_draft) -> RepairPrepare
         candidate_span = target_spans.get(selected_id)
         if candidate_span is None or candidate_span.evidence_id != evidence_id:
             return RepairPrepared(None, 0, ("r27_repair_selected_span_invalid",))
-        full_span = next((
-            span for span in full_spans.values()
-            if span.evidence_id == candidate_span.evidence_id and span.text == candidate_span.text
-        ), None)
+        full_span = next(
+            (
+                span
+                for span in full_spans.values()
+                if span.evidence_id == candidate_span.evidence_id
+                and span.text == candidate_span.text
+            ),
+            None,
+        )
         if full_span is None:
             return RepairPrepared(None, 0, ("r27_repair_span_not_in_full_evidence",))
         key = (claim.subquestion_id, repair._text_key(claim))
@@ -632,7 +928,8 @@ def prepare_repair(raw, context: RepairContext, original_draft) -> RepairPrepare
         return RepairPrepared(None, 0, ("r27_repair_no_new_claims",))
     combined = r17_generation.resolve_draft(
         GenerationDraft(claims=raw_claims, clarification=original_draft.clarification),
-        list(context.matches), context.plan,
+        list(context.matches),
+        context.plan,
     )
     if (
         combined is None
@@ -645,7 +942,10 @@ def prepare_repair(raw, context: RepairContext, original_draft) -> RepairPrepare
 
 
 def fresh_review_messages(
-    context: RepairContext, combined_draft, *, safety_notices: list[str] | None = None,
+    context: RepairContext,
+    combined_draft,
+    *,
+    safety_notices: list[str] | None = None,
 ) -> RepairReviewRequest:
     """Create a new branch packet and fresh witness set; prior review is never passed."""
     if (
@@ -661,16 +961,21 @@ def fresh_review_messages(
     if scope_issues:
         raise ValueError("R27 source scope gate failed")
     branches = r26_review.bound_branches(
-        context.request, context.plan, context.state, list(context.matches), combined_draft,
+        context.request,
+        context.plan,
+        context.state,
+        list(context.matches),
+        combined_draft,
     )
     ids = tuple(b.branch_id for b in branches)
-    if (
-        not ids or len(ids) != len(set(ids))
-        or set(ids) & set(context.prior_branch_ids)
-    ):
+    if not ids or len(ids) != len(set(ids)) or set(ids) & set(context.prior_branch_ids):
         raise ValueError("R27 fresh branch identity missing or reused")
     messages = r26_review.verification_messages(
-        context.request, context.plan, context.state, list(context.matches), combined_draft,
+        context.request,
+        context.plan,
+        context.state,
+        list(context.matches),
+        combined_draft,
         safety_notices=safety_notices,
     )
     packet = json.loads(messages[1][1])
@@ -683,7 +988,10 @@ def fresh_review_messages(
 
 
 def select_repaired_branch(
-    context: RepairContext, combined_draft, review_request: RepairReviewRequest, checked,
+    context: RepairContext,
+    combined_draft,
+    review_request: RepairReviewRequest,
+    checked,
 ) -> RepairSelection:
     """Run R26's full validator and require every prior accepted claim again."""
     if (
@@ -696,11 +1004,15 @@ def select_repaired_branch(
     if set(review_request.branch_ids) & set(context.prior_branch_ids):
         return RepairSelection(None, ("r27_prior_branch_reuse",))
     selected = r26_review.select_branch(
-        context.request, context.plan, context.state, list(context.matches),
-        combined_draft, checked,
+        context.request,
+        context.plan,
+        context.state,
+        list(context.matches),
+        combined_draft,
+        checked,
     )
     if not selected.branch_id:
-        return RepairSelection(None, tuple(["r27_no_fresh_certified_branch", *selected.issues]))
+        return RepairSelection(None, ("r27_no_fresh_certified_branch", *selected.issues))
     if (
         selected.branch_id not in review_request.branch_ids
         or selected.branch_id in context.prior_branch_ids
@@ -711,17 +1023,16 @@ def select_repaired_branch(
     ):
         return RepairSelection(None, ("r27_selected_branch_not_full_or_fresh",))
     old_count = len(context.prior_accepted_claims)
-    if (
-        selected.accepted.accepted_indices[:old_count] != list(range(old_count))
-        or [c.model_dump(mode="json") for c in selected.accepted.claims[:old_count]]
-        != [c.model_dump(mode="json") for c in context.prior_accepted_claims]
-    ):
+    if selected.accepted.accepted_indices[:old_count] != list(range(old_count)) or [
+        c.model_dump(mode="json") for c in selected.accepted.claims[:old_count]
+    ] != [c.model_dump(mode="json") for c in context.prior_accepted_claims]:
         return RepairSelection(None, ("r27_prior_accepted_claim_not_reapproved",))
     if len(selected.accepted.claims) <= old_count:
         return RepairSelection(None, ("r27_no_new_accepted_repair_claim",))
     for index, claim in zip(
         selected.accepted.accepted_indices[old_count:],
-        selected.accepted.claims[old_count:], strict=True,
+        selected.accepted.claims[old_count:],
+        strict=True,
     ):
         if index < old_count or index >= len(selected.draft.claims):
             return RepairSelection(None, ("r27_new_approved_index_invalid",))
@@ -730,13 +1041,16 @@ def select_repaired_branch(
             claim.model_dump(mode="json") != draft_claim.model_dump(mode="json")
             or draft_claim.subquestion_id not in context.allowed_sources_by_requirement
             or len(draft_claim.evidence_ids) != 1
-            or draft_claim.evidence_ids[0] not in context.allowed_sources_by_requirement[draft_claim.subquestion_id]
+            or draft_claim.evidence_ids[0]
+            not in context.allowed_sources_by_requirement[draft_claim.subquestion_id]
         ):
             return RepairSelection(None, ("r27_new_approved_claim_outside_repair_scope",))
     return RepairSelection(selected, tuple(selected.issues))
 
 
-def coverage_improved(context: RepairContext, new_coverage_rows: list[dict]) -> tuple[bool, list[str]]:
+def coverage_improved(
+    context: RepairContext, new_coverage_rows: list[dict]
+) -> tuple[bool, list[str]]:
     """Require a real newly accepted contribution to an improved target facet."""
     new_facets, new_requirements = _coverage_maps(context.plan, new_coverage_rows)
     issues = []
@@ -751,15 +1065,20 @@ def coverage_improved(context: RepairContext, new_coverage_rows: list[dict]) -> 
     old_count = len(context.prior_accepted_claims)
     improved = False
     for target in context.active_targets:
-        if (_STATUS_RANK.get(new_facets.get(target.atom_id), -1)
-                <= _STATUS_RANK.get(context.coverage_status.get(target.atom_id), -1)):
+        if _STATUS_RANK.get(new_facets.get(target.atom_id), -1) <= _STATUS_RANK.get(
+            context.coverage_status.get(target.atom_id), -1
+        ):
             continue
-        details = [detail for row in new_coverage_rows
-                   if row.get("requirement_id") == target.requirement_id
-                   for detail in row.get("r15_atoms", [])
-                   if detail.get("atom_id") == target.atom_id]
-        if len(details) == 1 and any(type(i) is int and i >= old_count
-                                     for i in details[0].get("accepted_claim_indices", [])):
+        details = [
+            detail
+            for row in new_coverage_rows
+            if row.get("requirement_id") == target.requirement_id
+            for detail in row.get("r15_atoms", [])
+            if detail.get("atom_id") == target.atom_id
+        ]
+        if len(details) == 1 and any(
+            type(i) is int and i >= old_count for i in details[0].get("accepted_claim_indices", [])
+        ):
             improved = True
     if not improved:
         issues.append("r27_no_target_facet_improved")

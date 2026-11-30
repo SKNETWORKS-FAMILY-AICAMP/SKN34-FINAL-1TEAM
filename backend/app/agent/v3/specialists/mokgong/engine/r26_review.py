@@ -4,6 +4,7 @@ No branch is an approval candidate until the independent verifier explicitly
 certifies its exact accepted set, source-scope witnesses and whole-set safety.
 All R25, R17 and R21 guards remain in force.
 """
+
 from __future__ import annotations
 
 import json
@@ -84,7 +85,8 @@ def prepare_branches(plan, matches, draft):
     branches = [Branch("full", draft)]
     by_id = {m.evidence.id: m for m in matches}
     scoped = [
-        i for i,c in enumerate(draft.claims)
+        i
+        for i, c in enumerate(draft.claims)
         if r25_scope.scope_requirements(by_id[c.evidence_ids[0]])
     ]
     ordinary = [i for i in range(len(draft.claims)) if i not in scoped]
@@ -93,9 +95,15 @@ def prepare_branches(plan, matches, draft):
     # Do not choose a subset based on any model review outcome.
     if plan.risk_flags and scoped and 0 < len(ordinary) <= 12:
         raw = GenerationDraft(
-            claims=[draft.claims[i].model_copy(update={
-                "evidence_ids": [draft.selected_span_ids[i]],
-            }, deep=True) for i in ordinary],
+            claims=[
+                draft.claims[i].model_copy(
+                    update={
+                        "evidence_ids": [draft.selected_span_ids[i]],
+                    },
+                    deep=True,
+                )
+                for i in ordinary
+            ],
             clarification=draft.clarification,
         )
         smaller = r17_generation.resolve_draft(raw, matches, plan)
@@ -114,7 +122,8 @@ def _witness_row(name, index, claim, source, row):
     """Bind exact technical boundary and canonical scope to rendered text."""
     fragments = r25_review._safe_scope_fragments(source)
     if (
-        fragments is None or row.get("text") != claim.text
+        fragments is None
+        or row.get("text") != claim.text
         or row.get("applicability") != claim.applicability
         or row.get("mandatory_scope_unconfirmed")
         or row.get("mandatory_scope_fragments") != fragments
@@ -129,14 +138,18 @@ def _witness_row(name, index, claim, source, row):
             return None
         body_end -= len(suffix) + 1
         cursor = body_end + 1 + len(r25_scope._SCOPE_LABEL)
-        for n,fragment in enumerate(fragments, 1):
+        for n, fragment in enumerate(fragments, 1):
             end = cursor + len(fragment)
             if claim.text[cursor:end] != fragment:
                 return None
-            witnesses.append({
-                "id": f"{name}.W{index}.{n}", "start": cursor,
-                "end": end, "text": fragment,
-            })
+            witnesses.append(
+                {
+                    "id": f"{name}.W{index}.{n}",
+                    "start": cursor,
+                    "end": end,
+                    "text": fragment,
+                }
+            )
             cursor = end + 1
         if cursor != len(claim.text) + 1:
             return None
@@ -145,8 +158,11 @@ def _witness_row(name, index, claim, source, row):
         return None
     # Exact selected source span remains the ONLY technical evidence.
     return {
-        **row, "technical_text": body, "technical_start": 0,
-        "technical_end": body_end, "scope_witnesses": witnesses,
+        **row,
+        "technical_text": body,
+        "technical_start": 0,
+        "technical_end": body_end,
+        "scope_witnesses": witnesses,
     }
 
 
@@ -161,9 +177,16 @@ def _bound_packets(request, plan, state, matches, draft, safety_notices=None):
     common = None
     result = []
     for branch in branches:
-        packet = json.loads(r25_review.verification_messages(
-            request, plan, state, matches, branch.draft, safety_notices=notices,
-        )[1][1])
+        packet = json.loads(
+            r25_review.verification_messages(
+                request,
+                plan,
+                state,
+                matches,
+                branch.draft,
+                safety_notices=notices,
+            )[1][1]
+        )
         rows = packet.pop("draft")
         if not packet.pop("draft_selection_valid") or len(rows) != len(branch.draft.claims):
             return None, []
@@ -172,11 +195,15 @@ def _bound_packets(request, plan, state, matches, draft, safety_notices=None):
         elif common != packet:
             return None, []
         bound_rows = []
-        for i,(claim,row) in enumerate(zip(branch.draft.claims, rows, strict=True)):
+        for i, (claim, row) in enumerate(zip(branch.draft.claims, rows, strict=True)):
             if row.get("claim_index") != i:
                 return None, []
             bound = _witness_row(
-                branch.name, i, claim, by_id[claim.evidence_ids[0]], row,
+                branch.name,
+                i,
+                claim,
+                by_id[claim.evidence_ids[0]],
+                row,
             )
             if bound is None:
                 return None, []
@@ -185,27 +212,41 @@ def _bound_packets(request, plan, state, matches, draft, safety_notices=None):
         # packet. Bind the actual masked packet plus the exact canonical draft.
         if generation._mask_data(bound_rows) != bound_rows:
             return None, []
-        branch_id = _digest_id({
-            "branch": branch.name, "draft_sha256": branch.draft.draft_sha256,
-            "request_sha256": r17_generation._digest(request.model_dump(mode="json")),
-            "state_sha256": r17_generation._digest(state.model_dump(mode="json")),
-            "common": common, "rows": bound_rows,
-        })
+        branch_id = _digest_id(
+            {
+                "branch": branch.name,
+                "draft_sha256": branch.draft.draft_sha256,
+                "request_sha256": r17_generation._digest(request.model_dump(mode="json")),
+                "state_sha256": r17_generation._digest(state.model_dump(mode="json")),
+                "common": common,
+                "rows": bound_rows,
+            }
+        )
         result.append(BoundBranch(branch, branch_id, bound_rows))
     return common, result
 
 
 def verification_messages(request, plan, state, matches, draft, *, safety_notices=None):
     common, branches = _bound_packets(
-        request, plan, state, matches, draft, safety_notices,
+        request,
+        plan,
+        state,
+        matches,
+        draft,
+        safety_notices,
     )
     packet = {
         "draft_selection_valid": bool(branches),
         "common": common or {},
-        "branches": [{
-            "branch_id": b.branch_id, "branch_name": b.branch.name,
-            "draft_selection_valid": True, "draft": b.rows,
-        } for b in branches],
+        "branches": [
+            {
+                "branch_id": b.branch_id,
+                "branch_name": b.branch.name,
+                "draft_selection_valid": True,
+                "draft": b.rows,
+            }
+            for b in branches
+        ],
     }
     return generation.messages("verify_r26", packet)
 
@@ -226,9 +267,7 @@ def _strict(checked):
 
 def _scope_check_issue(b, result, positive):
     """Check exact scope witnesses for the branch's positive claim set."""
-    required_scope = {
-        i for i in positive if b.rows[i]["scope_witnesses"]
-    }
+    required_scope = {i for i in positive if b.rows[i]["scope_witnesses"]}
     scope_rows = result.scope_checks
     scope_indices = [row.claim_index for row in scope_rows]
     if (
@@ -264,8 +303,9 @@ def _is_structurally_valid_rejection(plan, matches, b, result) -> bool:
         for row in review.reviews
     ):
         return False
-    positive = sorted(r.claim_index for r in review.reviews
-                      if r.supported and r.applicable and r.safe)
+    positive = sorted(
+        r.claim_index for r in review.reviews if r.supported and r.applicable and r.safe
+    )
     if result.approved_claim_indices != positive:
         return False
     if not 0 < len(result.safety_reason.strip()) <= 1000:
@@ -288,7 +328,9 @@ def _is_structurally_valid_rejection(plan, matches, b, result) -> bool:
         return False
     guarded_by_index = {row.claim_index: row for row in inspected.reviews}
     if any(
-        row.supported and row.applicable and row.safe
+        row.supported
+        and row.applicable
+        and row.safe
         and not (
             guarded_by_index.get(row.claim_index)
             and guarded_by_index[row.claim_index].supported
@@ -308,8 +350,9 @@ def _certificate(b, result):
     indices = [r.claim_index for r in review.reviews]
     if len(indices) != count or set(indices) != set(range(count)):
         return "review_indices"
-    positive = sorted(r.claim_index for r in review.reviews
-                      if r.supported and r.applicable and r.safe)
+    positive = sorted(
+        r.claim_index for r in review.reviews if r.supported and r.applicable and r.safe
+    )
     if not positive or result.approved_claim_indices != positive:
         return "approved_set"
     if not review.safety_complete or not review.combination_safe:
@@ -322,8 +365,13 @@ def _certificate(b, result):
 def _none(plan, draft, issues, *, outcome: Literal["rejected", "invalid"] = "invalid"):
     missing = {s.id for s in plan.subquestions}
     return SelectedBranch(
-        draft, None, validation.Validated([], [], missing, []), "",
-        [*issues, "r26_no_certified_branch"], "", outcome,
+        draft,
+        None,
+        validation.Validated([], [], missing, []),
+        "",
+        [*issues, "r26_no_certified_branch"],
+        "",
+        outcome,
     )
 
 
@@ -344,8 +392,7 @@ def select_branch(request, plan, state, matches, draft, checked):
         prefix = f"r26_{b.branch.name}:"
         if _is_structurally_valid_rejection(plan, matches, b, row):
             positive = [
-                r.claim_index for r in row.review.reviews
-                if r.supported and r.applicable and r.safe
+                r.claim_index for r in row.review.reviews if r.supported and r.applicable and r.safe
             ]
             issues.append(prefix + ("approved_set" if not positive else "unsafe_or_incomplete"))
             continue
@@ -355,29 +402,41 @@ def select_branch(request, plan, state, matches, draft, checked):
             issues.append(prefix + issue)
             continue
         guarded = r25_review.to_guarded_report(
-            plan, matches, b.branch.draft, row.review,
+            plan,
+            matches,
+            b.branch.draft,
+            row.review,
         )
         if guarded is None or not guarded.safety_complete:
             issues.append(prefix + "guarded_report_invalid")
             continue
         accepted = r21_validation.validate(
-            b.branch.draft, plan, matches, state, request.question,
-            report=guarded, require_review=True,
+            b.branch.draft,
+            plan,
+            matches,
+            state,
+            request.question,
+            report=guarded,
+            require_review=True,
         )
         # The exact accepted set must be the one independently assessed for
         # whole-set safety. A later guard dropping even one certified member
         # invalidates this branch, not a license to emit an unreviewed subset.
         wanted = row.approved_claim_indices
-        if (
-            accepted.accepted_indices != wanted
-            or accepted.claims != [b.branch.draft.claims[i] for i in wanted]
-        ):
+        if accepted.accepted_indices != wanted or accepted.claims != [
+            b.branch.draft.claims[i] for i in wanted
+        ]:
             issues.append(prefix + "certified_set_mismatch")
             issues.extend(accepted.issues)
             continue
         return SelectedBranch(
-            b.branch.draft, guarded, accepted, b.branch_id,
-            [*issues, *accepted.issues], b.branch.name, "approved",
+            b.branch.draft,
+            guarded,
+            accepted,
+            b.branch_id,
+            [*issues, *accepted.issues],
+            b.branch.name,
+            "approved",
         )
     return _none(
         plan,

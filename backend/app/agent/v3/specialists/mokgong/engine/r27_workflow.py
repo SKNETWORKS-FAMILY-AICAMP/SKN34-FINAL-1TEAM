@@ -135,11 +135,17 @@ def _build_legacy_plan(request, scoped, base, analysis):
         if facet_id in existing:
             return plan
         atoms.append(atom.model_copy(update={"related_atom_ids": [facet_id]}, deep=True))
-        atoms.append(r15_requirements.RequirementAtom(
-            id=facet_id, subquestion_id=atom.subquestion_id, kind="facet",
-            request_quote=atom.request_quote, role="facet", relation="part_of",
-            related_atom_ids=[atom.id],
-        ))
+        atoms.append(
+            r15_requirements.RequirementAtom(
+                id=facet_id,
+                subquestion_id=atom.subquestion_id,
+                kind="facet",
+                request_quote=atom.request_quote,
+                role="facet",
+                relation="part_of",
+                related_atom_ids=[atom.id],
+            )
+        )
         existing.add(facet_id)
     return plan.model_copy(update={"atoms": atoms}, deep=True)
 
@@ -179,23 +185,25 @@ def _facet_requests(request, plan, state, matches) -> tuple[FacetRequest, ...]:
         if atom.kind != "facet":
             continue
         hinted_ids = [
-            evidence_id for evidence_id in hinted.get(atom.id, ())
+            evidence_id
+            for evidence_id in hinted.get(atom.id, ())
             if evidence_id in by_id and atom.subquestion_id in by_id[evidence_id].subquestion_ids
         ]
         # R24 resolver eligibility and R27 facet proof decide admissibility. A
         # lexical shared-term/dimension hint is navigation only, never a recall gate.
         owned_ids = [
-            match.evidence.id for match in matches
-            if atom.subquestion_id in match.subquestion_ids
+            match.evidence.id for match in matches if atom.subquestion_id in match.subquestion_ids
         ]
         ids = tuple(dict.fromkeys((*hinted_ids, *owned_ids)))
-        out.append(FacetRequest(
-            facet_id=atom.id,
-            subquestion_id=atom.subquestion_id,
-            text=atom.request_quote,
-            candidate_evidence_ids=ids,
-            context_tags=frozenset(),
-        ))
+        out.append(
+            FacetRequest(
+                facet_id=atom.id,
+                subquestion_id=atom.subquestion_id,
+                text=atom.request_quote,
+                candidate_evidence_ids=ids,
+                context_tags=frozenset(),
+            )
+        )
     return tuple(out)
 
 
@@ -220,44 +228,52 @@ def _answer_messages(request, plan, state, matches, source_filter):
                 body = validation.evidence_text(match.evidence)
                 shared_terms = sorted(facet_terms & r15_requirements._facet_terms(body))[:6]
                 dimension_overlap = [
-                    dimension for dimension in facet_dimensions
+                    dimension
+                    for dimension in facet_dimensions
                     if dimension in r24_generation.dimensions(body)
                 ]
-                candidates.append({
-                    "evidence_id": alias,
-                    "shared_terms": shared_terms,
-                    "dimension_overlap": dimension_overlap,
-                    "semantic_review_required": not bool(shared_terms or dimension_overlap),
-                })
-        hints.append({
-            "atom_id": facet.facet_id,
-            "requirement_id": facet.subquestion_id,
-            "request_quote": facet.text,
-            "facet_dimensions": list(facet_dimensions),
-            "candidate_sources": candidates,
-        })
+                candidates.append(
+                    {
+                        "evidence_id": alias,
+                        "shared_terms": shared_terms,
+                        "dimension_overlap": dimension_overlap,
+                        "semantic_review_required": not bool(shared_terms or dimension_overlap),
+                    }
+                )
+        hints.append(
+            {
+                "atom_id": facet.facet_id,
+                "requirement_id": facet.subquestion_id,
+                "request_quote": facet.text,
+                "facet_dimensions": list(facet_dimensions),
+                "candidate_sources": candidates,
+            }
+        )
         for decision in source_filter.decisions:
             if decision.facet_id != facet.facet_id or not decision.eligible:
                 continue
             alias = aliases.get(decision.evidence_id)
             if alias is None:
                 continue
-            policy_decisions.append({
-                "atom_id": facet.facet_id,
-                "evidence_id": alias,
-                "jurisdiction": decision.jurisdiction,
-                "edition": decision.edition,
-                "source_class": decision.source_class,
-                "legal_effect": decision.legal_effect,
-                "runtime_status": decision.runtime_status,
-                "conditions": list(decision.conditions),
-                "exclusions": list(decision.exclusions),
-            })
+            policy_decisions.append(
+                {
+                    "atom_id": facet.facet_id,
+                    "evidence_id": alias,
+                    "jurisdiction": decision.jurisdiction,
+                    "edition": decision.edition,
+                    "source_class": decision.source_class,
+                    "legal_effect": decision.legal_effect,
+                    "runtime_status": decision.runtime_status,
+                    "conditions": list(decision.conditions),
+                    "exclusions": list(decision.exclusions),
+                }
+            )
     payload["facet_source_hints"] = hints
     payload["r27_source_policy_decisions"] = policy_decisions
     payload["r27_source_policy_notes"] = [
         {"atom_id": facet_id, "notes": list(notes)}
-        for facet_id, notes in source_filter.policy_notes_by_facet.items() if notes
+        for facet_id, notes in source_filter.policy_notes_by_facet.items()
+        if notes
     ]
     payload = generation._mask_data(payload)
     payload, _, _ = r23_review._strip_links(payload)
@@ -266,7 +282,9 @@ def _answer_messages(request, plan, state, matches, source_filter):
     return messages
 
 
-def _validate_initial_facet_allocations(raw, prepared, plan, matches, source_filter, *, raw_only=False):
+def _validate_initial_facet_allocations(
+    raw, prepared, plan, matches, source_filter, *, raw_only=False
+):
     """Bind every initial R26 allocation to R27's exact facet-local allowlist."""
     if not r27_sources.is_verified_source_filter_result(source_filter):
         return {}, ["r27_source_filter_proof_unverified"]
@@ -329,7 +347,9 @@ def _validate_initial_facet_allocations(raw, prepared, plan, matches, source_fil
                 issues.append("r27_initial_facet_allocation_source_wrong_owner:" + row.atom_id)
                 continue
             if not raw_only and evidence_id not in claim_sources.get(atom.subquestion_id, set()):
-                issues.append("r27_initial_facet_allocation_source_not_in_surviving_claim:" + row.atom_id)
+                issues.append(
+                    "r27_initial_facet_allocation_source_not_in_surviving_claim:" + row.atom_id
+                )
                 continue
             actual_ids.append(evidence_id)
         if not actual_ids and not row.gap_reason.strip():
@@ -341,11 +361,15 @@ def _validate_initial_facet_allocations(raw, prepared, plan, matches, source_fil
 _UNALLOCATED_PROPOSAL_SKIP_REASON = "세부 요청에 배분되지 않아 답변에 사용하지 않았습니다."
 
 
-def _mark_valid_generation_abstention(raw, plan, state, request, matches, source_filter, trace) -> bool:
+def _mark_valid_generation_abstention(
+    raw, plan, state, request, matches, source_filter, trace
+) -> bool:
     """Record a no-claim outcome only for a complete, source-bound R23 abstention."""
     if (
         not isinstance(raw, r26_generation.R23Draft)
-        or trace.api_failed or trace.errors or trace.review_outcome != "not_run"
+        or trace.api_failed
+        or trace.errors
+        or trace.review_outcome != "not_run"
         or not matches
         or "r27_source_resolution_proof_invalid" in trace.validation_issues
         or not r27_sources.is_verified_source_filter_result(source_filter)
@@ -361,7 +385,8 @@ def _mark_valid_generation_abstention(raw, plan, state, request, matches, source
     facets = [atom for atom in plan.atoms if atom.kind == "facet"]
     facet_ids = [atom.id for atom in facets]
     if (
-        not facets or len(facet_ids) != len(set(facet_ids))
+        not facets
+        or len(facet_ids) != len(set(facet_ids))
         or any(atom.subquestion_id not in requirement_set for atom in facets)
     ):
         return False
@@ -371,14 +396,20 @@ def _mark_valid_generation_abstention(raw, plan, state, request, matches, source
         return False
     allocation_ids = [row.atom_id for row in raw.facet_allocations]
     if (
-        len(allocation_ids) != len(facet_ids) or set(allocation_ids) != set(facet_ids)
+        len(allocation_ids) != len(facet_ids)
+        or set(allocation_ids) != set(facet_ids)
         or any(row.evidence_ids or not row.gap_reason.strip() for row in raw.facet_allocations)
         or any(not decision.gap_reason.strip() for decision in raw.decisions)
     ):
         return False
 
     selected, facet_issues = _validate_initial_facet_allocations(
-        raw, None, plan, matches, source_filter, raw_only=True,
+        raw,
+        None,
+        plan,
+        matches,
+        source_filter,
+        raw_only=True,
     )
     if facet_issues or any(selected.values()):
         return False
@@ -416,7 +447,8 @@ def _mark_valid_generation_abstention(raw, plan, state, request, matches, source
             span = whole.get(alias)
             match = by_id.get(span.evidence_id) if span is not None else None
             if (
-                alias not in allowed or match is None
+                alias not in allowed
+                or match is None
                 or requirement_id not in match.subquestion_ids
                 or match.support not in {"direct", "conditional"}
                 or span.alias != alias
@@ -430,10 +462,14 @@ def _mark_valid_generation_abstention(raw, plan, state, request, matches, source
             )
             for alias in proposal_ids
         ]
-        sanitized_decisions.append(decision.model_copy(update={
-            "proposals": [],
-            "skipped_sources": [*decision.skipped_sources, *quarantined],
-        }))
+        sanitized_decisions.append(
+            decision.model_copy(
+                update={
+                    "proposals": [],
+                    "skipped_sources": [*decision.skipped_sources, *quarantined],
+                }
+            )
+        )
 
     # Re-run the unchanged R25/R26 structural and ownership gates on a private
     # copy. Unallocated proposal text never becomes a claim or public notice.
@@ -475,10 +511,18 @@ def _explicit_abstention_coverage(plan, rows):
         row["status"] = "unanswered"
         row["evidence_ids"] = []
         row["accepted_claim_indices"] = []
-        row["reason_codes"] = list(dict.fromkeys([
-            *(row.get("reason_codes", []) if isinstance(row.get("reason_codes"), list) else []),
-            "r27_generation_explicit_gap",
-        ]))
+        row["reason_codes"] = list(
+            dict.fromkeys(
+                [
+                    *(
+                        row.get("reason_codes", [])
+                        if isinstance(row.get("reason_codes"), list)
+                        else []
+                    ),
+                    "r27_generation_explicit_gap",
+                ]
+            )
+        )
         row["r15_atoms"] = [
             {
                 "atom_id": atom.id,
@@ -517,7 +561,9 @@ def _initial_noop_candidate(raw, plan):
     ):
         return raw, ()
     try:
-        checked = r26_generation.R23Draft.model_validate(raw.model_dump(warnings=False), strict=True)
+        checked = r26_generation.R23Draft.model_validate(
+            raw.model_dump(warnings=False), strict=True
+        )
     except (ValueError, TypeError, AttributeError):
         return raw, ()
     known = {sub.id for sub in plan.subquestions}
@@ -533,8 +579,11 @@ def _initial_noop_candidate(raw, plan):
     for rows in grouped.values():
         if len(rows) == 1:
             continue
-        empty = [index for index, row in rows
-                 if not row.proposals and not row.skipped_sources and not row.gap_reason.strip()]
+        empty = [
+            index
+            for index, row in rows
+            if not row.proposals and not row.skipped_sources and not row.gap_reason.strip()
+        ]
         # 공백 행만 여럿이거나 내용이 있는 중복 행은 기존 검사에 맡긴다.
         if len(empty) != len(rows) - 1:
             return raw, ()
@@ -542,21 +591,39 @@ def _initial_noop_candidate(raw, plan):
     if not removed:
         return raw, ()
     excluded = set(removed)
-    candidate = checked.model_copy(update={
-        "decisions": [row for index, row in enumerate(checked.decisions) if index not in excluded],
-    }, deep=True)
+    candidate = checked.model_copy(
+        update={
+            "decisions": [
+                row for index, row in enumerate(checked.decisions) if index not in excluded
+            ],
+        },
+        deep=True,
+    )
     return candidate, tuple(sorted(removed))
 
 
 def _prepare_initial_draft(raw, plan, matches, state, request, source_filter):
     """원본 할당을 먼저 검사하고 정규화 후보에도 모든 기존 검사를 적용한다."""
     _, raw_issues = _validate_initial_facet_allocations(
-        raw, None, plan, matches, source_filter, raw_only=True,
+        raw,
+        None,
+        plan,
+        matches,
+        source_filter,
+        raw_only=True,
     )
     if raw_issues:
-        return raw, r26_generation.PreparedDraft(
-            None, [], raw_issues, sum(len(d.proposals) for d in raw.decisions), 0,
-        ), ()
+        return (
+            raw,
+            r26_generation.PreparedDraft(
+                None,
+                [],
+                raw_issues,
+                sum(len(d.proposals) for d in raw.decisions),
+                0,
+            ),
+            (),
+        )
     candidate, removed = _initial_noop_candidate(raw, plan)
     if removed:
         prepared = r26_generation.prepare_draft(candidate, plan, matches, state, request)
@@ -564,25 +631,46 @@ def _prepare_initial_draft(raw, plan, matches, state, request, source_filter):
         # 분리와 중복 행 정규화를 결합하지 않는다.
         if prepared.draft is not None and not prepared.issues:
             _, issues = _validate_initial_facet_allocations(
-                candidate, prepared, plan, matches, source_filter,
+                candidate,
+                prepared,
+                plan,
+                matches,
+                source_filter,
             )
             if not issues and not r25_review.scope_issues(plan, matches, prepared.draft):
                 return candidate, prepared, removed
-    return raw, r26_generation.prepare_draft(
-        raw, plan, matches, state, request, isolate_rejected=True,
-    ), ()
+    return (
+        raw,
+        r26_generation.prepare_draft(
+            raw,
+            plan,
+            matches,
+            state,
+            request,
+            isolate_rejected=True,
+        ),
+        (),
+    )
 
 
 def _final_use_by_facet(
-    report, draft, accepted, source_filter, selected_by_facet, facet_ids=None,
+    report,
+    draft,
+    accepted,
+    source_filter,
+    selected_by_facet,
+    facet_ids=None,
 ) -> dict[str, tuple[str, ...]]:
     """Count only evidence assigned to a facet that actually supports the accepted claim."""
     if report is None or draft is None:
         return {}
     accepted_indices = set(getattr(accepted, "accepted_indices", ()))
-    accepted_by_index = dict(zip(
-        getattr(accepted, "accepted_indices", ()), getattr(accepted, "claims", ()),
-    ))
+    accepted_by_index = dict(
+        zip(
+            getattr(accepted, "accepted_indices", ()),
+            getattr(accepted, "claims", ()),
+        )
+    )
     out: dict[str, list[str]] = defaultdict(list)
     eligible_by_facet = source_filter.eligible_by_facet
     for check in getattr(report, "atom_checks", ()) or ():
@@ -592,7 +680,11 @@ def _final_use_by_facet(
         allocated = set(selected_by_facet.get(check.atom_id, ()))
         for support in getattr(check, "claim_supports", ()) or ():
             index = support.claim_index
-            if index not in accepted_indices or index not in accepted_by_index or not 0 <= index < len(draft.claims):
+            if (
+                index not in accepted_indices
+                or index not in accepted_by_index
+                or not 0 <= index < len(draft.claims)
+            ):
                 continue
             claim = accepted_by_index[index]
             if claim.subquestion_id != check.subquestion_id or index >= len(draft.claims):
@@ -600,13 +692,23 @@ def _final_use_by_facet(
             if claim.model_dump(mode="json") != draft.claims[index].model_dump(mode="json"):
                 continue
             for evidence_id in claim.evidence_ids:
-                if evidence_id in allowed and evidence_id in allocated and evidence_id not in out[check.atom_id]:
+                if (
+                    evidence_id in allowed
+                    and evidence_id in allocated
+                    and evidence_id not in out[check.atom_id]
+                ):
                     out[check.atom_id].append(evidence_id)
     return {facet_id: tuple(ids) for facet_id, ids in out.items()}
 
 
 def _facet_use_issues(
-    report, draft, accepted, source_filter, selected_by_facet, *, nonfacet_atom_ids=(),
+    report,
+    draft,
+    accepted,
+    source_filter,
+    selected_by_facet,
+    *,
+    nonfacet_atom_ids=(),
 ) -> list[str]:
     """Every accepted faceted claim needs a real facet witness and an allocated eligible source."""
     issues = []
@@ -620,7 +722,11 @@ def _facet_use_issues(
         issues.append("r27_final_use_facet_allowlist_binding_invalid")
     for facet_id, evidence_ids in selected_by_facet.items():
         allowed = set(eligible.get(facet_id, ()))
-        if facet_id not in eligible or len(evidence_ids) != len(set(evidence_ids)) or not set(evidence_ids).issubset(allowed):
+        if (
+            facet_id not in eligible
+            or len(evidence_ids) != len(set(evidence_ids))
+            or not set(evidence_ids).issubset(allowed)
+        ):
             issues.append("r27_final_use_selected_allocation_invalid:" + facet_id)
 
     checks_by_id = {}
@@ -644,7 +750,9 @@ def _facet_use_issues(
 
     accepted_indices = list(getattr(accepted, "accepted_indices", ()))
     accepted_claims = list(getattr(accepted, "claims", ()))
-    if len(accepted_indices) != len(accepted_claims) or len(accepted_indices) != len(set(accepted_indices)):
+    if len(accepted_indices) != len(accepted_claims) or len(accepted_indices) != len(
+        set(accepted_indices)
+    ):
         issues.append("r27_final_use_accepted_claim_binding_invalid")
         return list(dict.fromkeys(issues))
     accepted_by_index = dict(zip(accepted_indices, accepted_claims, strict=True))
@@ -656,23 +764,30 @@ def _facet_use_issues(
             if claim is None:
                 continue
             if claim.subquestion_id != check.subquestion_id:
-                issues.append("r27_final_use_support_wrong_subquestion:" + facet_id + ":" + str(index))
+                issues.append(
+                    "r27_final_use_support_wrong_subquestion:" + facet_id + ":" + str(index)
+                )
                 continue
             claim_quote = str(getattr(support, "claim_quote", "")).strip()
             if not claim_quote or claim_quote not in str(getattr(claim, "text", "")):
                 issues.append("r27_final_use_support_quote_missing:" + facet_id + ":" + str(index))
                 continue
             if check.status == "unanswered":
-                issues.append("r27_final_use_support_on_unanswered_facet:" + facet_id + ":" + str(index))
+                issues.append(
+                    "r27_final_use_support_on_unanswered_facet:" + facet_id + ":" + str(index)
+                )
                 continue
             supported_facets[index].add(facet_id)
 
     for index, claim in accepted_by_index.items():
-        if not 0 <= index < len(draft.claims) or claim.model_dump(mode="json") != draft.claims[index].model_dump(mode="json"):
+        if not 0 <= index < len(draft.claims) or claim.model_dump(mode="json") != draft.claims[
+            index
+        ].model_dump(mode="json"):
             issues.append("r27_final_use_accepted_claim_draft_identity_mismatch:" + str(index))
             continue
         relevant_facets = {
-            facet.facet_id for facet in source_filter.facets
+            facet.facet_id
+            for facet in source_filter.facets
             if facet.subquestion_id == claim.subquestion_id
         }
         if not relevant_facets:
@@ -688,10 +803,17 @@ def _facet_use_issues(
             allocated = set(selected_by_facet.get(facet_id, ()))
             matching = claim_sources & allowed & allocated
             if not matching:
-                issues.append("r27_final_use_claim_has_no_allocated_source:" + facet_id + ":" + str(index))
+                issues.append(
+                    "r27_final_use_claim_has_no_allocated_source:" + facet_id + ":" + str(index)
+                )
             assigned_sources.update(matching)
         for evidence_id in claim_sources - assigned_sources:
-            issues.append("r27_final_use_claim_source_not_allocated_to_supporting_facet:" + str(index) + ":" + evidence_id)
+            issues.append(
+                "r27_final_use_claim_source_not_allocated_to_supporting_facet:"
+                + str(index)
+                + ":"
+                + evidence_id
+            )
     return list(dict.fromkeys(issues))
 
 
@@ -727,7 +849,9 @@ def _source_audit_trace(trace, resolution, source_filter, metrics) -> None:
         for row in resolution.audit
     ]
     audit_json = json.dumps(audit_rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    trace.warnings.append("r27_source_resolver_audit_sha256:" + hashlib.sha256(audit_json.encode("utf-8")).hexdigest())
+    trace.warnings.append(
+        "r27_source_resolver_audit_sha256:" + hashlib.sha256(audit_json.encode("utf-8")).hexdigest()
+    )
     trace.warnings.append("r27_source_resolver_audit:" + audit_json)
     decision_rows = [
         {
@@ -745,22 +869,44 @@ def _source_audit_trace(trace, resolution, source_filter, metrics) -> None:
         }
         for row in source_filter.decisions
     ]
-    decision_json = json.dumps(decision_rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    decision_json = json.dumps(
+        decision_rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
     trace.warnings.append("r27_source_filter_decisions:" + decision_json)
-    trace.warnings.append("r27_facet_evidence_metrics:" + json.dumps(metrics, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+    trace.warnings.append(
+        "r27_facet_evidence_metrics:"
+        + json.dumps(metrics, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    )
 
 
 async def _attempt_repair(
-    run, request, plan, state, r24_matches, source_filter,
-    draft, report, accepted, coverage_rows, selected_by_facet,
+    run,
+    request,
+    plan,
+    state,
+    r24_matches,
+    source_filter,
+    draft,
+    report,
+    accepted,
+    coverage_rows,
+    selected_by_facet,
 ):
     """Run one selective repair and one completely fresh full branch review."""
     original = (list(source_filter.matches), draft, report, accepted, coverage_rows, {})
     if draft is None or report is None or report.safety_complete is not True:
         return original
     context = r27_repair.prepare_context(
-        request, plan, state, list(r24_matches), draft, report, accepted,
-        coverage_rows, run.kb, source_filter,
+        request,
+        plan,
+        state,
+        list(r24_matches),
+        draft,
+        report,
+        accepted,
+        coverage_rows,
+        run.kb,
+        source_filter,
     )
     run.trace.warnings.extend(context.issues)
     if not context.should_call:
@@ -791,7 +937,8 @@ async def _attempt_repair(
         return original
     try:
         review_request = r27_repair.fresh_review_messages(
-            context, prepared.draft,
+            context,
+            prepared.draft,
             safety_notices=validation.safety_notices(plan.risk_flags),
         )
     except Exception as exc:  # noqa: BLE001 - malformed review packet must fail closed
@@ -799,7 +946,10 @@ async def _attempt_repair(
         return original
     checked = await run.call(r26_review.R26ReviewBundle, list(review_request.messages))
     selection = r27_repair.select_repaired_branch(
-        context, prepared.draft, review_request, checked,
+        context,
+        prepared.draft,
+        review_request,
+        checked,
     )
     run.trace.validation_issues.extend(selection.issues)
     if selection.selected is None:
@@ -810,11 +960,20 @@ async def _attempt_repair(
     new_matches = list(context.matches)
     combined_selected = _add_repair_allocations(selected_by_facet, raw, context)
     raw_rows = r16_workflow._coverage(
-        plan, new_matches, selected.accepted, selected.report, selected.draft,
+        plan,
+        new_matches,
+        selected.accepted,
+        selected.report,
+        selected.draft,
     )
     final_use = r27_final_use.build_final_use(
-        plan, selected.report, selected.draft, selected.accepted,
-        source_filter, combined_selected, raw_rows,
+        plan,
+        selected.report,
+        selected.draft,
+        selected.accepted,
+        source_filter,
+        combined_selected,
+        raw_rows,
     )
     run.trace.validation_issues.extend(final_use.issues)
     if final_use.fatal:
@@ -823,7 +982,9 @@ async def _attempt_repair(
     new_accepted = final_use.accepted
     new_rows = final_use.coverage_rows
     old_prefix = [claim.model_dump(mode="json") for claim in accepted.claims]
-    if [claim.model_dump(mode="json") for claim in new_accepted.claims[:len(old_prefix)]] != old_prefix:
+    if [
+        claim.model_dump(mode="json") for claim in new_accepted.claims[: len(old_prefix)]
+    ] != old_prefix:
         run.trace.validation_issues.append("r27_repair_final_use_prior_claim_prefix_changed")
         run.trace.warnings.append("r27_repair_final_use_projection_rejected")
         return original
@@ -833,7 +994,10 @@ async def _attempt_repair(
         return original
     improved, issues = r27_repair.coverage_improved(context, new_rows)
     if not r15_cost.repair_progress(
-        accepted, new_accepted, coverage_rows, new_rows,
+        accepted,
+        new_accepted,
+        coverage_rows,
+        new_rows,
         {target.requirement_id for target in context.active_targets},
     ):
         improved = False
@@ -845,8 +1009,12 @@ async def _attempt_repair(
     run.trace.path = "r27_selective_repair_fresh_full_review"
     run.trace.warnings.append("r27_repair_accepted")
     return (
-        new_matches, selected.draft, selected.report, new_accepted,
-        new_rows, _add_repair_allocations({}, raw, context),
+        new_matches,
+        selected.draft,
+        selected.report,
+        new_accepted,
+        new_rows,
+        _add_repair_allocations({}, raw, context),
     )
 
 
@@ -860,7 +1028,8 @@ def _proposal_semantics(raw, plan, matches, state, request):
     def normalized(value):
         punctuation = ".,!?:;，。！？；：·ㆍ…"
         return "".join(
-            character for character in value
+            character
+            for character in value
             if not character.isspace() and character not in punctuation
         )
 
@@ -872,22 +1041,34 @@ def _proposal_semantics(raw, plan, matches, state, request):
             match = by_id.get(span.evidence_id) if span is not None else None
             pair = (
                 r26_generation.r25_generation._prepare_pair(
-                    proposal, decision.requirement_id, span, match,
-                    plan, by_id, state, request,
-                ) if span is not None and match is not None else None
+                    proposal,
+                    decision.requirement_id,
+                    span,
+                    match,
+                    plan,
+                    by_id,
+                    state,
+                    request,
+                )
+                if span is not None and match is not None
+                else None
             )
             claim = pair.claim if pair is not None else None
             body = (
-                claim.text if claim is not None
-                else span.text if span is not None and proposal.mode == "exact_reviewed"
+                claim.text
+                if claim is not None
+                else span.text
+                if span is not None and proposal.mode == "exact_reviewed"
                 else proposal.text.strip()
             )
-            proposals.append((
-                proposal.evidence_id,
-                normalized(body),
-                claim.status if claim is not None else "unprepared",
-                normalized(claim.applicability) if claim is not None else "",
-            ))
+            proposals.append(
+                (
+                    proposal.evidence_id,
+                    normalized(body),
+                    claim.status if claim is not None else "unprepared",
+                    normalized(claim.applicability) if claim is not None else "",
+                )
+            )
         rows.append((decision.requirement_id, tuple(sorted(proposals))))
     return tuple(sorted(rows))
 
@@ -896,33 +1077,45 @@ def _allocation_semantics(raw):
     """Return the source-to-facet mapping, excluding explanatory gap wording."""
     if not isinstance(raw, r26_generation.R23Draft):
         return None
-    return tuple(sorted(
-        (row.atom_id, tuple(sorted(row.evidence_ids)))
-        for row in raw.facet_allocations
-    ))
+    return tuple(
+        sorted((row.atom_id, tuple(sorted(row.evidence_ids))) for row in raw.facet_allocations)
+    )
 
 
 def _is_pure_unmapped_allocation_failure(raw, plan, matches, state, request, source_filter):
     """Allow unchanged claims only when R25 passed and allocation alone failed."""
     _, raw_issues = _validate_initial_facet_allocations(
-        raw, None, plan, matches, source_filter, raw_only=True,
+        raw,
+        None,
+        plan,
+        matches,
+        source_filter,
+        raw_only=True,
     )
     if raw_issues:
         return False
     allocation_issues = r26_generation._facet_allocation_issues(
-        raw, plan, matches, state, request,
+        raw,
+        plan,
+        matches,
+        state,
+        request,
     )
-    if (
-        not allocation_issues
-        or any(not issue.startswith("r26_facet_allocation_proposal_unmapped:")
-               for issue in allocation_issues)
+    if not allocation_issues or any(
+        not issue.startswith("r26_facet_allocation_proposal_unmapped:")
+        for issue in allocation_issues
     ):
         return False
     base = r26_generation.r25_generation.R23Draft(
-        decisions=raw.decisions, clarification=raw.clarification,
+        decisions=raw.decisions,
+        clarification=raw.clarification,
     )
     prepared = r26_generation.r25_generation.prepare_draft(
-        base, plan, matches, state, request,
+        base,
+        plan,
+        matches,
+        state,
+        request,
     )
     return bool(
         prepared.draft is not None
@@ -933,7 +1126,14 @@ def _is_pure_unmapped_allocation_failure(raw, plan, matches, state, request, sou
 
 
 async def _retry_rejected_initial_draft(
-    run, request, plan, state, matches, source_filter, initial_raw, rejection_codes,
+    run,
+    request,
+    plan,
+    state,
+    matches,
+    source_filter,
+    initial_raw,
+    rejection_codes,
 ):
     """Retry one rejected R23 draft with the same eligible pool and a fresh R26 review."""
     if initial_raw is None or run.trace.api_failed:
@@ -979,24 +1179,33 @@ async def _retry_rejected_initial_draft(
                 or facet.subquestion_id not in match.subquestion_ids
                 or match.support not in {"direct", "conditional"}
             ):
-                run.trace.warnings.append("r27_rejected_draft_retry_skipped_invalid_facet_allowlist")
+                run.trace.warnings.append(
+                    "r27_rejected_draft_retry_skipped_invalid_facet_allowlist"
+                )
                 return None
             has_eligible_incomplete_facet = True
     if not has_eligible_incomplete_facet:
         run.trace.warnings.append("r27_rejected_draft_retry_skipped_no_eligible_facet_source")
         return None
 
-    codes = list(dict.fromkeys(
-        issue.strip()[:240]
-        for issue in rejection_codes
-        if isinstance(issue, str) and issue.strip()
-    ))[:24]
+    codes = list(
+        dict.fromkeys(
+            issue.strip()[:240]
+            for issue in rejection_codes
+            if isinstance(issue, str) and issue.strip()
+        )
+    )[:24]
     if not codes:
         run.trace.warnings.append("r27_rejected_draft_retry_skipped_without_rejection_codes")
         return None
 
     pure_unmapped_allocation = _is_pure_unmapped_allocation_failure(
-        initial_raw, plan, matches, state, request, source_filter,
+        initial_raw,
+        plan,
+        matches,
+        state,
+        request,
+        source_filter,
     )
     messages = _answer_messages(request, plan, state, matches, source_filter)
     payload = json.loads(messages[1][1])
@@ -1022,9 +1231,8 @@ async def _retry_rejected_initial_draft(
         run.trace.warnings.append("r27_rejected_draft_retry_generation_unavailable")
         return None
 
-    same_semantics = (
-        _proposal_semantics(raw, plan, matches, state, request)
-        == _proposal_semantics(initial_raw, plan, matches, state, request)
+    same_semantics = _proposal_semantics(raw, plan, matches, state, request) == _proposal_semantics(
+        initial_raw, plan, matches, state, request
     )
     allocation_changed = _allocation_semantics(raw) != _allocation_semantics(initial_raw)
     if same_semantics and not (pure_unmapped_allocation and allocation_changed):
@@ -1032,7 +1240,12 @@ async def _retry_rejected_initial_draft(
         return None
 
     effective_raw, prepared, removed = _prepare_initial_draft(
-        raw, plan, matches, state, request, source_filter,
+        raw,
+        plan,
+        matches,
+        state,
+        request,
+        source_filter,
     )
     run.trace.validation_issues.extend(prepared.issues)
     if removed:
@@ -1041,11 +1254,16 @@ async def _retry_rejected_initial_draft(
         run.trace.warnings.append("r27_rejected_draft_retry_preparation_rejected")
         return None
     effective_raw = (
-        prepared.effective_raw if isinstance(prepared, r26_generation.R27PreparedDraft)
+        prepared.effective_raw
+        if isinstance(prepared, r26_generation.R27PreparedDraft)
         else effective_raw
     )
     selected_by_facet, allocation_issues = _validate_initial_facet_allocations(
-        effective_raw, prepared, plan, matches, source_filter,
+        effective_raw,
+        prepared,
+        plan,
+        matches,
+        source_filter,
     )
     run.trace.validation_issues.extend(allocation_issues)
     if allocation_issues:
@@ -1064,7 +1282,11 @@ async def _retry_rejected_initial_draft(
         return None
 
     review_messages = r26_review.verification_messages(
-        request, plan, state, matches, prepared.draft,
+        request,
+        plan,
+        state,
+        matches,
+        prepared.draft,
         safety_notices=validation.safety_notices(plan.risk_flags),
     )
     review_packet = json.loads(review_messages[1][1])
@@ -1093,7 +1315,12 @@ async def _retry_rejected_initial_draft(
         run.trace.warnings.append("r27_rejected_draft_retry_review_unavailable")
         return None
     selection = r26_review.select_branch(
-        request, plan, state, matches, prepared.draft, checked,
+        request,
+        plan,
+        state,
+        matches,
+        prepared.draft,
+        checked,
     )
     _record_review_outcome(
         run.trace,
@@ -1245,7 +1472,13 @@ async def consult_r27(
                 not frame.deferred_requirements
                 and not state_issues
                 and _mark_valid_generation_abstention(
-                    raw, plan, state, request, matches, source_filter, trace,
+                    raw,
+                    plan,
+                    state,
+                    request,
+                    matches,
+                    source_filter,
+                    trace,
                 )
             )
             if not explicit_abstention:
@@ -1308,7 +1541,11 @@ async def consult_r27(
                             trace.r27_generation_outcome = "review_required"
                             scope_issues = r25_review.scope_issues(plan, matches, draft)
                             trace.validation_issues.extend(scope_issues)
-                            branches = r26_review.prepare_branches(plan, matches, draft) if not scope_issues else []
+                            branches = (
+                                r26_review.prepare_branches(plan, matches, draft)
+                                if not scope_issues
+                                else []
+                            )
                             if not scope_issues and branches:
                                 review_messages = r26_review.verification_messages(
                                     request,
@@ -1336,7 +1573,9 @@ async def consult_r27(
                                     )
                                 review_messages[0] = (
                                     review_messages[0][0],
-                                    review_messages[0][1] + "\n\n" + generation.prompt("verify_r27"),
+                                    review_messages[0][1]
+                                    + "\n\n"
+                                    + generation.prompt("verify_r27"),
                                 )
                                 if review_packet.get("draft_selection_valid"):
                                     checked = await run.call(
@@ -1355,7 +1594,9 @@ async def consult_r27(
                                         selection.outcome,
                                         source_proof_valid=(
                                             r27_sources.is_verified_r24_resolution(resolution)
-                                            and r27_sources.is_verified_source_filter_result(source_filter)
+                                            and r27_sources.is_verified_source_filter_result(
+                                                source_filter
+                                            )
                                         ),
                                     )
                                     draft, report, accepted = (
@@ -1374,7 +1615,10 @@ async def consult_r27(
                                         )
                                 else:
                                     trace.warnings.append("r27_initial_branch_packet_invalid")
-                                    retry_candidate = (effective_raw, ["r26_initial_branch_packet_invalid"])
+                                    retry_candidate = (
+                                        effective_raw,
+                                        ["r26_initial_branch_packet_invalid"],
+                                    )
                                     accepted = r21_validation.validate(
                                         draft,
                                         plan,
@@ -1418,10 +1662,22 @@ async def consult_r27(
                 elif prepared.issues:
                     retry_candidate = (initial_raw, prepared.issues)
 
-    if retry_candidate is not None and report is None and not accepted.claims and not trace.api_failed:
+    if (
+        retry_candidate is not None
+        and report is None
+        and not accepted.claims
+        and not trace.api_failed
+    ):
         initial_raw, rejection_codes = retry_candidate
         retried = await _retry_rejected_initial_draft(
-            run, request, plan, state, matches, source_filter, initial_raw, rejection_codes,
+            run,
+            request,
+            plan,
+            state,
+            matches,
+            source_filter,
+            initial_raw,
+            rejection_codes,
         )
         if retried is not None:
             draft, report, accepted, selected_by_facet = retried
@@ -1433,14 +1689,26 @@ async def consult_r27(
             trace.r27_generation_outcome = "invalid"
             trace.validation_issues.append("r27_generation_abstention_coverage_invalid")
             initial_final_use = r27_final_use.build_final_use(
-                plan, report, draft, accepted, source_filter, selected_by_facet, rows,
+                plan,
+                report,
+                draft,
+                accepted,
+                source_filter,
+                selected_by_facet,
+                rows,
             )
         else:
             rows = projected_rows
             initial_final_use = _empty_abstention_final_use(plan, accepted, rows)
     else:
         initial_final_use = r27_final_use.build_final_use(
-            plan, report, draft, accepted, source_filter, selected_by_facet, rows,
+            plan,
+            report,
+            draft,
+            accepted,
+            source_filter,
+            selected_by_facet,
+            rows,
         )
     trace.validation_issues.extend(initial_final_use.issues)
     if initial_final_use.fatal:
@@ -1480,7 +1748,11 @@ async def consult_r27(
         trace.warnings.append("r27_final_claims_removed_without_full_independent_review")
         draft, report, accepted = None, None, _empty(plan)
         selected_by_facet = {}
-    if explicit_abstention and trace.r27_generation_outcome == "no_evidence" and not initial_final_use.fatal:
+    if (
+        explicit_abstention
+        and trace.r27_generation_outcome == "no_evidence"
+        and not initial_final_use.fatal
+    ):
         final_use = initial_final_use
     else:
         final_use = r27_final_use.build_final_use(

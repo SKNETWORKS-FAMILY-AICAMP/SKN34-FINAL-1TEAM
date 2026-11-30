@@ -5,19 +5,22 @@ filter_before_draft after retrieval and before the first draft-model call, then
 pass eligible_by_facet into draft construction and validation. This module does
 not add, upgrade, or make any source authoritative.
 """
+
 from __future__ import annotations
 
 import csv
 import hashlib
+import itertools
 import json
 import re
 from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
-from typing import Iterable, Literal, Mapping, Sequence
+from typing import Literal
 from urllib.parse import urlsplit
 from weakref import WeakKeyDictionary
 
@@ -26,9 +29,14 @@ from .schemas import EvidenceItem, EvidenceMatch
 KR = "KR"
 GB_ENG = "GB-ENG"
 
-_ALLOWED_REVIEW_STATES = frozenset({
-    "author_checked", "ok", "verified_summary_identity", "verified_policy_identity",
-})
+_ALLOWED_REVIEW_STATES = frozenset(
+    {
+        "author_checked",
+        "ok",
+        "verified_summary_identity",
+        "verified_policy_identity",
+    }
+)
 _EDITION_DATE = re.compile(r"(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)")
 _SOURCE_REF = re.compile(r"^source:.+@[0-9a-f]{64}$")
 _FIRE = re.compile(r"방화|내화|방화구획")
@@ -54,12 +62,14 @@ _BOOK_DATA = "data/processed/13_interior_guide_book_rag.csv"
 _CARD_DATA = "backend/app/agent/v3/specialists/mokgong/engine/data/mokgong.jsonl"
 _CITATION_DATA = "backend/app/agent/v3/specialists/mokgong/citation_manifest.json"
 _POLICY_DATA = "backend/app/agent/v3/specialists/mokgong/source_policy.json"
-_BOOK_INPUT_SHA = MappingProxyType({
-    _BOOK_DATA: "b3acf114cd4adb1dc83e49ff7c75ebbc7e8512ae4989e8257857ba11fb66205c",
-    _CARD_DATA: "3952c2dcfcd1dd6a3d46a8373d312efc0d430a2a13194d75ac18ab8a1d63dc1b",
-    _CITATION_DATA: "a282bb34ba32e1fff701c151aa4b8c9e1d09a81c950b2e6f342d6168f0425217",
-    _POLICY_DATA: "d9ab1d96cb112764288b362a25e31f3cc69bf5af86e61e3c75f0da0ba113b17a",
-})
+_BOOK_INPUT_SHA = MappingProxyType(
+    {
+        _BOOK_DATA: "b3acf114cd4adb1dc83e49ff7c75ebbc7e8512ae4989e8257857ba11fb66205c",
+        _CARD_DATA: "3952c2dcfcd1dd6a3d46a8373d312efc0d430a2a13194d75ac18ab8a1d63dc1b",
+        _CITATION_DATA: "a282bb34ba32e1fff701c151aa4b8c9e1d09a81c950b2e6f342d6168f0425217",
+        _POLICY_DATA: "d9ab1d96cb112764288b362a25e31f3cc69bf5af86e61e3c75f0da0ba113b17a",
+    }
+)
 _BASIC_TERM = re.compile(
     r"뭐(?:예요|에요|야|죠|인지)|뭔가요|무엇|무슨\s*(?:뜻|말|역할|기능)|"
     r"어떤\s*(?:부분|부재|역할|기능|뜻)|정의|뜻|용어|어디에\s*쓰"
@@ -78,7 +88,8 @@ def basic_book_term_question(text: str) -> bool:
     from . import understanding
 
     return bool(
-        isinstance(text, str) and _BASIC_TERM.search(text)
+        isinstance(text, str)
+        and _BASIC_TERM.search(text)
         and not _BOOK_NON_BASIC.search(text)
         and not (set(topics.goals(text)) - {"meaning"})
         and not understanding.risks(text)
@@ -88,7 +99,8 @@ def basic_book_term_question(text: str) -> bool:
 def _basic_book_plan(plan) -> bool:
     return bool(
         getattr(plan, "question_frame_projection", False)
-        and plan.subquestions and not plan.risk_flags
+        and plan.subquestions
+        and not plan.risk_flags
         and all(sub.intent == "meaning" for sub in plan.subquestions)
         and basic_book_term_question(plan.requested_scope)
     )
@@ -100,16 +112,19 @@ _CHOICE_COMPARE = re.compile(
     r"뭐가\s*(?:나|좋)|뭘로|중\s*뭐|할지|갈지|바꿀지|"
     r"대신|리폼|어울|장단점|더\s*(?:좋|낫)|우열|유리"
 )
-_COMPARE_JOIN = re.compile(r"\s*(?:과|와|랑|이랑|및|·|ㆍ|,|/|vs\.?)\s*", re.I)
+_COMPARE_JOIN = re.compile(r"\s*(?:과|와|랑|이랑|및|·|ㆍ|,|/|vs\.?)\s*", re.IGNORECASE)
 
 
 def _literal_comparison_labels(text: str) -> tuple[str, ...]:
     from .. import topics
 
     hits = sorted(
-        {(m.start(), m.end()) for t in topics.TOPICS
-         if t.name not in topics.CONTEXT_TOPICS | topics.RISK_TOPICS
-         for m in t.pattern.finditer(text)},
+        {
+            (m.start(), m.end())
+            for t in topics.TOPICS
+            if t.name not in topics.CONTEXT_TOPICS | topics.RISK_TOPICS
+            for m in t.pattern.finditer(text)
+        },
         key=lambda span: (span[0], -span[1]),
     )
     spans = []
@@ -117,9 +132,10 @@ def _literal_comparison_labels(text: str) -> tuple[str, ...]:
         if not spans or a >= spans[-1][1]:
             spans.append((a, b))
     labels = []
-    for (a, b), (c, d) in zip(spans, spans[1:]):
-        if (_COMPARE_JOIN.fullmatch(text[b:c])
-                and "".join(text[a:b].split()) != "".join(text[c:d].split())):
+    for (a, b), (c, d) in itertools.pairwise(spans):
+        if _COMPARE_JOIN.fullmatch(text[b:c]) and "".join(text[a:b].split()) != "".join(
+            text[c:d].split()
+        ):
             labels.extend((text[a:b], text[c:d]))
     return tuple(dict.fromkeys(labels))
 
@@ -130,8 +146,10 @@ def neutral_book_comparison_question(text: str) -> bool:
     from . import understanding
 
     return bool(
-        isinstance(text, str) and _NEUTRAL_COMPARE.search(text)
-        and not _BOOK_NON_BASIC.search(text) and not _CHOICE_COMPARE.search(text)
+        isinstance(text, str)
+        and _NEUTRAL_COMPARE.search(text)
+        and not _BOOK_NON_BASIC.search(text)
+        and not _CHOICE_COMPARE.search(text)
         and not understanding.risks(text)
         and not (set(topics.goals(text)) - {"meaning", "choose"})
         and len(_literal_comparison_labels(text)) >= 2
@@ -143,8 +161,11 @@ def _book_comparison_owners(plan) -> tuple[tuple[str, str], ...]:
 
     if (
         not isinstance(plan, question_plan.R27QuestionPlan)
-        or plan.risk_flags or plan.explicit_conditions or plan.unknown_conditions
-        or not plan.subquestions or not all(s.intent == "meaning" for s in plan.subquestions)
+        or plan.risk_flags
+        or plan.explicit_conditions
+        or plan.unknown_conditions
+        or not plan.subquestions
+        or not all(s.intent == "meaning" for s in plan.subquestions)
         or not neutral_book_comparison_question(plan.requested_scope)
         or not r15_requirements.validate_relation_graph(plan)
     ):
@@ -152,19 +173,27 @@ def _book_comparison_owners(plan) -> tuple[tuple[str, str], ...]:
     owners = []
     for sub in plan.subquestions:
         quote = sub.request_quote
-        if (not neutral_book_comparison_question(quote)
-                or question_plan.requirement_scope(sub, plan) is None):
+        if (
+            not neutral_book_comparison_question(quote)
+            or question_plan.requirement_scope(sub, plan) is None
+        ):
             continue
         atoms = [a for a in plan.atoms if a.subquestion_id == sub.id]
         roots = [a for a in atoms if a.kind == "request"]
         labels = set(_literal_comparison_labels(quote))
         alternatives = {
-            a.request_quote for a in atoms
-            if a.kind == "facet" and a.role == "comparison_alternative"
+            a.request_quote
+            for a in atoms
+            if a.kind == "facet"
+            and a.role == "comparison_alternative"
             and a.request_quote in labels
         }
-        if (len(roots) == 1 and roots[0].relation == "compares"
-                and roots[0].request_quote == quote and len(alternatives) >= 2):
+        if (
+            len(roots) == 1
+            and roots[0].relation == "compares"
+            and roots[0].request_quote == quote
+            and len(alternatives) >= 2
+        ):
             owners.append((sub.id, quote))
     return tuple(owners)
 
@@ -172,19 +201,27 @@ def _book_comparison_owners(plan) -> tuple[tuple[str, str], ...]:
 def _book_comparison_facet(question: str, quote: str, facet_text: str) -> bool:
     from .. import topics
 
-    if (not facet_text or question.count(facet_text) != 1 or facet_text not in quote
-            or not neutral_book_comparison_question(question)
-            or not neutral_book_comparison_question(quote)):
+    if (
+        not facet_text
+        or question.count(facet_text) != 1
+        or facet_text not in quote
+        or not neutral_book_comparison_question(question)
+        or not neutral_book_comparison_question(quote)
+    ):
         return False
     if facet_text == quote:
         return True
     labels = _literal_comparison_labels(quote)
     return bool(
         sum(label in facet_text for label in labels) == 1
-        and not _BOOK_NON_BASIC.search(facet_text) and not _CHOICE_COMPARE.search(facet_text)
+        and not _BOOK_NON_BASIC.search(facet_text)
+        and not _CHOICE_COMPARE.search(facet_text)
         and not (set(topics.goals(facet_text)) - {"meaning", "choose"})
-        and (facet_text.strip() in labels or _NEUTRAL_COMPARE.search(facet_text)
-             or _BASIC_TERM.search(facet_text))
+        and (
+            facet_text.strip() in labels
+            or _NEUTRAL_COMPARE.search(facet_text)
+            or _BASIC_TERM.search(facet_text)
+        )
     )
 
 
@@ -207,12 +244,14 @@ _PREP_UNSAFE_BODY = re.compile(
 )
 # These are provenance-only rows, never independently admitted raw sources.
 # A missing/invalid binding for any other source class remains a hard rejection.
-_PREP_LOCAL_SCOPES = MappingProxyType({
-    "book": frozenset({"site_book_example"}),
-    "experience": frozenset({"anecdote_or_term_only"}),
-    "pumsem": frozenset({"cost_productivity_reference_only"}),
-    "guide": frozenset({"mokgong_summary", "cross_trade_summary"}),
-})
+_PREP_LOCAL_SCOPES = MappingProxyType(
+    {
+        "book": frozenset({"site_book_example"}),
+        "experience": frozenset({"anecdote_or_term_only"}),
+        "pumsem": frozenset({"cost_productivity_reference_only"}),
+        "guide": frozenset({"mokgong_summary", "cross_trade_summary"}),
+    }
+)
 
 
 def _general_preparation_question(text: str) -> bool:
@@ -220,7 +259,9 @@ def _general_preparation_question(text: str) -> bool:
     from . import understanding
 
     return bool(
-        text and _PREP_REQUEST.search(text) and not _PREP_UNSAFE_REQUEST.search(text)
+        text
+        and _PREP_REQUEST.search(text)
+        and not _PREP_UNSAFE_REQUEST.search(text)
         and not any(ch.isnumeric() for ch in text)
         and not understanding.risks(text)
         and not set(topics.goals(text)) & {"legal", "safety", "price", "period", "diy", "defect"}
@@ -232,9 +273,11 @@ def _preparation_card_owners(plan, match):
     from . import question_plan, r17_generation
 
     if (
-        not isinstance(plan, question_plan.R27QuestionPlan) or plan.risk_flags
+        not isinstance(plan, question_plan.R27QuestionPlan)
+        or plan.risk_flags
         or not _general_preparation_question(plan.requested_scope)
-        or match.evidence.source_type != "reviewed_claim" or match.support == "background"
+        or match.evidence.source_type != "reviewed_claim"
+        or match.support == "background"
     ):
         return ()
     body = match.evidence.reviewed_claim
@@ -243,12 +286,15 @@ def _preparation_card_owners(plan, match):
     sentences = [body[a:b].strip() for a, b in r17_generation.literal_ranges(body)]
     # This is a deliberately conservative checklist admission, not a semantic
     # approval. Examples can accompany a check, never supply a prescription.
-    if (not any(_PREP_CHECK_END.search(s) for s in sentences)
-            or not all(_PREP_CHECK_END.search(s) or _PREP_EXAMPLE_END.search(s) for s in sentences)):
+    if not any(_PREP_CHECK_END.search(s) for s in sentences) or not all(
+        _PREP_CHECK_END.search(s) or _PREP_EXAMPLE_END.search(s) for s in sentences
+    ):
         return ()
     return tuple(
-        (sub.id, sub.request_quote) for sub in plan.subquestions
-        if sub.id in match.subquestion_ids and sub.intent == "prep"
+        (sub.id, sub.request_quote)
+        for sub in plan.subquestions
+        if sub.id in match.subquestion_ids
+        and sub.intent == "prep"
         and _general_preparation_question(sub.request_quote)
         and question_plan.requirement_scope(sub, plan) is not None
     )
@@ -262,22 +308,32 @@ def _locked_preparation_citations(kb, canonical, record, match, owners):
     external metadata is not a license to treat that source as authoritative.
     """
     from dataclasses import asdict
-    from app.knowledge import sources
-    from . import index, r22_knowledge
-    from .. import source_policy
 
-    if (not owners or not isinstance(kb, r22_knowledge.R22Index)
-            or kb.prior.fingerprint != r22_knowledge.PRIOR_FINGERPRINT
-            or canonical.fingerprint != kb.base.fingerprint):
+    from app.knowledge import sources
+
+    from .. import source_policy
+    from . import index, r22_knowledge
+
+    if (
+        not owners
+        or not isinstance(kb, r22_knowledge.R22Index)
+        or kb.prior.fingerprint != r22_knowledge.PRIOR_FINGERPRINT
+        or canonical.fingerprint != kb.base.fingerprint
+    ):
         return None
     evidence = match.evidence
     expected = canonical.records.get(evidence.id)
-    if (expected is None or canonical.get(evidence.id) != evidence
-            or asdict(record) != asdict(expected) or not expected.card_id
-            or not expected.citations or "prep" not in expected.intents
-            or expected.evidence.risk_class != "reviewed_claim"
-            or not re.search(r":answer:\d+$|:caution$|:tip$", evidence.stable_rid)
-            or evidence.review_status not in {"author_checked", "ok"}):
+    if (
+        expected is None
+        or canonical.get(evidence.id) != evidence
+        or asdict(record) != asdict(expected)
+        or not expected.card_id
+        or not expected.citations
+        or "prep" not in expected.intents
+        or expected.evidence.risk_class != "reviewed_claim"
+        or not re.search(r":answer:\d+$|:caution$|:tip$", evidence.stable_rid)
+        or evidence.review_status not in {"author_checked", "ok"}
+    ):
         return None
     inputs = _locked_book_inputs(kb)
     if inputs is None:
@@ -290,14 +346,21 @@ def _locked_preparation_citations(kb, canonical, record, match, owners):
         original = canonical.records.get(sid)
         actual = kb.records.get(sid)
         policy = source_policy.entry(item)
-        if (original is None or actual is None or asdict(actual) != asdict(original)
-                or kb.get(sid) != original.evidence or original.original is None
-                or original.original.chunk != item.chunk or original.original.doc != item.doc
-                or original.body != item.chunk.text or policy is None
-                or policy.retrieval == "exclude"
-                or policy.raw_extract not in {"reviewed_card_only", "conditional"}
-                or policy.retrieval not in {"background_only", "conditional"}
-                or (policy.raw_extract == "conditional" and policy.retrieval != "conditional")):
+        if (
+            original is None
+            or actual is None
+            or asdict(actual) != asdict(original)
+            or kb.get(sid) != original.evidence
+            or original.original is None
+            or original.original.chunk != item.chunk
+            or original.original.doc != item.doc
+            or original.body != item.chunk.text
+            or policy is None
+            or policy.retrieval == "exclude"
+            or policy.raw_extract not in {"reviewed_card_only", "conditional"}
+            or policy.retrieval not in {"background_only", "conditional"}
+            or (policy.raw_extract == "conditional" and policy.retrieval != "conditional")
+        ):
             return None
         if sid in bindings:
             # Known public metadata must pass the existing resolver. Never
@@ -313,7 +376,8 @@ def _locked_preparation_citations(kb, canonical, record, match, owners):
         if item.doc.kind == "book":
             book = book_rows.get(item.chunk.rid)
             if (
-                book is None or book["ref"] != policy.baseline_ref
+                book is None
+                or book["ref"] != policy.baseline_ref
                 or book["source_org"] != "시공 안내서(책, 팀 내부 참고)"
                 or book["page_known"] != "true"
                 or not re.fullmatch(r"[1-9]\d*(?:,[1-9]\d*)*", book["page"])
@@ -322,7 +386,8 @@ def _locked_preparation_citations(kb, canonical, record, match, owners):
                 or any(book.get(key) for key in ("source_url", "doc_date", "effective_date"))
                 or sources._own(Path(_BOOK_DATA).stem, book) != (item.chunk, item.doc)
                 or original.evidence.source_type != "background"
-                or original.evidence.original_excerpt or original.evidence.reviewed_claim
+                or original.evidence.original_excerpt
+                or original.evidence.reviewed_claim
             ):
                 return None
         if item.doc.date:
@@ -376,13 +441,16 @@ def _locked_book_claim(evidence, *, record=None, kb=None, inputs=None):
     from . import index, understanding
 
     if (
-        evidence.source_type != "reviewed_claim" or evidence.original_excerpt
+        evidence.source_type != "reviewed_claim"
+        or evidence.original_excerpt
         or "book" not in evidence.authority.removeprefix("reviewed_card:").split(",")
         or not evidence.authority.startswith("reviewed_card:")
         or evidence.review_status not in {"author_checked", "ok"}
-        or not evidence.reviewed_claim or _BOOK_NON_BASIC.search(evidence.reviewed_claim)
+        or not evidence.reviewed_claim
+        or _BOOK_NON_BASIC.search(evidence.reviewed_claim)
         or understanding.risks(evidence.reviewed_claim)
-        or set(topics.goals(evidence.reviewed_claim)) & {"safety", "legal", "price", "period", "method", "diy"}
+        or set(topics.goals(evidence.reviewed_claim))
+        & {"safety", "legal", "price", "period", "method", "diy"}
     ):
         return None
     try:
@@ -400,7 +468,8 @@ def _locked_book_claim(evidence, *, record=None, kb=None, inputs=None):
             return None
         card_id, version = tag.removeprefix("card:").rsplit("@", 1)
         candidates = [
-            row for row in map(json.loads, card_text.splitlines())
+            row
+            for row in map(json.loads, card_text.splitlines())
             if row.get("id") == card_id and str(row.get("version")) == version
         ]
         if len(candidates) != 1:
@@ -408,8 +477,13 @@ def _locked_book_claim(evidence, *, record=None, kb=None, inputs=None):
         card = cards.AnswerCard.model_validate(candidates[0])
         profile = topics.PROFILES.get(card.id.removeprefix("mokgong."))
         if (
-            card.tag != tag or card.id != evidence.doc_id or card.trade != "mokgong"
-            or card.kind != "용어" or card.policy or profile is None or "meaning" not in profile[1]
+            card.tag != tag
+            or card.id != evidence.doc_id
+            or card.trade != "mokgong"
+            or card.kind != "용어"
+            or card.policy
+            or profile is None
+            or "meaning" not in profile[1]
             or card.verified.status not in {"author_checked", "ok"}
             or card.verified.status != evidence.review_status
         ):
@@ -443,38 +517,58 @@ def _locked_book_claim(evidence, *, record=None, kb=None, inputs=None):
                 original = kb.records.get(source_identity)
                 if (
                     index.source_id(item) != source_identity
-                    or (item.doc.title, item.doc.kind, item.doc.pub) != (
-                        source.title, source.kind, source.publisher,
+                    or (item.doc.title, item.doc.kind, item.doc.pub)
+                    != (
+                        source.title,
+                        source.kind,
+                        source.publisher,
                     )
                     or source_policy.entry(item) is None
-                    or original is None or original.original is None
-                    or original.original.chunk != item.chunk or original.original.doc != item.doc
-                    or original.body != item.chunk.text or kb.get(source_identity) != original.evidence
+                    or original is None
+                    or original.original is None
+                    or original.original.chunk != item.chunk
+                    or original.original.doc != item.doc
+                    or original.body != item.chunk.text
+                    or kb.get(source_identity) != original.evidence
                 ):
                     return None
             if kind != "book":
                 # Every non-book co-citation still needs its original pinned
                 # public metadata and the normal resolver's full checks.
                 binding = _reviewed_source_metadata().get(source_identity)
-                if not binding or any(binding.get(key) != value for key, value in (
-                    ("rid", rid), ("content_sha256", digest), ("doc_id", doc),
-                    ("doc_kind", kind), ("publisher", source.publisher),
-                    ("title", source.title), ("scope", scope), ("retrieval", retrieval),
-                    ("raw_extract", raw_extract),
-                )):
+                if not binding or any(
+                    binding.get(key) != value
+                    for key, value in (
+                        ("rid", rid),
+                        ("content_sha256", digest),
+                        ("doc_id", doc),
+                        ("doc_kind", kind),
+                        ("publisher", source.publisher),
+                        ("title", source.title),
+                        ("scope", scope),
+                        ("retrieval", retrieval),
+                        ("raw_extract", raw_extract),
+                    )
+                ):
                     return None
                 known_dates.append(binding["edition_date"])
                 continue
             row = rows.get(rid)
             if (
-                row is None or scope != "site_book_example"
-                or raw_extract != "reviewed_card_only" or retrieval != "background_only"
-                or row_policy[6] != ref or row["ref"] != ref
-                or index.digest(row["content"]) != digest or row["doc"] != doc
-                or row["source_type"] != kind or row["source"] != source.title
+                row is None
+                or scope != "site_book_example"
+                or raw_extract != "reviewed_card_only"
+                or retrieval != "background_only"
+                or row_policy[6] != ref
+                or row["ref"] != ref
+                or index.digest(row["content"]) != digest
+                or row["doc"] != doc
+                or row["source_type"] != kind
+                or row["source"] != source.title
                 or row["source_org"] != source.publisher
                 or row["source_org"] != "시공 안내서(책, 팀 내부 참고)"
-                or row["page_known"] != "true" or not re.fullmatch(r"[1-9]\d*(?:,[1-9]\d*)*", row["page"])
+                or row["page_known"] != "true"
+                or not re.fullmatch(r"[1-9]\d*(?:,[1-9]\d*)*", row["page"])
                 or not row["section"].strip()
                 or not re.fullmatch(r"[0-9a-f]{64}", row["source_sha256"])
                 or any(row.get(key) for key in ("source_url", "doc_date", "effective_date"))
@@ -483,26 +577,39 @@ def _locked_book_claim(evidence, *, record=None, kb=None, inputs=None):
             if record is not None:
                 expected_chunk, expected_doc = sources._own(Path(_BOOK_DATA).stem, row)
                 if (
-                    item.chunk != expected_chunk or item.doc != expected_doc
-                    or original.original.chunk != expected_chunk or original.original.doc != expected_doc
+                    item.chunk != expected_chunk
+                    or item.doc != expected_doc
+                    or original.original.chunk != expected_chunk
+                    or original.original.doc != expected_doc
                     or original.evidence.source_type != "background"
-                    or original.evidence.original_excerpt or original.evidence.reviewed_claim
+                    or original.evidence.original_excerpt
+                    or original.evidence.reviewed_claim
                 ):
                     return None
             books[source_identity] = row
         if not books or tuple(evidence.related_refs) != tuple(linked):
             return None
         if record is not None and (
-            record.body != body or record.card_id != card.id
+            record.body != body
+            or record.card_id != card.id
             or tuple(index.source_id(item) for item in record.citations) != tuple(linked)
         ):
             return None
-        claim_hash = index.digest(index.canonical({
-            "card": card.tag, "slot": slot, "text": body, "sources": sorted(linked),
-            "profile": profile, "verified": card.verified.model_dump(mode="json"),
-        }))
+        claim_hash = index.digest(
+            index.canonical(
+                {
+                    "card": card.tag,
+                    "slot": slot,
+                    "text": body,
+                    "sources": sorted(linked),
+                    "profile": profile,
+                    "verified": card.verified.model_dump(mode="json"),
+                }
+            )
+        )
         if (
-            evidence.id != f"claim:{tag}:{slot}@{claim_hash}" or evidence.source_sha != claim_hash
+            evidence.id != f"claim:{tag}:{slot}@{claim_hash}"
+            or evidence.source_sha != claim_hash
             or evidence.title != " / ".join(dict.fromkeys(titles))
             or evidence.edition != " / ".join(dict.fromkeys(known_dates))
             or any(
@@ -510,11 +617,17 @@ def _locked_book_claim(evidence, *, record=None, kb=None, inputs=None):
                 for row in books.values()
             )
             or evidence.authority != "reviewed_card:" + ",".join(dict.fromkeys(kinds))
-            or evidence.applicability != (
-                "대상: " + ", ".join(profile[0]) + "; 상담 목적: " + ", ".join(profile[1])
-                + "; 원자료 범위: " + ", ".join(dict.fromkeys(scopes))
+            or evidence.applicability
+            != (
+                "대상: "
+                + ", ".join(profile[0])
+                + "; 상담 목적: "
+                + ", ".join(profile[1])
+                + "; 원자료 범위: "
+                + ", ".join(dict.fromkeys(scopes))
             )
-            or set(evidence.exclusions) != {
+            or set(evidence.exclusions)
+            != {
                 "검토된 문장 범위만 사용; 원문 인용 허가를 뜻하지 않음",
                 "현장 조건·수치·안전 확정으로 확대하지 않음",
             }
@@ -543,10 +656,9 @@ def _reviewed_source_metadata() -> Mapping[str, dict[str, str]]:
     value = json.loads(raw)
     if not isinstance(value, dict) or not value:
         raise ValueError("R27 reviewed source metadata is empty or invalid")
-    return MappingProxyType({
-        identity: MappingProxyType(dict(row))
-        for identity, row in value.items()
-    })
+    return MappingProxyType(
+        {identity: MappingProxyType(dict(row)) for identity, row in value.items()}
+    )
 
 
 @dataclass(frozen=True)
@@ -589,24 +701,35 @@ class SourceProfile:
     def __post_init__(self) -> None:
         if self.source_class == _BOOK_CLASS:
             if (
-                self.edition_date is not None or self.url or self.provenance_form != "reviewed_card"
+                self.edition_date is not None
+                or self.url
+                or self.provenance_form != "reviewed_card"
                 or not self.bound_claim_id.startswith("claim:")
                 or self.allowed_source_types != frozenset({"reviewed_claim"})
                 or self.allowed_authorities != frozenset({"reviewed_card:book"})
-                or not self.book_page or not self.book_section
+                or not self.book_page
+                or not self.book_section
                 or not re.fullmatch(r"[0-9a-f]{64}", self.book_file_sha256)
                 or not self.conditional_only
-                or bool(self.book_comparison_question_sha256) != bool(self.book_comparison_owner_quotes)
+                or bool(self.book_comparison_question_sha256)
+                != bool(self.book_comparison_owner_quotes)
                 or bool(self.book_comparison_facets) != bool(self.book_comparison_owner_quotes)
-                or (self.book_comparison_question_sha256 and (
-                    not re.fullmatch(r"[0-9a-f]{64}", self.book_comparison_question_sha256)
-                    or any(not sid or not quote for sid, quote in self.book_comparison_owner_quotes)
-                ))
+                or (
+                    self.book_comparison_question_sha256
+                    and (
+                        not re.fullmatch(r"[0-9a-f]{64}", self.book_comparison_question_sha256)
+                        or any(
+                            not sid or not quote for sid, quote in self.book_comparison_owner_quotes
+                        )
+                    )
+                )
             ):
                 raise ValueError("invalid internal reviewed-book profile")
         elif self.source_class == _PREP_CLASS:
             if (
-                self.edition_date is not None or self.url or self.provenance_form != "reviewed_card"
+                self.edition_date is not None
+                or self.url
+                or self.provenance_form != "reviewed_card"
                 or not self.bound_claim_id.startswith("claim:")
                 or self.allowed_source_types != frozenset({"reviewed_claim"})
                 or len(self.allowed_authorities) != 1
@@ -615,10 +738,14 @@ class SourceProfile:
                 or not re.fullmatch(r"[0-9a-f]{64}", self.prep_question_sha256)
                 or not self.prep_owner_quotes
                 or any(not sid or not quote for sid, quote in self.prep_owner_quotes)
-                or ("reviewed_card:book" in self.allowed_authorities and (
-                    not self.book_page or not self.book_section
-                    or not re.fullmatch(r"[0-9a-f]{64}", self.book_file_sha256)
-                ))
+                or (
+                    "reviewed_card:book" in self.allowed_authorities
+                    and (
+                        not self.book_page
+                        or not self.book_section
+                        or not re.fullmatch(r"[0-9a-f]{64}", self.book_file_sha256)
+                    )
+                )
             ):
                 raise ValueError("invalid local reviewed preparation card provenance")
         elif type(self.edition_date) is not date:
@@ -662,9 +789,15 @@ _ISSUED_RESOLUTIONS: WeakKeyDictionary = WeakKeyDictionary()
 
 
 def _match_snapshot(matches: Sequence[EvidenceMatch]) -> tuple[str, ...]:
-    return tuple(json.dumps(
-        match.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-    ) for match in matches)
+    return tuple(
+        json.dumps(
+            match.model_dump(mode="json"),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        for match in matches
+    )
 
 
 def _resolution_snapshot(resolution: R24SourceResolution):
@@ -680,7 +813,9 @@ def _issue_resolution(matches, profiles, audit, issues) -> R24SourceResolution:
     """Issue an identity-registered resolver proof with a nested-mutation snapshot."""
     resolution = R24SourceResolution(
         matches=tuple(match.model_copy(deep=True) for match in matches),
-        profiles=tuple(profiles), audit=tuple(audit), issues=tuple(issues),
+        profiles=tuple(profiles),
+        audit=tuple(audit),
+        issues=tuple(issues),
     )
     _ISSUED_RESOLUTIONS[resolution] = _resolution_snapshot(resolution)
     return resolution
@@ -698,68 +833,94 @@ def is_verified_r24_resolution(value) -> bool:
 
 # Exact publisher + hostname pairs reviewed for R27 generic profiles. A Korean
 # title, .kr suffix, or publisher name by itself never establishes jurisdiction.
-REVIEWED_PUBLISHER_HOSTS: Mapping[tuple[str, str], ReviewedPublisherRule] = MappingProxyType({
-    ("국가건설기준센터", "www.kcsc.re.kr"): ReviewedPublisherRule(
-        KR, "construction_standard", "conditional_technical_standard_not_general_consumer_mandate",
-        ("해당 KCS 판본과 공사 종류·설계도서·계약 적용 여부를 확인한다.",),
-        ("국가건설기준의 존재만으로 모든 민간 공사에 동일한 법적 의무가 생긴다고 단정하지 않는다.",),
-        frozenset({"kcs"}),
-    ),
-    ("국가건설기준센터(KCSC)", "www.kcsc.re.kr"): ReviewedPublisherRule(
-        KR, "construction_standard", "conditional_technical_standard_not_general_consumer_mandate",
-        ("해당 KCS 판본과 공사 종류·설계도서·계약 적용 여부를 확인한다.",),
-        ("국가건설기준의 존재만으로 모든 민간 공사에 동일한 법적 의무가 생긴다고 단정하지 않는다.",),
-        frozenset({"kcs"}),
-    ),
-    ("LX하우시스 (LX Z:IN 시공 가이드)", "www.lxzin.com"): ReviewedPublisherRule(
-        KR, "manufacturer_guide", "recommended_qa_not_legal_mandate",
-        ("제조사 가이드의 해당 제품·공법·시공 조건에 한정한 권장 QA다.",),
-        ("법정 의무나 현장 원인 확정으로 확대하지 않는다.",),
-        frozenset({"maker_guide"}),
-    ),
-    ("LX하우시스 LX Z:IN 스타일 가이드", "www.lxzin.com"): ReviewedPublisherRule(
-        KR, "manufacturer_guide", "recommended_qa_not_legal_mandate",
-        ("제조사 가이드의 해당 제품·공법·시공 조건에 한정한 권장 QA다.",),
-        ("법정 의무나 현장 원인 확정으로 확대하지 않는다.",),
-        frozenset({"maker"}),
-    ),
-    ("국토교통부(주택건설운영과)", "www.law.go.kr"): ReviewedPublisherRule(
-        KR, "official_legal_reference", "official_legal_reference_scope_limited",
-        ("해당 법령·고시의 조항·시행일·적용 대상·의무 주체를 확인한다.",),
-        ("일반 소비자에게 별도 서류 제출 의무가 있다고 확대하지 않는다.",),
-        frozenset({"gov_notice"}),
-    ),
-    ("국가법령정보센터(법제처)", "www.law.go.kr"): ReviewedPublisherRule(
-        KR, "official_legal_reference", "official_legal_reference_scope_limited",
-        ("해당 법령·고시의 조항·시행일·적용 대상·의무 주체를 확인한다.",),
-        ("일반 소비자에게 별도 서류 제출 의무가 있다고 확대하지 않는다.",),
-        frozenset({"law"}),
-    ),
-    ("국토교통부(건축정책과)", "www.law.go.kr"): ReviewedPublisherRule(
-        KR, "official_legal_reference", "official_legal_reference_scope_limited",
-        ("해당 법령·고시의 조항·시행일·적용 대상·의무 주체를 확인한다.",),
-        ("일반 소비자에게 별도 서류 제출 의무가 있다고 확대하지 않는다.",),
-        frozenset({"gov_notice"}),
-    ),
-    ("법제처 생활법령정보", "easylaw.go.kr"): ReviewedPublisherRule(
-        KR, "official_public_guidance", "official_public_guidance_not_standalone_legal_duty",
-        ("생활법령 안내는 관련 법령 원문과 실제 적용 대상을 확인하기 위한 안내다.",),
-        ("안내문만으로 개별 사건의 법적 결론을 확정하지 않는다.",),
-        frozenset({"gov_guide"}),
-    ),
-    ("KCC", "webzine2024.kccworld.co.kr"): ReviewedPublisherRule(
-        KR, "manufacturer_guide", "recommended_qa_not_legal_mandate",
-        ("제조사 기술자료의 해당 제품·시공 조건에 한정한다.",),
-        ("법정 의무나 다른 제품의 성능으로 일반화하지 않는다.",),
-        frozenset({"maker"}),
-    ),
-    ("인천광역시 공단소방서 예방안전과", "www.incheon.go.kr"): ReviewedPublisherRule(
-        KR, "official_safety_guidance", "official_public_safety_guidance_not_general_requirement",
-        ("해당 소방기관 안내의 대상·장소·상황 범위에 한정한다.",),
-        ("일반 목공 시공의 법정 의무나 현장 적합성 보장으로 확대하지 않는다.",),
-        frozenset({"gov_guide"}),
-    ),
-})
+REVIEWED_PUBLISHER_HOSTS: Mapping[tuple[str, str], ReviewedPublisherRule] = MappingProxyType(
+    {
+        ("국가건설기준센터", "www.kcsc.re.kr"): ReviewedPublisherRule(
+            KR,
+            "construction_standard",
+            "conditional_technical_standard_not_general_consumer_mandate",
+            ("해당 KCS 판본과 공사 종류·설계도서·계약 적용 여부를 확인한다.",),
+            (
+                "국가건설기준의 존재만으로 모든 민간 공사에 동일한 법적 의무가 생긴다고 단정하지 않는다.",
+            ),
+            frozenset({"kcs"}),
+        ),
+        ("국가건설기준센터(KCSC)", "www.kcsc.re.kr"): ReviewedPublisherRule(
+            KR,
+            "construction_standard",
+            "conditional_technical_standard_not_general_consumer_mandate",
+            ("해당 KCS 판본과 공사 종류·설계도서·계약 적용 여부를 확인한다.",),
+            (
+                "국가건설기준의 존재만으로 모든 민간 공사에 동일한 법적 의무가 생긴다고 단정하지 않는다.",
+            ),
+            frozenset({"kcs"}),
+        ),
+        ("LX하우시스 (LX Z:IN 시공 가이드)", "www.lxzin.com"): ReviewedPublisherRule(
+            KR,
+            "manufacturer_guide",
+            "recommended_qa_not_legal_mandate",
+            ("제조사 가이드의 해당 제품·공법·시공 조건에 한정한 권장 QA다.",),
+            ("법정 의무나 현장 원인 확정으로 확대하지 않는다.",),
+            frozenset({"maker_guide"}),
+        ),
+        ("LX하우시스 LX Z:IN 스타일 가이드", "www.lxzin.com"): ReviewedPublisherRule(
+            KR,
+            "manufacturer_guide",
+            "recommended_qa_not_legal_mandate",
+            ("제조사 가이드의 해당 제품·공법·시공 조건에 한정한 권장 QA다.",),
+            ("법정 의무나 현장 원인 확정으로 확대하지 않는다.",),
+            frozenset({"maker"}),
+        ),
+        ("국토교통부(주택건설운영과)", "www.law.go.kr"): ReviewedPublisherRule(
+            KR,
+            "official_legal_reference",
+            "official_legal_reference_scope_limited",
+            ("해당 법령·고시의 조항·시행일·적용 대상·의무 주체를 확인한다.",),
+            ("일반 소비자에게 별도 서류 제출 의무가 있다고 확대하지 않는다.",),
+            frozenset({"gov_notice"}),
+        ),
+        ("국가법령정보센터(법제처)", "www.law.go.kr"): ReviewedPublisherRule(
+            KR,
+            "official_legal_reference",
+            "official_legal_reference_scope_limited",
+            ("해당 법령·고시의 조항·시행일·적용 대상·의무 주체를 확인한다.",),
+            ("일반 소비자에게 별도 서류 제출 의무가 있다고 확대하지 않는다.",),
+            frozenset({"law"}),
+        ),
+        ("국토교통부(건축정책과)", "www.law.go.kr"): ReviewedPublisherRule(
+            KR,
+            "official_legal_reference",
+            "official_legal_reference_scope_limited",
+            ("해당 법령·고시의 조항·시행일·적용 대상·의무 주체를 확인한다.",),
+            ("일반 소비자에게 별도 서류 제출 의무가 있다고 확대하지 않는다.",),
+            frozenset({"gov_notice"}),
+        ),
+        ("법제처 생활법령정보", "easylaw.go.kr"): ReviewedPublisherRule(
+            KR,
+            "official_public_guidance",
+            "official_public_guidance_not_standalone_legal_duty",
+            ("생활법령 안내는 관련 법령 원문과 실제 적용 대상을 확인하기 위한 안내다.",),
+            ("안내문만으로 개별 사건의 법적 결론을 확정하지 않는다.",),
+            frozenset({"gov_guide"}),
+        ),
+        ("KCC", "webzine2024.kccworld.co.kr"): ReviewedPublisherRule(
+            KR,
+            "manufacturer_guide",
+            "recommended_qa_not_legal_mandate",
+            ("제조사 기술자료의 해당 제품·시공 조건에 한정한다.",),
+            ("법정 의무나 다른 제품의 성능으로 일반화하지 않는다.",),
+            frozenset({"maker"}),
+        ),
+        ("인천광역시 공단소방서 예방안전과", "www.incheon.go.kr"): ReviewedPublisherRule(
+            KR,
+            "official_safety_guidance",
+            "official_public_safety_guidance_not_general_requirement",
+            ("해당 소방기관 안내의 대상·장소·상황 범위에 한정한다.",),
+            ("일반 목공 시공의 법정 의무나 현장 적합성 보장으로 확대하지 않는다.",),
+            frozenset({"gov_guide"}),
+        ),
+    }
+)
 
 _REVIEWED_CARD_EXCLUSION_MARKERS = (
     "검토된 문장 범위만 사용",
@@ -772,7 +933,8 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     SourceProfile(
         key="KR-BUILDING-ACT-52-5-2026",
         identity_tokens=(
-            "r18:official-claim:F01", "r22:official-claim:F01",
+            "r18:official-claim:F01",
+            "r22:official-claim:F01",
         ),
         jurisdiction=KR,
         title="건축법 제52조의5",
@@ -797,7 +959,8 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     SourceProfile(
         key="KR-MOLIT-QUALITY-2025-508",
         identity_tokens=(
-            "r18:official-claim:F02", "r22:official-claim:F02",
+            "r18:official-claim:F02",
+            "r22:official-claim:F02",
         ),
         jurisdiction=KR,
         title="건축자재등 품질인정 및 관리기준",
@@ -824,7 +987,8 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     SourceProfile(
         key="KR-MOLIT-FIRE-RULE-1631",
         identity_tokens=(
-            "r18:official-claim:F03", "r22:official-claim:F03",
+            "r18:official-claim:F03",
+            "r22:official-claim:F03",
         ),
         jurisdiction=KR,
         title="건축물의 피난ㆍ방화구조 등의 기준에 관한 규칙",
@@ -832,9 +996,14 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
         edition_date=date(2026, 10, 6),
         source_class="ministerial_rule",
         legal_effect="official_kict_manufacturing_site_inspection_scope_only",
-        allowed_authorities=frozenset({
-            "law", "ministerial_rule", "reviewed_card:law", "reviewed_card:ministerial_rule",
-        }),
+        allowed_authorities=frozenset(
+            {
+                "law",
+                "ministerial_rule",
+                "reviewed_card:law",
+                "reviewed_card:ministerial_rule",
+            }
+        ),
         runtime_status="not_imported_not_runtime_eligible",
         required_context_all=frozenset({"kict_inspection"}),
         applicability_markers=("제24조의9", "한국건설기술연구원장"),
@@ -898,7 +1067,8 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     SourceProfile(
         key="GB-ENG-MHCLG-DAMP-MOULD-2026",
         identity_tokens=(
-            "r18:official-claim:C07", "r22:official-claim:C07",
+            "r18:official-claim:C07",
+            "r22:official-claim:C07",
             "r22:official-claim:T03",
         ),
         jurisdiction=GB_ENG,
@@ -924,7 +1094,8 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     SourceProfile(
         key="KR-MOLIT-HOUSING-DEFECT-2026-360",
         identity_tokens=(
-            "r18:official-claim:C11", "r22:official-claim:C11",
+            "r18:official-claim:C11",
+            "r22:official-claim:C11",
         ),
         jurisdiction=KR,
         title="공동주택 하자의 조사, 보수비용 산정 및 하자판정기준",
@@ -948,9 +1119,7 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     ),
     SourceProfile(
         key="KR-MOLIT-HOUSING-DEFECT-2026-360-K8",
-        identity_tokens=(
-            "construction:gov-haja-2026-008",
-        ),
+        identity_tokens=("construction:gov-haja-2026-008",),
         jurisdiction=KR,
         title="공동주택 하자의 조사, 보수비용 산정 및 하자판정기준",
         url="https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq=2100000282400",
@@ -972,18 +1141,21 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     ),
     SourceProfile(
         key="KR-LX-LEAK-CHECK-2025-06-19-K380",
-        identity_tokens=(
-            "consult_knowledge_rag/construction:lx-7454-001",
-        ),
+        identity_tokens=("consult_knowledge_rag/construction:lx-7454-001",),
         jurisdiction=KR,
         title="장마철 꼼꼼한 누수 대비, 필수 점검 사항부터 예방 및 대처법까지",
         url="https://www.lxzin.com/styling/expert-style/detail/7454",
         edition_date=date(2025, 6, 19),
         source_class="manufacturer_guide",
         legal_effect="recommended_qa_not_legal_mandate",
-        allowed_authorities=frozenset({
-            "maker", "maker_guide", "reviewed_card:maker", "reviewed_card:maker_guide",
-        }),
+        allowed_authorities=frozenset(
+            {
+                "maker",
+                "maker_guide",
+                "reviewed_card:maker",
+                "reviewed_card:maker_guide",
+            }
+        ),
         runtime_status="not_in_mokgong_source_policy",
         required_context_all=frozenset({"first_inspection"}),
         required_context_any=frozenset({"rain_linked_moisture", "moisture_observation"}),
@@ -999,18 +1171,21 @@ SOURCE_PROFILES: tuple[SourceProfile, ...] = (
     ),
     SourceProfile(
         key="KR-LX-LEAK-CHECK-2025-06-19-K381",
-        identity_tokens=(
-            "consult_knowledge_rag/construction:lx-7454-002",
-        ),
+        identity_tokens=("consult_knowledge_rag/construction:lx-7454-002",),
         jurisdiction=KR,
         title="장마철 꼼꼼한 누수 대비, 필수 점검 사항부터 예방 및 대처법까지",
         url="https://www.lxzin.com/styling/expert-style/detail/7454",
         edition_date=date(2025, 6, 19),
         source_class="manufacturer_guide",
         legal_effect="recommended_qa_not_legal_mandate",
-        allowed_authorities=frozenset({
-            "maker", "maker_guide", "reviewed_card:maker", "reviewed_card:maker_guide",
-        }),
+        allowed_authorities=frozenset(
+            {
+                "maker",
+                "maker_guide",
+                "reviewed_card:maker",
+                "reviewed_card:maker_guide",
+            }
+        ),
         runtime_status="not_in_mokgong_source_policy",
         required_context_all=frozenset({"first_inspection"}),
         required_context_any=frozenset({"rain_linked_moisture", "moisture_observation"}),
@@ -1089,11 +1264,19 @@ def _source_filter_snapshot(result: SourceFilterResult):
 
 
 def _issue_source_filter_result(
-    matches, facets, eligible_by_facet, decisions, policy_notes_by_facet, *, resolution,
+    matches,
+    facets,
+    eligible_by_facet,
+    decisions,
+    policy_notes_by_facet,
+    *,
+    resolution,
 ):
     """Issue a filter proof only when its allowlist matches an issued R24 proof."""
     if not is_verified_r24_resolution(resolution):
-        raise TypeError("SourceFilterResult issuance requires an issued, unchanged R24SourceResolution")
+        raise TypeError(
+            "SourceFilterResult issuance requires an issued, unchanged R24SourceResolution"
+        )
     eligible = {key: tuple(value) for key, value in eligible_by_facet.items()}
     facet_rows = tuple(facets)
     decision_rows = tuple(decisions)
@@ -1102,14 +1285,16 @@ def _issue_source_filter_result(
         raise ValueError("SourceFilterResult facet identities are not unique and complete")
     candidate_pairs = {
         (facet.facet_id, evidence_id)
-        for facet in facet_rows for evidence_id in facet.candidate_evidence_ids
+        for facet in facet_rows
+        for evidence_id in facet.candidate_evidence_ids
     }
     decision_pairs = [(decision.facet_id, decision.evidence_id) for decision in decision_rows]
     if len(decision_pairs) != len(set(decision_pairs)) or set(decision_pairs) != candidate_pairs:
         raise ValueError("SourceFilterResult decisions do not exactly bind facet candidates")
     expected = {
         facet.facet_id: tuple(
-            decision.evidence_id for decision in decision_rows
+            decision.evidence_id
+            for decision in decision_rows
             if decision.facet_id == facet.facet_id and decision.eligible
         )
         for facet in facet_rows
@@ -1124,9 +1309,14 @@ def _issue_source_filter_result(
     resolution_by_id = {match.evidence.id: match for match in resolution.matches}
     if len(resolution_by_id) != len(resolution.matches):
         raise ValueError("R24 resolution contains duplicate evidence identities")
-    if any(evidence_id not in resolution_by_id for facet in facet_rows
-           for evidence_id in facet.candidate_evidence_ids):
-        raise ValueError("SourceFilterResult facet candidates are not all present in R24 resolution")
+    if any(
+        evidence_id not in resolution_by_id
+        for facet in facet_rows
+        for evidence_id in facet.candidate_evidence_ids
+    ):
+        raise ValueError(
+            "SourceFilterResult facet candidates are not all present in R24 resolution"
+        )
     profile_keys = {profile.key for profile in resolution.profiles}
     if any(not set(decision.profile_keys).issubset(profile_keys) for decision in decision_rows):
         raise ValueError("SourceFilterResult decisions reference profiles outside R24 resolution")
@@ -1137,7 +1327,8 @@ def _issue_source_filter_result(
             if facet.subquestion_id not in expected_owners.setdefault(evidence_id, []):
                 expected_owners[evidence_id].append(facet.subquestion_id)
             decision = next(
-                row for row in decision_rows
+                row
+                for row in decision_rows
                 if row.facet_id == facet.facet_id and row.evidence_id == evidence_id
             )
             expected_supports[evidence_id].append(decision.support_after)
@@ -1152,14 +1343,18 @@ def _issue_source_filter_result(
             or list(match.subquestion_ids) != expected_owners[evidence_id]
             or match.support != expected_support
         ):
-            raise ValueError("SourceFilterResult match identity, ownership or support differs from R24 facet decisions")
+            raise ValueError(
+                "SourceFilterResult match identity, ownership or support differs from R24 facet decisions"
+            )
     expected_notes = {
-        facet.facet_id: tuple(dict.fromkeys(
-            value
-            for decision in decision_rows
-            if decision.facet_id == facet.facet_id and decision.eligible
-            for value in (*decision.conditions, *decision.exclusions)
-        ))
+        facet.facet_id: tuple(
+            dict.fromkeys(
+                value
+                for decision in decision_rows
+                if decision.facet_id == facet.facet_id and decision.eligible
+                for value in (*decision.conditions, *decision.exclusions)
+            )
+        )
         for facet in facet_rows
     }
     notes = {key: tuple(value) for key, value in policy_notes_by_facet.items()}
@@ -1292,7 +1487,9 @@ def generic_profile_from_verified_metadata(
         raise TypeError("an exact source edition date is required")
     if not authorities or not source_types:
         raise ValueError("explicit authority values and source types are required")
-    applicability_marker_values = tuple(marker for marker in applicability_markers if marker.strip())
+    applicability_marker_values = tuple(
+        marker for marker in applicability_markers if marker.strip()
+    )
     exclusion_marker_values = tuple(marker for marker in exclusion_markers if marker.strip())
     if not applicability_marker_values or not exclusion_marker_values:
         raise ValueError("explicit applicability and exclusion markers are required")
@@ -1339,8 +1536,8 @@ def resolve_r24_source_profiles(
     official overlays are accepted only through their immutable index ``get``
     checks and retain their existing static profile/runtime status.
     """
-    from . import index, r18_knowledge, r22_knowledge, r24_retrieval
     from .. import source_policy
+    from . import index, r18_knowledge, r22_knowledge, r24_retrieval
 
     immutable_overlay_index = isinstance(kb, (r18_knowledge.R18Index, r22_knowledge.R22Index))
     r24_matches, r24_issues = r24_retrieval.eligible_matches(kb, plan, list(candidates))
@@ -1350,15 +1547,30 @@ def resolve_r24_source_profiles(
     verified_matches: list[EvidenceMatch] = []
     canonical_prep_index = None
 
-    def rejected(evidence_id: str, reason: str, *, source_identity: str = "",
-                 publisher: str = "", hostname: str = "", edition_date: str = "",
-                 retrieval: str = "", raw_extract: str = "") -> None:
-        audit.append(SourceResolverAudit(
-            evidence_id=evidence_id, source_identity=source_identity,
-            publisher=publisher, hostname=hostname, edition_date=edition_date,
-            retrieval=retrieval, raw_extract=raw_extract,
-            result="rejected", reason=reason,
-        ))
+    def rejected(
+        evidence_id: str,
+        reason: str,
+        *,
+        source_identity: str = "",
+        publisher: str = "",
+        hostname: str = "",
+        edition_date: str = "",
+        retrieval: str = "",
+        raw_extract: str = "",
+    ) -> None:
+        audit.append(
+            SourceResolverAudit(
+                evidence_id=evidence_id,
+                source_identity=source_identity,
+                publisher=publisher,
+                hostname=hostname,
+                edition_date=edition_date,
+                retrieval=retrieval,
+                raw_extract=raw_extract,
+                result="rejected",
+                reason=reason,
+            )
+        )
 
     def source_metadata(item, source_identity, policy):
         publisher = str(item.doc.pub or "").strip()
@@ -1372,8 +1584,10 @@ def resolve_r24_source_profiles(
             return None, "source_metadata_binding_missing"
         rule = REVIEWED_PUBLISHER_HOSTS.get((publisher, hostname))
         if (
-            parsed.scheme.casefold() != "https" or not hostname
-            or parsed.username is not None or parsed.password is not None
+            parsed.scheme.casefold() != "https"
+            or not hostname
+            or parsed.username is not None
+            or parsed.password is not None
             or parsed.port not in {None, 443}
         ):
             return None, "source_https_hostname_invalid"
@@ -1413,17 +1627,19 @@ def resolve_r24_source_profiles(
         }, ""
 
     def audit_source(evidence_id, source_identity, metadata, policy, result, reason):
-        audit.append(SourceResolverAudit(
-            evidence_id=evidence_id,
-            source_identity=source_identity,
-            publisher=metadata["publisher"] if metadata else "",
-            hostname=metadata["hostname"] if metadata else "",
-            edition_date=metadata["edition_date"] if metadata else "",
-            retrieval=getattr(policy, "retrieval", "") if policy else "",
-            raw_extract=getattr(policy, "raw_extract", "") if policy else "",
-            result=result,
-            reason=reason,
-        ))
+        audit.append(
+            SourceResolverAudit(
+                evidence_id=evidence_id,
+                source_identity=source_identity,
+                publisher=metadata["publisher"] if metadata else "",
+                hostname=metadata["hostname"] if metadata else "",
+                edition_date=metadata["edition_date"] if metadata else "",
+                retrieval=getattr(policy, "retrieval", "") if policy else "",
+                raw_extract=getattr(policy, "raw_extract", "") if policy else "",
+                result=result,
+                reason=reason,
+            )
+        )
 
     def reject(evidence_id, reason, *, source_identity="", metadata=None, policy=None):
         audit_source(evidence_id, source_identity, metadata, policy, "rejected", reason)
@@ -1454,7 +1670,7 @@ def resolve_r24_source_profiles(
                 source_identity = index.source_id(item)
                 policy = source_policy.entry(item)
                 metadata, metadata_error = source_metadata(item, source_identity, policy)
-            except Exception:
+            except Exception:  # noqa: BLE001 - 출처 메타데이터 오류는 해당 후보만 거부한다.
                 reject(evidence.id, "raw_source_metadata_unreadable")
                 continue
             reason = metadata_error
@@ -1464,7 +1680,10 @@ def resolve_r24_source_profiles(
                 reason = "raw_source_id_not_exact"
             elif item.chunk.rid != evidence.stable_rid or item.chunk.doc != evidence.doc_id:
                 reason = "raw_source_rid_or_doc_mismatch"
-            elif index.digest(item.chunk.text) != evidence.source_sha or record.body != item.chunk.text:
+            elif (
+                index.digest(item.chunk.text) != evidence.source_sha
+                or record.body != item.chunk.text
+            ):
                 reason = "raw_source_body_sha_mismatch"
             elif policy is None:
                 reason = "source_policy_exact_row_or_body_sha_missing"
@@ -1485,8 +1704,13 @@ def resolve_r24_source_profiles(
             elif evidence.review_status not in _ALLOWED_REVIEW_STATES:
                 reason = "raw_source_review_status_invalid"
             if reason:
-                reject(evidence.id, reason, source_identity=source_identity,
-                       metadata=metadata, policy=policy)
+                reject(
+                    evidence.id,
+                    reason,
+                    source_identity=source_identity,
+                    metadata=metadata,
+                    policy=policy,
+                )
                 continue
             rule = REVIEWED_PUBLISHER_HOSTS[(metadata["publisher"], metadata["hostname"])]
             source_conditions = rule.conditions
@@ -1524,14 +1748,25 @@ def resolve_r24_source_profiles(
                     exclusions=source_exclusions,
                 )
             except (TypeError, ValueError):
-                reject(evidence.id, "raw_source_profile_construction_failed",
-                       source_identity=source_identity, metadata=metadata, policy=policy)
+                reject(
+                    evidence.id,
+                    "raw_source_profile_construction_failed",
+                    source_identity=source_identity,
+                    metadata=metadata,
+                    policy=policy,
+                )
                 continue
             # 동일 원문의 검토 카드 프로필과 원문 추출 프로필을 분리한다.
             profile = replace(profile, key=profile.key + ":RAW", provenance_form="raw")
             profiles[profile.key] = profile
-            audit_source(evidence.id, source_identity, metadata, policy,
-                         "profile_resolved", "exact_r24_source_policy_and_publisher_host")
+            audit_source(
+                evidence.id,
+                source_identity,
+                metadata,
+                policy,
+                "profile_resolved",
+                "exact_r24_source_policy_and_publisher_host",
+            )
             verified_matches.append(match)
             continue
 
@@ -1548,7 +1783,7 @@ def resolve_r24_source_profiles(
                 continue
             try:
                 citation_refs = tuple(index.source_id(item) for item in citations)
-            except Exception:
+            except Exception:  # noqa: BLE001 - 인용 식별자 오류는 해당 후보만 거부한다.
                 rejected(evidence.id, "citation_source_identity_unreadable")
                 continue
             if len(citation_refs) != len(set(citation_refs)):
@@ -1565,20 +1800,33 @@ def resolve_r24_source_profiles(
                 try:
                     if canonical_prep_index is None:
                         canonical_prep_index = index.build_index()
-                    prep_local = _locked_preparation_citations(
-                        kb, canonical_prep_index, record, match, prep_owners,
-                    ) or {}
+                    prep_local = (
+                        _locked_preparation_citations(
+                            kb,
+                            canonical_prep_index,
+                            record,
+                            match,
+                            prep_owners,
+                        )
+                        or {}
+                    )
                 except (OSError, ValueError, TypeError, AttributeError, KeyError):
                     prep_local = {}
             books = {}
             book_compare_owners = tuple(
-                (sid, quote) for sid, quote in _book_comparison_owners(plan)
+                (sid, quote)
+                for sid, quote in _book_comparison_owners(plan)
                 if sid in match.subquestion_ids
             )
-            if any(item.doc.kind == "book" and index.source_id(item) not in prep_local
-                   for item in citations):
-                books = (_locked_book_claim(evidence, record=record, kb=kb)
-                         if _basic_book_plan(plan) or book_compare_owners else None)
+            if any(
+                item.doc.kind == "book" and index.source_id(item) not in prep_local
+                for item in citations
+            ):
+                books = (
+                    _locked_book_claim(evidence, record=record, kb=kb)
+                    if _basic_book_plan(plan) or book_compare_owners
+                    else None
+                )
                 if not books:
                     rejected(evidence.id, "internal_book_card_or_basic_term_scope_unverified")
                     continue
@@ -1603,8 +1851,11 @@ def resolve_r24_source_profiles(
                         book = prep_local[source_identity]
                         profile = SourceProfile(
                             key=f"VERIFIED:{source_identity}:PREP:{evidence.id}",
-                            identity_tokens=(source_identity,), jurisdiction=KR,
-                            title=item.doc.title, url="", edition_date=None,
+                            identity_tokens=(source_identity,),
+                            jurisdiction=KR,
+                            title=item.doc.title,
+                            url="",
+                            edition_date=None,
                             source_class=_PREP_CLASS,
                             legal_effect="reviewed_card_checklist_not_source_authority",
                             allowed_source_types=frozenset({"reviewed_claim"}),
@@ -1613,17 +1864,23 @@ def resolve_r24_source_profiles(
                             exclusion_markers=_REVIEWED_CARD_EXCLUSION_MARKERS,
                             conditions=(
                                 "검토 카드의 일반 준비 점검·협의 사항 및 명시된 사례 범위에 한정한다.",
-                                f"저장소 원자료: {item.doc.title} · {item.chunk.sec} "
-                                "(외부 발행정보·URL 독립 확인 없음).",
+                                (
+                                    f"저장소 원자료: {item.doc.title} · {item.chunk.sec} "
+                                    "(외부 발행정보·URL 독립 확인 없음)."
+                                ),
                             ),
                             exclusions=(
                                 "원자료 직접 인용·별도 권위 부여·현장 안전 승인·수치·법적 판단 금지.",
                                 "전문가 확인 항목을 실제 시공 처방으로 확대하지 않는다.",
                             ),
-                            conditional_only=True, runtime_eligible=True,
+                            conditional_only=True,
+                            runtime_eligible=True,
                             runtime_status="upstream_reviewed_card_policy_approved_preparation_only",
-                            provenance_form="reviewed_card", bound_claim_id=evidence.id,
-                            prep_question_sha256=hashlib.sha256(plan.requested_scope.strip().encode()).hexdigest(),
+                            provenance_form="reviewed_card",
+                            bound_claim_id=evidence.id,
+                            prep_question_sha256=hashlib.sha256(
+                                plan.requested_scope.strip().encode()
+                            ).hexdigest(),
                             prep_owner_quotes=prep_owners,
                             book_page=book.get("page", ""),
                             book_file_sha256=book.get("source_sha256", ""),
@@ -1632,13 +1889,19 @@ def resolve_r24_source_profiles(
                         citation_titles.add(item.doc.title)
                         citation_authorities.add("reviewed_card:" + item.doc.kind)
                         record_profiles.append(profile)
-                        record_audit.append(SourceResolverAudit(
-                            evidence_id=evidence.id, source_identity=source_identity,
-                            publisher=item.doc.pub, hostname="", edition_date="",
-                            retrieval=policy.retrieval, raw_extract=policy.raw_extract,
-                            result="profile_resolved",
-                            reason="exact_locked_reviewed_preparation_card_provenance_only",
-                        ))
+                        record_audit.append(
+                            SourceResolverAudit(
+                                evidence_id=evidence.id,
+                                source_identity=source_identity,
+                                publisher=item.doc.pub,
+                                hostname="",
+                                edition_date="",
+                                retrieval=policy.retrieval,
+                                raw_extract=policy.raw_extract,
+                                result="profile_resolved",
+                                reason="exact_locked_reviewed_preparation_card_provenance_only",
+                            )
+                        )
                         continue
                     if source_identity in books:
                         row = books[source_identity]
@@ -1646,8 +1909,11 @@ def resolve_r24_source_profiles(
                         # URL. Do not substitute the date/URL of a co-citation.
                         profile = SourceProfile(
                             key=f"VERIFIED:{source_identity}:BOOK:{evidence.id}",
-                            identity_tokens=(source_identity,), jurisdiction=KR,
-                            title=row["source"], url="", edition_date=None,
+                            identity_tokens=(source_identity,),
+                            jurisdiction=KR,
+                            title=row["source"],
+                            url="",
+                            edition_date=None,
                             source_class=_BOOK_CLASS,
                             legal_effect="reviewed_general_term_not_legal_mandate",
                             allowed_source_types=frozenset({"reviewed_claim"}),
@@ -1656,41 +1922,61 @@ def resolve_r24_source_profiles(
                             exclusion_markers=_REVIEWED_CARD_EXCLUSION_MARKERS,
                             conditions=(
                                 f"{row['source']} · {row['section']} · {row['page']}쪽 (발행일·URL 미상).",
-                                ("검토된 카드의 일반 용어 및 역할 설명의 사실 비교에만 한정한다."
-                                 if book_compare_owners else "검토된 카드의 일반 용어 설명에만 한정한다."),
+                                (
+                                    "검토된 카드의 일반 용어 및 역할 설명의 사실 비교에만 한정한다."
+                                    if book_compare_owners
+                                    else "검토된 카드의 일반 용어 설명에만 한정한다."
+                                ),
                             ),
-                            exclusions=("책 원문 직접 인용, 현장·수치·안전·법적 판단으로 확대하지 않는다.",),
-                            conditional_only=True, runtime_eligible=True,
+                            exclusions=(
+                                "책 원문 직접 인용, 현장·수치·안전·법적 판단으로 확대하지 않는다.",
+                            ),
+                            conditional_only=True,
+                            runtime_eligible=True,
                             runtime_status="upstream_reviewed_card_policy_approved",
-                            provenance_form="reviewed_card", bound_claim_id=evidence.id,
-                            book_page=row["page"], book_file_sha256=row["source_sha256"],
+                            provenance_form="reviewed_card",
+                            bound_claim_id=evidence.id,
+                            book_page=row["page"],
+                            book_file_sha256=row["source_sha256"],
                             book_section=row["section"],
                             book_comparison_question_sha256=(
                                 hashlib.sha256(plan.requested_scope.strip().encode()).hexdigest()
-                                if book_compare_owners else ""
+                                if book_compare_owners
+                                else ""
                             ),
                             book_comparison_owner_quotes=book_compare_owners,
                             book_comparison_facets=tuple(
                                 (a.id, a.subquestion_id, a.request_quote)
-                                for a in plan.atoms if a.kind == "facet"
-                                and any(sid == a.subquestion_id and _book_comparison_facet(
-                                    plan.requested_scope, quote, a.request_quote)
-                                    for sid, quote in book_compare_owners)
+                                for a in plan.atoms
+                                if a.kind == "facet"
+                                and any(
+                                    sid == a.subquestion_id
+                                    and _book_comparison_facet(
+                                        plan.requested_scope, quote, a.request_quote
+                                    )
+                                    for sid, quote in book_compare_owners
+                                )
                             ),
                         )
                         citation_titles.add(str(item.doc.title))
                         citation_authorities.add("reviewed_card:book")
                         record_profiles.append(profile)
-                        record_audit.append(SourceResolverAudit(
-                            evidence_id=evidence.id, source_identity=source_identity,
-                            publisher=row["source_org"], hostname="", edition_date="",
-                            retrieval=policy.retrieval, raw_extract=policy.raw_extract,
-                            result="profile_resolved",
-                            reason="exact_locked_internal_book_reviewed_card",
-                        ))
+                        record_audit.append(
+                            SourceResolverAudit(
+                                evidence_id=evidence.id,
+                                source_identity=source_identity,
+                                publisher=row["source_org"],
+                                hostname="",
+                                edition_date="",
+                                retrieval=policy.retrieval,
+                                raw_extract=policy.raw_extract,
+                                result="profile_resolved",
+                                reason="exact_locked_internal_book_reviewed_card",
+                            )
+                        )
                         continue
                     metadata, metadata_error = source_metadata(item, source_identity, policy)
-                except Exception:
+                except Exception:  # noqa: BLE001 - 인용 메타데이터 오류는 해당 후보만 거부한다.
                     record_error = "citation_metadata_unreadable"
                     reject(evidence.id, record_error)
                     break
@@ -1703,11 +1989,20 @@ def resolve_r24_source_profiles(
                     reason = "source_policy_retrieval_enum_invalid"
                 elif not reason and policy.raw_extract not in {"conditional", "reviewed_card_only"}:
                     reason = "source_policy_raw_extract_not_reviewed_card_eligible"
-                elif not reason and policy.raw_extract == "conditional" and policy.retrieval != "conditional":
+                elif (
+                    not reason
+                    and policy.raw_extract == "conditional"
+                    and policy.retrieval != "conditional"
+                ):
                     reason = "conditional_raw_extract_requires_conditional_retrieval"
                 if reason:
-                    reject(evidence.id, reason, source_identity=source_identity,
-                           metadata=metadata, policy=policy)
+                    reject(
+                        evidence.id,
+                        reason,
+                        source_identity=source_identity,
+                        metadata=metadata,
+                        policy=policy,
+                    )
                     record_error = reason
                     break
 
@@ -1735,29 +2030,47 @@ def resolve_r24_source_profiles(
                     )
                 except (TypeError, ValueError):
                     record_error = "verified_profile_construction_failed"
-                    reject(evidence.id, record_error, source_identity=source_identity,
-                           metadata=metadata, policy=policy)
+                    reject(
+                        evidence.id,
+                        record_error,
+                        source_identity=source_identity,
+                        metadata=metadata,
+                        policy=policy,
+                    )
                     break
                 if not policy.scope or policy.scope not in evidence.applicability:
                     record_error = "source_scope_not_present_in_evidence_applicability"
                 elif item.doc.title not in evidence.title:
                     record_error = "citation_title_not_present_in_reviewed_claim"
-                elif not _contains_all(" ".join(evidence.exclusions), _REVIEWED_CARD_EXCLUSION_MARKERS):
+                elif not _contains_all(
+                    " ".join(evidence.exclusions), _REVIEWED_CARD_EXCLUSION_MARKERS
+                ):
                     record_error = "reviewed_claim_exclusion_markers_missing"
                 elif evidence.review_status not in _ALLOWED_REVIEW_STATES:
                     record_error = "reviewed_claim_status_not_approved"
                 if record_error:
-                    reject(evidence.id, record_error, source_identity=source_identity,
-                           metadata=metadata, policy=policy)
+                    reject(
+                        evidence.id,
+                        record_error,
+                        source_identity=source_identity,
+                        metadata=metadata,
+                        policy=policy,
+                    )
                     break
                 record_profiles.append(replace(profile, provenance_form="reviewed_card"))
-                record_audit.append(SourceResolverAudit(
-                    evidence_id=evidence.id, source_identity=source_identity,
-                    publisher=metadata["publisher"], hostname=metadata["hostname"],
-                    edition_date=metadata["edition_date"], retrieval=policy.retrieval,
-                    raw_extract=policy.raw_extract, result="profile_resolved",
-                    reason="exact_r24_source_policy_and_card_related_ref",
-                ))
+                record_audit.append(
+                    SourceResolverAudit(
+                        evidence_id=evidence.id,
+                        source_identity=source_identity,
+                        publisher=metadata["publisher"],
+                        hostname=metadata["hostname"],
+                        edition_date=metadata["edition_date"],
+                        retrieval=policy.retrieval,
+                        raw_extract=policy.raw_extract,
+                        result="profile_resolved",
+                        reason="exact_r24_source_policy_and_card_related_ref",
+                    )
+                )
             if record_error:
                 continue
             actual_authorities = (
@@ -1766,7 +2079,8 @@ def resolve_r24_source_profiles(
                     for value in evidence.authority.split(":", 1)[1].split(",")
                     if value.strip()
                 }
-                if evidence.authority.startswith("reviewed_card:") else set()
+                if evidence.authority.startswith("reviewed_card:")
+                else set()
             )
             if (
                 _edition_dates(evidence.edition) != frozenset(citation_dates)
@@ -1786,32 +2100,43 @@ def resolve_r24_source_profiles(
         locked_prefix = ("r18:official-claim:", "r22:official-claim:")
         if (
             immutable_overlay_index
-            and
-            evidence.source_type == "reviewed_claim"
+            and evidence.source_type == "reviewed_claim"
             and evidence.stable_rid.startswith(locked_prefix)
             and evidence.related_refs
-            and all(ref.startswith(("r18:source:", "r22:source:")) and kb.get(ref) is not None
-                    for ref in evidence.related_refs)
+            and all(
+                ref.startswith(("r18:source:", "r22:source:")) and kb.get(ref) is not None
+                for ref in evidence.related_refs
+            )
             and any(evidence.stable_rid in profile.identity_tokens for profile in SOURCE_PROFILES)
         ):
-            audit.append(SourceResolverAudit(
-                evidence_id=evidence.id, source_identity=evidence.stable_rid,
-                publisher="", hostname="", edition_date="", retrieval="locked_overlay",
-                raw_extract="provenance_only", result="locked_overlay_verified",
-                reason="immutable_r18_r22_index_get_and_related_refs",
-            ))
+            audit.append(
+                SourceResolverAudit(
+                    evidence_id=evidence.id,
+                    source_identity=evidence.stable_rid,
+                    publisher="",
+                    hostname="",
+                    edition_date="",
+                    retrieval="locked_overlay",
+                    raw_extract="provenance_only",
+                    result="locked_overlay_verified",
+                    reason="immutable_r18_r22_index_get_and_related_refs",
+                )
+            )
             verified_matches.append(match)
             continue
 
         rejected(evidence.id, "record_has_no_supported_exact_provenance_form")
 
     return _issue_resolution(
-        verified_matches, tuple(profiles.values()), tuple(audit), tuple(r24_issues),
+        verified_matches,
+        tuple(profiles.values()),
+        tuple(audit),
+        tuple(r24_issues),
     )
 
 
 def _identity_text(evidence: EvidenceItem) -> str:
-    return "\n".join((evidence.id, evidence.stable_rid, evidence.doc_id))
+    return f"{evidence.id}\n{evidence.stable_rid}\n{evidence.doc_id}"
 
 
 def _profiles_for(
@@ -1820,7 +2145,8 @@ def _profiles_for(
     """Resolve primary identity first; linked-source claims use related_refs."""
     primary = {evidence.id, evidence.doc_id, evidence.stable_rid}
     found = tuple(
-        profile for profile in profiles
+        profile
+        for profile in profiles
         if profile.provenance_form != "reviewed_card"
         and any(token in primary for token in profile.identity_tokens)
     )
@@ -1828,20 +2154,16 @@ def _profiles_for(
         return found, ()
     linked_refs = tuple(ref for ref in evidence.related_refs if ref.startswith("source:"))
     found = tuple(
-        profile for profile in profiles
+        profile
+        for profile in profiles
         if profile.provenance_form != "raw"
         and (not profile.bound_claim_id or profile.bound_claim_id == evidence.id)
-        and any(
-            token == ref
-            for token in profile.identity_tokens for ref in linked_refs
-        )
+        and any(token == ref for token in profile.identity_tokens for ref in linked_refs)
     )
     unknown = tuple(
-        ref for ref in linked_refs
-        if not any(
-            token == ref
-            for profile in found for token in profile.identity_tokens
-        )
+        ref
+        for ref in linked_refs
+        if not any(token == ref for profile in found for token in profile.identity_tokens)
     )
     return found, unknown
 
@@ -1878,7 +2200,9 @@ def _decision(
     support_before = match.support if match is not None else "unknown"
     tags = infer_context_tags(question, facet.text)
     reasons: list[str] = []
-    resolved, unknown_linked = _profiles_for(evidence, profiles) if evidence is not None else ((), ())
+    resolved, unknown_linked = (
+        _profiles_for(evidence, profiles) if evidence is not None else ((), ())
+    )
     if evidence is None:
         reasons.append("candidate_not_observed")
     elif not resolved:
@@ -1897,30 +2221,36 @@ def _decision(
             is_book = profile.source_class == _BOOK_CLASS
             is_prep = profile.source_class == _PREP_CLASS
             if is_book:
-                if (
-                    profile.bound_claim_id != evidence.id
-                    or not (
-                        (not profile.book_comparison_owner_quotes
-                         and basic_book_term_question(question)
-                         and basic_book_term_question(facet.text))
-                        or (profile.book_comparison_owner_quotes
-                            and hashlib.sha256(question.strip().encode()).hexdigest()
-                            == profile.book_comparison_question_sha256
-                            and (facet.facet_id, facet.subquestion_id, facet.text)
-                            in profile.book_comparison_facets
-                            and any(sid == facet.subquestion_id
-                                    and _book_comparison_facet(question, quote, facet.text)
-                                    for sid, quote in profile.book_comparison_owner_quotes))
+                if profile.bound_claim_id != evidence.id or not (
+                    (
+                        not profile.book_comparison_owner_quotes
+                        and basic_book_term_question(question)
+                        and basic_book_term_question(facet.text)
+                    )
+                    or (
+                        profile.book_comparison_owner_quotes
+                        and hashlib.sha256(question.strip().encode()).hexdigest()
+                        == profile.book_comparison_question_sha256
+                        and (facet.facet_id, facet.subquestion_id, facet.text)
+                        in profile.book_comparison_facets
+                        and any(
+                            sid == facet.subquestion_id
+                            and _book_comparison_facet(question, quote, facet.text)
+                            for sid, quote in profile.book_comparison_owner_quotes
+                        )
                     )
                 ):
                     reasons.append("internal_book_basic_term_scope_required")
             elif is_prep:
                 if (
                     profile.bound_claim_id != evidence.id
-                    or hashlib.sha256(question.strip().encode()).hexdigest() != profile.prep_question_sha256
+                    or hashlib.sha256(question.strip().encode()).hexdigest()
+                    != profile.prep_question_sha256
                     or not _general_preparation_question(question)
                     or not any(
-                        sid == facet.subquestion_id and facet.text and facet.text in quote
+                        sid == facet.subquestion_id
+                        and facet.text
+                        and facet.text in quote
                         and quote in question
                         for sid, quote in profile.prep_owner_quotes
                     )
@@ -1961,10 +2291,10 @@ def _decision(
                 reasons.append("applicability_context_missing")
             if profile.forbidden_context_any & tags:
                 reasons.append("applicability_context_excluded")
-            metadata = " ".join((
-                evidence.title, evidence.edition, evidence.section, evidence.reviewed_claim,
-                evidence.applicability, evidence.parent_context,
-            ))
+            metadata = (
+                f"{evidence.title} {evidence.edition} {evidence.section} "
+                f"{evidence.reviewed_claim} {evidence.applicability} {evidence.parent_context}"
+            )
             if profile.title and profile.title not in metadata:
                 reasons.append("source_title_mismatch")
             if not _contains_all(evidence.applicability, profile.applicability_markers):
@@ -1988,13 +2318,19 @@ def _decision(
         profile_keys=tuple(profile.key for profile in resolved),
         jurisdiction=",".join(dict.fromkeys(profile.jurisdiction for profile in resolved)),
         edition=(
-            " / ".join(value for value in (
-                evidence.edition if evidence is not None else "",
-                "내부 도서 발행일 미상" if any(p.source_class == _BOOK_CLASS for p in resolved) else "",
-                "원자료 외부 발행정보 미확인(저장소 날짜는 참고 기록)" if any(
-                    p.source_class == _PREP_CLASS for p in resolved
-                ) else "",
-            ) if value)
+            " / ".join(
+                value
+                for value in (
+                    evidence.edition if evidence is not None else "",
+                    "내부 도서 발행일 미상"
+                    if any(p.source_class == _BOOK_CLASS for p in resolved)
+                    else "",
+                    "원자료 외부 발행정보 미확인(저장소 날짜는 참고 기록)"
+                    if any(p.source_class == _PREP_CLASS for p in resolved)
+                    else "",
+                )
+                if value
+            )
         ),
         source_class=",".join(dict.fromkeys(profile.source_class for profile in resolved)),
         legal_effect="; ".join(dict.fromkeys(profile.legal_effect for profile in resolved)),
@@ -2002,12 +2338,12 @@ def _decision(
         support_before=support_before,
         support_after=effective_support if eligible else "none",
         reason_codes=tuple(reasons),
-        conditions=tuple(dict.fromkeys(
-            condition for profile in resolved for condition in profile.conditions
-        )),
-        exclusions=tuple(dict.fromkeys(
-            exclusion for profile in resolved for exclusion in profile.exclusions
-        )),
+        conditions=tuple(
+            dict.fromkeys(condition for profile in resolved for condition in profile.conditions)
+        ),
+        exclusions=tuple(
+            dict.fromkeys(exclusion for profile in resolved for exclusion in profile.exclusions)
+        ),
         source_urls=tuple(dict.fromkeys(profile.url for profile in resolved if profile.url)),
     )
 
@@ -2037,7 +2373,9 @@ def filter_before_draft(
     if len(facet_ids) != len(set(facet_ids)):
         raise ValueError("duplicate facet_id")
     if any(facet.context_tags for facet in facets):
-        raise ValueError("FacetRequest.context_tags must be empty; R27 derives tags from current question and facet text")
+        raise ValueError(
+            "FacetRequest.context_tags must be empty; R27 derives tags from current question and facet text"
+        )
     candidate_by_id: dict[str, EvidenceMatch] = {}
     for match in candidates:
         old = candidate_by_id.get(match.evidence.id)
@@ -2059,17 +2397,21 @@ def filter_before_draft(
         for evidence_id in facet.candidate_evidence_ids:
             match = candidate_by_id.get(evidence_id)
             decision = _decision(
-                facet, match, question=question, jurisdiction=jurisdiction,
-                as_of=as_of, profiles=profiles,
+                facet,
+                match,
+                question=question,
+                jurisdiction=jurisdiction,
+                as_of=as_of,
+                profiles=profiles,
             )
             if match is not None and facet.subquestion_id not in match.subquestion_ids:
                 decision = replace(
                     decision,
                     eligible=False,
                     support_after="none",
-                    reason_codes=tuple(dict.fromkeys(
-                        (*decision.reason_codes, "facet_owner_mismatch")
-                    )),
+                    reason_codes=tuple(
+                        dict.fromkeys((*decision.reason_codes, "facet_owner_mismatch"))
+                    ),
                 )
             decisions.append(decision)
             if decision.eligible and match is not None:
@@ -2088,10 +2430,15 @@ def filter_before_draft(
             continue
         supports = eligible_support[evidence_id]
         support = "conditional" if "conditional" in supports else match.support
-        filtered.append(match.model_copy(update={
-            "subquestion_ids": owners,
-            "support": support,
-        }, deep=True))
+        filtered.append(
+            match.model_copy(
+                update={
+                    "subquestion_ids": owners,
+                    "support": support,
+                },
+                deep=True,
+            )
+        )
     return SourceFilterResult(
         matches=tuple(filtered),
         facets=tuple(facets),
@@ -2111,7 +2458,9 @@ def filter_r24_resolution_before_draft(
 ) -> SourceFilterResult:
     """Only admit the exact matches and profiles carried by an R24 resolver proof."""
     if not is_verified_r24_resolution(resolution):
-        raise TypeError("R27 source filtering requires an issued, unchanged R24SourceResolution proof")
+        raise TypeError(
+            "R27 source filtering requires an issued, unchanged R24SourceResolution proof"
+        )
     unissued = filter_before_draft(
         question,
         resolution.matches,
@@ -2150,20 +2499,19 @@ def facet_evidence_metrics(
         if len(first_five) == 5:
             break
     decision_by_pair = {
-        (decision.facet_id, decision.evidence_id): decision
-        for decision in result.decisions
+        (decision.facet_id, decision.evidence_id): decision for decision in result.decisions
     }
     metrics: dict[str, FacetEvidenceMetrics] = {}
     for facet in result.facets:
         observed = set(facet.candidate_evidence_ids)
-        owner_top5 = tuple(eid for eid in first_five
-                           if facet.subquestion_id in first_owners[eid])
+        owner_top5 = tuple(eid for eid in first_five if facet.subquestion_id in first_owners[eid])
         hit5 = observed & set(owner_top5)
         eligible = set(result.eligible_by_facet.get(facet.facet_id, ()))
         selected_set = set(selected_evidence_ids_by_facet.get(facet.facet_id, ()))
         final_use_set = set(final_use_evidence_ids_by_facet.get(facet.facet_id, ()))
         direct = {
-            evidence_id for evidence_id in eligible
+            evidence_id
+            for evidence_id in eligible
             if decision_by_pair.get((facet.facet_id, evidence_id)) is not None
             and decision_by_pair[(facet.facet_id, evidence_id)].support_after == "direct"
         }
@@ -2185,4 +2533,3 @@ def facet_evidence_metrics(
             final_use_ineligible_ids=tuple(sorted(final_use_set - eligible)),
         )
     return metrics
-

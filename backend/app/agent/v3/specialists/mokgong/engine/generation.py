@@ -1,4 +1,5 @@
 """고정 시스템 지침과 상담 데이터를 분리해서 모델 경계에 전달."""
+
 from __future__ import annotations
 
 import json
@@ -8,8 +9,11 @@ from pathlib import Path
 from app.agent.v3 import check
 
 from .schemas import (
-    ConsultationState, ConsultInput, EvidenceMatch, GenerationDraft, QuestionPlan,
-    VerificationReport,
+    ConsultationState,
+    ConsultInput,
+    EvidenceMatch,
+    GenerationDraft,
+    QuestionPlan,
 )
 
 _PROMPTS = Path(__file__).parent / "prompts"
@@ -26,7 +30,7 @@ def _mask_data(value):
     if isinstance(value, list):
         return [_mask_data(x) for x in value]
     if isinstance(value, dict):
-        return {k: _mask_data(v) for k,v in value.items()}
+        return {k: _mask_data(v) for k, v in value.items()}
     return value
 
 
@@ -47,13 +51,16 @@ def search_plan(plan: QuestionPlan) -> QuestionPlan:
 
 
 def understanding_messages(request: ConsultInput, base: QuestionPlan) -> list[tuple[str, str]]:
-    return messages("understand", {
-        "question": request.question,
-        "history": [m.model_dump() for m in request.history[-12:]],
-        "state": request.state.model_dump(),
-        "readonly_facts": [f.model_dump() for f in request.readonly_facts],
-        "baseline_plan": base.model_dump(),
-    })
+    return messages(
+        "understand",
+        {
+            "question": request.question,
+            "history": [m.model_dump() for m in request.history[-12:]],
+            "state": request.state.model_dump(),
+            "readonly_facts": [f.model_dump() for f in request.readonly_facts],
+            "baseline_plan": base.model_dump(),
+        },
+    )
 
 
 def evidence_aliases(matches: list[EvidenceMatch]) -> dict[str, str]:
@@ -63,11 +70,21 @@ def evidence_aliases(matches: list[EvidenceMatch]) -> dict[str, str]:
 
 def resolve_draft(draft: GenerationDraft, matches: list[EvidenceMatch]) -> GenerationDraft:
     by_alias = {alias: rid for rid, alias in evidence_aliases(matches).items()}
-    return draft.model_copy(update={"claims": [
-        claim.model_copy(update={"evidence_ids": [
-            by_alias.get(ref, "unrecognized_model_evidence_id") for ref in claim.evidence_ids
-        ]}) for claim in draft.claims
-    ]})
+    return draft.model_copy(
+        update={
+            "claims": [
+                claim.model_copy(
+                    update={
+                        "evidence_ids": [
+                            by_alias.get(ref, "unrecognized_model_evidence_id")
+                            for ref in claim.evidence_ids
+                        ]
+                    }
+                )
+                for claim in draft.claims
+            ]
+        }
+    )
 
 
 def _draft_data(draft: GenerationDraft | None, matches: list[EvidenceMatch]) -> dict | None:
@@ -95,51 +112,68 @@ def _evidence_data(matches: list[EvidenceMatch]) -> list[dict]:
         if m.evidence.source_type == "reviewed_claim":
             item["original_excerpt"] = ""
             item["parent_context"] = ""
-        data.append({
-            "evidence": item, "subquestion_ids": m.subquestion_ids, "support": m.support,
-        })
+        data.append(
+            {
+                "evidence": item,
+                "subquestion_ids": m.subquestion_ids,
+                "support": m.support,
+            }
+        )
     return data
 
 
 def answer_messages(
-    request: ConsultInput, plan: QuestionPlan, state: ConsultationState,
-    matches: list[EvidenceMatch], *, repair: list[str] | None = None,
+    request: ConsultInput,
+    plan: QuestionPlan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
+    *,
+    repair: list[str] | None = None,
     prior: GenerationDraft | None = None,
 ) -> list[tuple[str, str]]:
     # 이 상태의 가정은 참고용이며 확정 조건으로 전달하지 않는다.
     facts = state.confirmed_facts
-    result = messages("answer", {
-        "question": request.question,
-        "plan": plan.model_dump(exclude={"fact_updates"}),
-        "confirmed_facts": [f.model_dump() for f in facts],
-        "user_constraints": state.constraints,
-        "user_preferences": state.preferences,
-        "assumptions_not_confirmed": state.assumptions,
-        "evidence": _evidence_data(matches),
-        "repair_issues": repair or [],
-        "previous_draft": _draft_data(prior, matches),
-    })
+    result = messages(
+        "answer",
+        {
+            "question": request.question,
+            "plan": plan.model_dump(exclude={"fact_updates"}),
+            "confirmed_facts": [f.model_dump() for f in facts],
+            "user_constraints": state.constraints,
+            "user_preferences": state.preferences,
+            "assumptions_not_confirmed": state.assumptions,
+            "evidence": _evidence_data(matches),
+            "repair_issues": repair or [],
+            "previous_draft": _draft_data(prior, matches),
+        },
+    )
     if getattr(plan, "requirement_mode", False):
         result[0] = ("system", result[0][1] + "\n\n" + prompt("answer_requirements"))
     return result
 
 
 def verification_messages(
-    request: ConsultInput, plan: QuestionPlan, state: ConsultationState,
-    matches: list[EvidenceMatch], draft: GenerationDraft,
-    *, safety_notices: list[str] | None = None,
+    request: ConsultInput,
+    plan: QuestionPlan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
+    *,
+    safety_notices: list[str] | None = None,
 ) -> list[tuple[str, str]]:
-    result = messages("verify", {
-        "question": request.question,
-        "plan": plan.model_dump(exclude={"fact_updates"}),
-        "confirmed_facts": [f.model_dump() for f in state.confirmed_facts],
-        "user_constraints": state.constraints,
-        "user_preferences": state.preferences,
-        "evidence": _evidence_data(matches),
-        "draft": _draft_data(draft, matches),
-        "fixed_safety_notices": safety_notices or [],
-    })
+    result = messages(
+        "verify",
+        {
+            "question": request.question,
+            "plan": plan.model_dump(exclude={"fact_updates"}),
+            "confirmed_facts": [f.model_dump() for f in state.confirmed_facts],
+            "user_constraints": state.constraints,
+            "user_preferences": state.preferences,
+            "evidence": _evidence_data(matches),
+            "draft": _draft_data(draft, matches),
+            "fixed_safety_notices": safety_notices or [],
+        },
+    )
     if getattr(plan, "requirement_mode", False):
         result[0] = ("system", result[0][1] + "\n\n" + prompt("verify_requirements"))
     return result
-

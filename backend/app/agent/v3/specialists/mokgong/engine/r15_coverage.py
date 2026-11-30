@@ -1,4 +1,5 @@
 """R15 원자 요구의 의미 판정과 실제 승인 주장/인용 교차 확인."""
+
 from __future__ import annotations
 
 import math
@@ -12,19 +13,39 @@ from app.agent.v3 import check
 
 from . import coverage, generation, validation
 from .r15_requirements import R15Plan, RequirementAtom
-from .schemas import Claim, ConsultationState, ConsultInput, EvidenceMatch, GenerationDraft, QuestionPlan, StrictModel
+from .schemas import (
+    Claim,
+    ConsultationState,
+    ConsultInput,
+    EvidenceMatch,
+    GenerationDraft,
+    QuestionPlan,
+    StrictModel,
+)
 
 Status = Literal["complete", "partial", "unanswered"]
 
 _GLOBAL_REASONS = {
-    "invalid_requirement_plan", "requirement_report_missing", "requirement_report_invalid",
-    "duplicate_requirement_check", "unknown_requirement_check", "missing_requirement_check",
-    "invalid_missing_requirement_ids", "requirement_missing_report_conflict",
-    "invalid_claim_reviews", "invalid_requirement_claim_indices", "invalid_requirement_check",
-    "duplicate_requirement_claim_index", "incomplete_draft_claim_review",
-    "safety_review_incomplete", "duplicate_evidence_id", "invalid_accepted_claim_indices",
-    "unknown_accepted_requirement", "invalid_accepted_missing_ids",
-    "requirement_claim_wrong_subquestion", "accepted_claim_review_missing",
+    "invalid_requirement_plan",
+    "requirement_report_missing",
+    "requirement_report_invalid",
+    "duplicate_requirement_check",
+    "unknown_requirement_check",
+    "missing_requirement_check",
+    "invalid_missing_requirement_ids",
+    "requirement_missing_report_conflict",
+    "invalid_claim_reviews",
+    "invalid_requirement_claim_indices",
+    "invalid_requirement_check",
+    "duplicate_requirement_claim_index",
+    "incomplete_draft_claim_review",
+    "safety_review_incomplete",
+    "duplicate_evidence_id",
+    "invalid_accepted_claim_indices",
+    "unknown_accepted_requirement",
+    "invalid_accepted_missing_ids",
+    "requirement_claim_wrong_subquestion",
+    "accepted_claim_review_missing",
 }
 
 
@@ -45,6 +66,7 @@ class CitationCheck(StrictModel):
 
 class DetailCheck(StrictModel):
     """필수 조건/절차에 해당하는 실제 근거 본문과 답변 기여를 확인."""
+
     kind: Literal["condition", "procedure"]
     evidence_id: str
     evidence_quote: str
@@ -69,12 +91,21 @@ class R15VerificationReport(coverage.RequirementVerificationReport):
 
 
 def verification_messages(
-    request: ConsultInput, plan: QuestionPlan, state: ConsultationState,
-    matches: list[EvidenceMatch], draft: GenerationDraft,
-    *, safety_notices: list[str] | None = None,
+    request: ConsultInput,
+    plan: QuestionPlan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
+    *,
+    safety_notices: list[str] | None = None,
 ) -> list[tuple[str, str]]:
     messages = generation.verification_messages(
-        request, plan, state, matches, draft, safety_notices=safety_notices,
+        request,
+        plan,
+        state,
+        matches,
+        draft,
+        safety_notices=safety_notices,
     )
     if getattr(plan, "validation_revision", "") == "R15":
         messages[0] = ("system", messages[0][1] + "\n\n" + generation.prompt("verify_r15"))
@@ -122,12 +153,15 @@ def _match_map(matches: list[EvidenceMatch], ids: set[str]) -> dict[str, Evidenc
         for m in matches
         if (
             counts[m.evidence.id] == 1
-            and m.evidence.id.strip() and m.evidence.stable_rid and m.evidence.doc_id
+            and m.evidence.id.strip()
+            and m.evidence.stable_rid
+            and m.evidence.doc_id
             and re.fullmatch(r"[0-9a-fA-F]{64}", m.evidence.source_sha)
             and m.support in {"direct", "conditional"}
             and validation._usable_evidence(m.evidence)
             and math.isfinite(m.score)
-            and m.subquestion_ids and len(m.subquestion_ids) == len(set(m.subquestion_ids))
+            and m.subquestion_ids
+            and len(m.subquestion_ids) == len(set(m.subquestion_ids))
             and set(m.subquestion_ids) <= ids
         )
     }
@@ -162,20 +196,22 @@ def _condition_proof(quote: str, claim: Claim) -> bool:
         return False
     if not validation._condition_expressed(claim.text, claim.applicability):
         return False
-    return (
-        validation._condition_expressed(quote, claim.applicability)
-        or bool(_CONDITIONAL_FRAGMENT.search(quote.rstrip(" ,.!?。")))
+    return validation._condition_expressed(quote, claim.applicability) or bool(
+        _CONDITIONAL_FRAGMENT.search(quote.rstrip(" ,.!?。"))
     )
 
 
 def _citation_ok(
-    claim: Claim, checks: list[CitationCheck], aliases: dict[str, str],
+    claim: Claim,
+    checks: list[CitationCheck],
+    aliases: dict[str, str],
     matches: dict[str, EvidenceMatch],
 ) -> bool:
     refs = claim.evidence_ids
     if (
         claim.status not in {"answered", "conditional"}
-        or not refs or len(refs) != len(set(refs))
+        or not refs
+        or len(refs) != len(set(refs))
         or any(ref not in matches or ref not in aliases for ref in refs)
         or {c.evidence_id for c in checks} != {aliases[ref] for ref in refs}
         or len(checks) != len(refs)
@@ -185,7 +221,8 @@ def _citation_ok(
     for c in checks:
         match = by_alias[c.evidence_id]
         if (
-            c.status != "entailed" or not c.reason.strip()
+            c.status != "entailed"
+            or not c.reason.strip()
             or claim.subquestion_id not in match.subquestion_ids
             or not _literal(c.claim_quote, claim.text)
             or not _literal(c.evidence_quote, validation.evidence_text(match.evidence))
@@ -194,7 +231,8 @@ def _citation_ok(
         if claim.status == "conditional" or match.support == "conditional":
             # 조건은 applicability 메타만으로는 고객에게 전달되지 않는다.
             if (
-                claim.status != "conditional" or not claim.applicability.strip()
+                claim.status != "conditional"
+                or not claim.applicability.strip()
                 or not _condition_proof(c.condition_quote, claim)
             ):
                 return False
@@ -204,7 +242,9 @@ def _citation_ok(
 
 
 def guard_review(
-    plan: QuestionPlan, matches: list[EvidenceMatch], draft: GenerationDraft,
+    plan: QuestionPlan,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
     report: R15VerificationReport | None,
 ) -> R15VerificationReport | None:
     """기존 validate 이전에 실제 초안 인용을 대조해 승인 후보만 제한한다.
@@ -237,9 +277,14 @@ def guard_review(
             claim.subquestion_id not in ids
             or not _citation_ok(claim, citations.get(i, []), aliases, valid_matches)
         ):
-            result.append(review.model_copy(update={
-                "supported": False, "issue": "r15_citation_unconfirmed",
-            }))
+            result.append(
+                review.model_copy(
+                    update={
+                        "supported": False,
+                        "issue": "r15_citation_unconfirmed",
+                    }
+                )
+            )
         else:
             result.append(review)
     return checked.model_copy(update={"reviews": result})
@@ -260,12 +305,15 @@ def _atoms(plan: QuestionPlan) -> dict[str, RequirementAtom] | None:
         own = [a for a in selected if a.subquestion_id == sid]
         root = [a for a in own if a.kind == "request"]
         if (
-            len(root) != 1 or root[0].request_quote != sub.request_quote
-            or not sub.request_quote or plan.requested_scope.count(sub.request_quote) != 1
+            len(root) != 1
+            or root[0].request_quote != sub.request_quote
+            or not sub.request_quote
+            or plan.requested_scope.count(sub.request_quote) != 1
         ):
             return None
         if any(
-            not a.id.strip() or not a.request_quote.strip()
+            not a.id.strip()
+            or not a.request_quote.strip()
             or a.request_quote not in sub.request_quote
             for a in own
         ):
@@ -275,8 +323,14 @@ def _atoms(plan: QuestionPlan) -> dict[str, RequirementAtom] | None:
 
 
 def _support(
-    supports: list[ClaimSupport], sid: str, selected: set[int], accepted: dict[int, Claim],
-    reviews: dict, citation_ok: set[int], *, evidence_id: str | None = None,
+    supports: list[ClaimSupport],
+    sid: str,
+    selected: set[int],
+    accepted: dict[int, Claim],
+    reviews: dict,
+    citation_ok: set[int],
+    *,
+    evidence_id: str | None = None,
 ) -> tuple[set[int], list[str], set[tuple[int, str]]]:
     """실제 승인 주장의 귀속과 정확한 본문을 확인. 의미는 검토 모델이 판정."""
     good: set[int] = set()
@@ -294,7 +348,8 @@ def _support(
             problems.append("r15_claim_not_accepted")
             continue
         if (
-            c.subquestion_id != sid or not _literal(proof.claim_quote, c.text)
+            c.subquestion_id != sid
+            or not _literal(proof.claim_quote, c.text)
             or (evidence_id is not None and evidence_id not in c.evidence_ids)
         ):
             problems.append("r15_invalid_claim_proof")
@@ -307,19 +362,34 @@ def _support(
 
 
 def _detail(
-    item: DetailCheck, sid: str, selected: set[int], accepted: dict[int, Claim],
-    reviews: dict, citation_ok: set[int], by_alias: dict[str, EvidenceMatch],
+    item: DetailCheck,
+    sid: str,
+    selected: set[int],
+    accepted: dict[int, Claim],
+    reviews: dict,
+    citation_ok: set[int],
+    by_alias: dict[str, EvidenceMatch],
 ) -> tuple[dict, set[int], bool]:
     match = by_alias.get(item.evidence_id)
     if (
-        match is None or sid not in match.subquestion_ids
+        match is None
+        or sid not in match.subquestion_ids
         or not _literal(item.evidence_quote, validation.evidence_text(match.evidence))
         or not item.reason.strip()
         or (item.status == "unanswered") != (not item.claim_supports)
     ):
-        return {"kind": item.kind, "status": "unanswered", "reason_codes": ["r15_invalid_detail"]}, set(), True
+        return (
+            {"kind": item.kind, "status": "unanswered", "reason_codes": ["r15_invalid_detail"]},
+            set(),
+            True,
+        )
     good, problems, _ = _support(
-        item.claim_supports, sid, selected, accepted, reviews, citation_ok,
+        item.claim_supports,
+        sid,
+        selected,
+        accepted,
+        reviews,
+        citation_ok,
         evidence_id=match.evidence.id,
     )
     status = "unanswered"
@@ -327,20 +397,32 @@ def _detail(
         status = "complete" if item.status == "complete" and not problems else "partial"
     if item.status != "complete":
         problems.append("r15_detail_incomplete")
-    return {
-        "kind": item.kind, "status": status, "evidence_id": match.evidence.id,
-        "accepted_claim_indices": sorted(good), "reason_codes": list(dict.fromkeys(problems)),
-    }, good, "r15_invalid_claim_proof" in problems
+    return (
+        {
+            "kind": item.kind,
+            "status": status,
+            "evidence_id": match.evidence.id,
+            "accepted_claim_indices": sorted(good),
+            "reason_codes": list(dict.fromkeys(problems)),
+        },
+        good,
+        "r15_invalid_claim_proof" in problems,
+    )
 
 
 def evaluate(
-    plan: QuestionPlan, matches: list[EvidenceMatch], accepted: validation.Validated,
+    plan: QuestionPlan,
+    matches: list[EvidenceMatch],
+    accepted: validation.Validated,
     report: coverage.RequirementVerificationReport | None,
-    *, draft_claim_count: int | None = None,
+    *,
+    draft_claim_count: int | None = None,
 ) -> list[dict]:
     """기존 coverage 결과보다 상향하지 않고 실제 원자 충족을 교차 검증한다."""
     if getattr(plan, "validation_revision", "") != "R15":
-        return coverage.evaluate(plan, matches, accepted, report, draft_claim_count=draft_claim_count)
+        return coverage.evaluate(
+            plan, matches, accepted, report, draft_claim_count=draft_claim_count
+        )
     checked = _strict_report(report)
     legacy = _legacy(checked) if checked is not None else None
     rows = coverage.evaluate(plan, matches, accepted, legacy, draft_claim_count=draft_claim_count)
@@ -356,17 +438,23 @@ def evaluate(
     citations = _citation_map(checked, review_ids)
     checks = {a.atom_id: a for a in checked.atom_checks}
     invalid = (
-        atoms is None or citations is None
+        atoms is None
+        or citations is None
         or len(checks) != len(checked.atom_checks)
         or set(checks) != set(atoms or {})
-        or any(c.subquestion_id != atoms[c.atom_id].subquestion_id for c in checks.values()
-               if atoms is not None and c.atom_id in atoms)
+        or any(
+            c.subquestion_id != atoms[c.atom_id].subquestion_id
+            for c in checks.values()
+            if atoms is not None and c.atom_id in atoms
+        )
     )
     if invalid:
         for row in rows:
             if row["status"] == "complete":
                 row["status"] = "partial"
-            row["reason_codes"] = list(dict.fromkeys([*row["reason_codes"], "requirement_report_invalid"]))
+            row["reason_codes"] = list(
+                dict.fromkeys([*row["reason_codes"], "requirement_report_invalid"])
+            )
         return rows
 
     ids = {s.id for s in plan.subquestions}
@@ -375,14 +463,14 @@ def evaluate(
     aliases = generation.evidence_aliases(matches)
     by_alias = {aliases[rid]: m for rid, m in valid_matches.items()}
     approved_citations = {
-        i for i, c in accepted_by_index.items()
-        if i in reviews and _positive(reviews[i])
+        i
+        for i, c in accepted_by_index.items()
+        if i in reviews
+        and _positive(reviews[i])
         and _citation_ok(c, citations.get(i, []), aliases, valid_matches)
     }
     legacy_checks = {r.subquestion_id: r for r in checked.requirement_checks}
-    global_invalid = any(
-        set(row["reason_codes"]) & _GLOBAL_REASONS for row in rows
-    )
+    global_invalid = any(set(row["reason_codes"]) & _GLOBAL_REASONS for row in rows)
     for row in rows:
         sid = row["requirement_id"]
         legacy_check = legacy_checks.get(sid)
@@ -394,11 +482,15 @@ def evaluate(
         for atom in (a for a in atoms.values() if a.subquestion_id == sid):
             item = checks[atom.id]
             good, problems, proof_quotes = _support(
-                item.claim_supports, sid, selected, accepted_by_index, reviews, approved_citations,
+                item.claim_supports,
+                sid,
+                selected,
+                accepted_by_index,
+                reviews,
+                approved_citations,
             )
-            if (
-                not item.reason.strip()
-                or (item.status == "unanswered") != (not item.claim_supports)
+            if not item.reason.strip() or (item.status == "unanswered") != (
+                not item.claim_supports
             ):
                 problems.append("r15_invalid_atom_status")
                 structural = True
@@ -420,7 +512,13 @@ def evaluate(
                     continue
                 seen_details.add(key)
                 detail_row, detail_used, bad = _detail(
-                    d, sid, selected, accepted_by_index, reviews, approved_citations, by_alias,
+                    d,
+                    sid,
+                    selected,
+                    accepted_by_index,
+                    reviews,
+                    approved_citations,
+                    by_alias,
                 )
                 structural |= bad
                 detail_rows.append(detail_row)
@@ -434,12 +532,17 @@ def evaluate(
                 status = "complete" if item.status == "complete" and not problems else "partial"
             if item.status != "complete":
                 problems.append("r15_atom_incomplete")
-            details.append({
-                "atom_id": atom.id, "kind": atom.kind,
-                "request_quote": check.mask(atom.request_quote), "status": status,
-                "accepted_claim_indices": sorted(good),
-                "reason_codes": list(dict.fromkeys(problems)), "important_details": detail_rows,
-            })
+            details.append(
+                {
+                    "atom_id": atom.id,
+                    "kind": atom.kind,
+                    "request_quote": check.mask(atom.request_quote),
+                    "status": status,
+                    "accepted_claim_indices": sorted(good),
+                    "reason_codes": list(dict.fromkeys(problems)),
+                    "important_details": detail_rows,
+                }
+            )
         row["r15_atoms"] = details
         own = set(row["accepted_claim_indices"])
         reasons = row["reason_codes"]
@@ -471,6 +574,7 @@ def evaluate(
                     if detail["status"] == "complete":
                         detail["status"] = "partial"
                         detail["reason_codes"].append("r15_global_review_invalid")
-            row["reason_codes"] = list(dict.fromkeys([*row["reason_codes"], "requirement_report_invalid"]))
+            row["reason_codes"] = list(
+                dict.fromkeys([*row["reason_codes"], "requirement_report_invalid"])
+            )
     return rows
-

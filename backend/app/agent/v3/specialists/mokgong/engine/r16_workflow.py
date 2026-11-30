@@ -4,41 +4,54 @@ The legacy strategies and R15 numeric/scope policy remain unchanged. Search
 gaps are heuristics, not evidence of entailment. Every technical claim must
 pass the existing deterministic boundary and a separate semantic verifier.
 """
+
 from __future__ import annotations
 
 import json
 import time
 
-from . import generation, repair, r15_cost, r15_coverage, understanding, validation
+from . import generation, r15_cost, r15_coverage, repair, understanding, validation
 from .schemas import ConsultOutput, GenerationDraft, Trace
-from .stateful_requirements import (
-    R14Analysis, analysis_messages, build_stateful_plan, prepare_request,
-)
 from .state_transitions import apply_transition
-from .workflow import _Run, _empty
+from .stateful_requirements import (
+    R14Analysis,
+    analysis_messages,
+    build_stateful_plan,
+    prepare_request,
+)
+from .workflow import _empty, _Run
 
 
 def _coverage(plan, matches, accepted, report, draft):
     rows = r15_coverage.evaluate(
-        plan, matches, accepted, report,
+        plan,
+        matches,
+        accepted,
+        report,
         draft_claim_count=len(draft.claims) if draft is not None else 0,
     )
-    accepted.missing |= {row["requirement_id"] for row in rows
-                         if row["status"] != "complete"}
+    accepted.missing |= {row["requirement_id"] for row in rows if row["status"] != "complete"}
     return rows
 
 
 def _prior(accepted):
-    return GenerationDraft(claims=[c.model_copy(deep=True) for c in accepted.claims],
-                           clarification="")
+    return GenerationDraft(
+        claims=[c.model_copy(deep=True) for c in accepted.claims], clarification=""
+    )
 
 
-async def _draft(run, request, plan, state, matches, *, prior=None, targets=None,
-                 coverage_rows=None):
+async def _draft(
+    run, request, plan, state, matches, *, prior=None, targets=None, coverage_rows=None
+):
     from . import r16_generation
 
     messages = r16_generation.answer_messages(
-        request, plan, state, matches, prior=prior, targets=targets,
+        request,
+        plan,
+        state,
+        matches,
+        prior=prior,
+        targets=targets,
     )
     if prior is not None and coverage_rows is not None:
         # Only server-owned coverage fields and actual request anchors. Never
@@ -55,13 +68,17 @@ async def _draft(run, request, plan, state, matches, *, prior=None, targets=None
                 if a is None or a.subquestion_id != sid:
                     continue
                 if atom["status"] != "complete":
-                    gaps.append({"requirement_id": sid, "atom_id": a.id,
-                                 "request_quote": a.request_quote,
-                                 "status": atom["status"]})
+                    gaps.append(
+                        {
+                            "requirement_id": sid,
+                            "atom_id": a.id,
+                            "request_quote": a.request_quote,
+                            "status": atom["status"],
+                        }
+                    )
         payload = json.loads(messages[1][1])
         payload["missing_atoms"] = gaps
-        messages[1] = ("user", json.dumps(generation._mask_data(payload),
-                                          ensure_ascii=False))
+        messages[1] = ("user", json.dumps(generation._mask_data(payload), ensure_ascii=False))
     got = await run.call(GenerationDraft, messages)
     return generation.resolve_draft(got, matches) if got is not None else None
 
@@ -89,8 +106,10 @@ def _repair_additions(run, additions, accepted, targets, plan, matches, state, q
             continue
         if not repair._valid_claim(c):
             continue
-        if validation._claim_issue(c, plan, by_id, state, question,
-                                   require_review=True) is not None:
+        if (
+            validation._claim_issue(c, plan, by_id, state, question, require_review=True)
+            is not None
+        ):
             continue
         seen.add(key)
         kept.append(c)
@@ -108,7 +127,12 @@ async def _raw_review(run, request, plan, state, matches, draft, *, prior=None):
         run.trace.warnings.append("r16_no_reviewable_claim")
         return None
     messages = r16_review.verification_messages(
-        request, plan, state, matches, draft, prior=prior,
+        request,
+        plan,
+        state,
+        matches,
+        draft,
+        prior=prior,
         safety_notices=validation.safety_notices(plan.risk_flags),
     )
     return await run.call(r16_review.R16Review, messages)
@@ -153,8 +177,13 @@ async def _repair(run, request, plan, state, matches, draft, report, accepted, r
     from . import r16_retrieval, r16_review
 
     original = (matches, draft, report, accepted, rows)
-    if (draft is None or report is None or not report.safety_complete
-            or run.model_left < 2 or run.trace.api_failed):
+    if (
+        draft is None
+        or report is None
+        or not report.safety_complete
+        or run.model_left < 2
+        or run.trace.api_failed
+    ):
         return original
     targets, search_targets = repair.select_targets(plan, matches, accepted, rows)
     if not targets:
@@ -168,36 +197,64 @@ async def _repair(run, request, plan, state, matches, draft, report, accepted, r
         if focused.subquestions and {s.id for s in focused.subquestions} <= search_targets:
             more, _ = await run.search(focused)
             merged, issues = repair.merge_evidence(
-                matches, more, accepted, plan, run.options.evidence_limit,
+                matches,
+                more,
+                accepted,
+                plan,
+                run.options.evidence_limit,
             )
             run.trace.validation_issues.extend(issues)
             if merged:
                 candidate_matches = merged
             run.trace.warnings.append("r16_repair_retrieval")
-    targets &= {sid for match in candidate_matches
-                if match.support in {"direct", "conditional"} for sid in match.subquestion_ids}
+    targets &= {
+        sid
+        for match in candidate_matches
+        if match.support in {"direct", "conditional"}
+        for sid in match.subquestion_ids
+    }
     if not targets or run.trace.api_failed:
         return original
     run.trace.warnings.append("r16_repair_attempted")
     run.trace.warnings.append("r16_repair_targets:" + ",".join(sorted(targets)))
     prior = _prior(accepted)
-    additions = await _draft(run, request, plan, state, candidate_matches,
-                             prior=prior, targets=targets, coverage_rows=rows)
-    additions = _repair_additions(run, additions, accepted, targets, plan,
-                                  candidate_matches, state, request.question)
+    additions = await _draft(
+        run,
+        request,
+        plan,
+        state,
+        candidate_matches,
+        prior=prior,
+        targets=targets,
+        coverage_rows=rows,
+    )
+    additions = _repair_additions(
+        run, additions, accepted, targets, plan, candidate_matches, state, request.question
+    )
     combined = repair.combine_draft(additions, accepted, targets) if additions is not None else None
     if combined is not None:
-        raw = await _raw_review(run, request, plan, state, candidate_matches,
-                                additions, prior=prior)
+        raw = await _raw_review(
+            run, request, plan, state, candidate_matches, additions, prior=prior
+        )
         merged_report = r16_review.merge_repair_report(
-            plan, candidate_matches, combined, raw,
-            prior=prior, prior_report=report, prior_matches=matches,
+            plan,
+            candidate_matches,
+            combined,
+            raw,
+            prior=prior,
+            prior_report=report,
+            prior_matches=matches,
             prior_accepted_indices=accepted.accepted_indices,
         )
         if merged_report is not None and merged_report.safety_complete:
             candidate = validation.validate(
-                combined, plan, candidate_matches, state, request.question,
-                report=merged_report, require_review=True,
+                combined,
+                plan,
+                candidate_matches,
+                state,
+                request.question,
+                report=merged_report,
+                require_review=True,
             )
             run.trace.validation_issues.extend(candidate.issues)
             new_rows = _coverage(plan, candidate_matches, candidate, merged_report, combined)
@@ -220,14 +277,17 @@ def _finalize(run, start, plan, state, matches, draft, report, accepted, rows):
     if accepted.missing:
         trace.validation_issues.append("incomplete_requirements")
     question = validation.clarification(
-        draft, plan, accepted.missing, report=report,
+        draft,
+        plan,
+        accepted.missing,
+        report=report,
         conditional=any(c.status == "conditional" for c in accepted.claims),
     )
     state.pending_question = question
     state.unresolved = sorted(accepted.missing)
-    state.relevant_evidence_ids = list(dict.fromkeys(
-        r for claim in accepted.claims for r in claim.evidence_ids
-    ))
+    state.relevant_evidence_ids = list(
+        dict.fromkeys(r for claim in accepted.claims for r in claim.evidence_ids)
+    )
     trace.evidence_ids = list(state.relevant_evidence_ids)
     sources = validation.sources_for(accepted.claims, matches)
     numbers = {e.id: i + 1 for i, e in enumerate(sources)}
@@ -266,15 +326,22 @@ def _finalize(run, start, plan, state, matches, draft, report, accepted, rows):
     trace.validation_issues = list(dict.fromkeys(trace.validation_issues))
     trace.warnings = list(dict.fromkeys(trace.warnings))
     trace.elapsed_ms = (time.perf_counter() - start) * 1000
-    return ConsultOutput(answer="\n\n".join(lines), claims=accepted.claims,
-                         clarification=question, sources=sources, next_state=state,
-                         trace=trace,
-                         notices=notices if trace.strategy == "R27" else [],
-                         display_order=(
-                             [("notice", i) for i in range(prefix_count)]
-                             + [("claim", i) for i in range(len(accepted.claims))]
-                             + [("notice", i) for i in range(prefix_count, len(notices))]
-                         ) if trace.strategy == "R27" else None)
+    return ConsultOutput(
+        answer="\n\n".join(lines),
+        claims=accepted.claims,
+        clarification=question,
+        sources=sources,
+        next_state=state,
+        trace=trace,
+        notices=notices if trace.strategy == "R27" else [],
+        display_order=(
+            [("notice", i) for i in range(prefix_count)]
+            + [("claim", i) for i in range(len(accepted.claims))]
+            + [("notice", i) for i in range(prefix_count, len(notices))]
+        )
+        if trace.strategy == "R27"
+        else None,
+    )
 
 
 async def consult_r16(request, *, kb, model, search, options):
@@ -303,7 +370,10 @@ async def consult_r16(request, *, kb, model, search, options):
     # State transition sees the normalized, active requirements. R14 directive
     # grounding/ownership checks are kept and cannot be bypassed by retrieval.
     state, state_issues = apply_transition(
-        request, scoped, plan, analysis.directives if analysis is not None else [],
+        request,
+        scoped,
+        plan,
+        analysis.directives if analysis is not None else [],
     )
     trace.validation_issues.extend(state_issues)
     if not plan.subquestions:
@@ -316,8 +386,9 @@ async def consult_r16(request, *, kb, model, search, options):
         answer = "요청 변경 내용을 확인했어요. 이어서 확인할 사항을 말씀해 주세요."
         if not changed or state_issues or trace.api_failed:
             answer = "요청 변경의 적용 범위를 다시 확인해 주세요."
-        return ConsultOutput(answer=answer, claims=[], clarification="", sources=[],
-                             next_state=state, trace=trace)
+        return ConsultOutput(
+            answer=answer, claims=[], clarification="", sources=[], next_state=state, trace=trace
+        )
     matches = await _retrieve(run, plan)
     draft, report, accepted = None, None, _empty(plan)
     if matches and run.model_left >= 2 and not trace.api_failed:
@@ -325,8 +396,13 @@ async def consult_r16(request, *, kb, model, search, options):
         if draft is not None:
             report = await _review(run, request, plan, state, matches, draft)
             accepted = validation.validate(
-                draft, plan, matches, state, request.question,
-                report=report, require_review=True,
+                draft,
+                plan,
+                matches,
+                state,
+                request.question,
+                report=report,
+                require_review=True,
             )
             trace.validation_issues.extend(accepted.issues)
     elif not matches:
@@ -335,6 +411,14 @@ async def consult_r16(request, *, kb, model, search, options):
         trace.warnings.append("r16_generation_review_budget_limited")
     rows = _coverage(plan, matches, accepted, report, draft)
     matches, draft, report, accepted, rows = await _repair(
-        run, request, plan, state, matches, draft, report, accepted, rows,
+        run,
+        request,
+        plan,
+        state,
+        matches,
+        draft,
+        report,
+        accepted,
+        rows,
     )
     return _finalize(run, start, plan, state, matches, draft, report, accepted, rows)

@@ -1,4 +1,5 @@
 """R21: 선택 원문에 묶인 조문 식별자 및 명사 오탐만 수치 검사에서 분리."""
+
 from __future__ import annotations
 
 import re
@@ -8,7 +9,8 @@ from app.agent.v3 import check
 from app.v2 import guard
 
 from ..topics import CONTEXT_TOPICS, topics
-from . import numeric_policy, r15_coverage, r17_generation, validation as legacy
+from . import numeric_policy, r15_coverage, r17_generation
+from . import validation as legacy
 from .schemas import Claim, ClaimReview, ConsultationState, EvidenceMatch, GenerationDraft
 from .understanding import risks
 
@@ -42,10 +44,11 @@ def _normalized_range(text: str, start: int, end: int) -> tuple[int, int]:
 
 def _legal_ranges(text: str, source_span: str, authority: str) -> list[tuple[int, int]] | None:
     """실제 선택 구간의 동일 조문 계층 전체만 허용. 정규화한 위조 표기 금지."""
-    source_ids = {
-        m.group() for m in _ARTICLE.finditer(source_span)
-        if _bounded(source_span, m.end())
-    } if authority in _LEGAL_AUTHORITIES else set()
+    source_ids = (
+        {m.group() for m in _ARTICLE.finditer(source_span) if _bounded(source_span, m.end())}
+        if authority in _LEGAL_AUTHORITIES
+        else set()
+    )
     raw_ranges = {
         _normalized_range(text, m.start(), m.end()): m.group()
         for m in _ARTICLE.finditer(text)
@@ -73,15 +76,21 @@ def _lexical_money(text: str, match: re.Match, source_span: str) -> bool:
     # 기관/직책 명사 연구원장의 '구원'만 제외한다. 구 원/구원 자체는 금액이다.
     start, end = match.span()
     return (
-        match.group() == "구원" and start > 0
-        and text[start - 1:end + 1] == "연구원장"
+        match.group() == "구원"
+        and start > 0
+        and text[start - 1 : end + 1] == "연구원장"
         and "연구원장" in source_span
     )
 
 
 def _numeric(
-    text: str, source: str, readonly: str, status: str,
-    *, selected_span_text: str, authority: str,
+    text: str,
+    source: str,
+    readonly: str,
+    status: str,
+    *,
+    selected_span_text: str,
+    authority: str,
 ) -> str | None:
     legal = _legal_ranges(text, selected_span_text, authority)
     if legal is None:
@@ -98,11 +107,13 @@ def _numeric(
     if status == "conditional":
         source_limits = {legacy._norm(m.group()) for m in numeric_policy._limited_mentions(source)}
         limited = [
-            m for m in numeric_policy._limited_mentions(text)
+            m
+            for m in numeric_policy._limited_mentions(text)
             if legacy._norm(m.group()) in source_limits
         ]
     allowed_money = {
-        legacy._norm(m.group()) for m in numeric_policy._financial_matches(readonly)
+        legacy._norm(m.group())
+        for m in numeric_policy._financial_matches(readonly)
         if not _lexical_money(readonly, m, readonly)
     }
     for m in numeric_policy._financial_matches(text):
@@ -111,11 +122,17 @@ def _numeric(
         if legacy._norm(m.group()) not in allowed_money:
             return "unverified_calc_value"
     for pattern in (
-        legacy._DURATION, legacy._DATE, legacy._NATIVE_QUANTITY, numeric_policy._CALCULATED_QUANTITY,
+        legacy._DURATION,
+        legacy._DATE,
+        legacy._NATIVE_QUANTITY,
+        numeric_policy._CALCULATED_QUANTITY,
     ):
         allowed_values = {legacy._norm(m.group()) for m in pattern.finditer(readonly)}
         for m in pattern.finditer(text):
-            if pattern in (legacy._NATIVE_QUANTITY, numeric_policy._CALCULATED_QUANTITY) and legacy._same_count_span(m, limited):
+            if pattern in (
+                legacy._NATIVE_QUANTITY,
+                numeric_policy._CALCULATED_QUANTITY,
+            ) and legacy._same_count_span(m, limited):
                 continue
             if legacy._norm(m.group()) not in allowed_values:
                 return "unverified_calc_value"
@@ -139,13 +156,21 @@ def _numeric(
 
 
 def claim_issue(
-    claim: Claim, plan, by_id: dict[str, EvidenceMatch], state: ConsultationState, question: str,
-    *, selected_span_text: str, require_review: bool = True,
+    claim: Claim,
+    plan,
+    by_id: dict[str, EvidenceMatch],
+    state: ConsultationState,
+    question: str,
+    *,
+    selected_span_text: str,
+    require_review: bool = True,
 ) -> str | None:
     """사전 검사: 서버 원문 목록에 존재하는 같은 출처·요구의 실제 선택 범위만 받는다."""
     if (
-        len(claim.evidence_ids) != 1 or not isinstance(selected_span_text, str)
-        or not selected_span_text or any(k != m.evidence.id for k, m in by_id.items())
+        len(claim.evidence_ids) != 1
+        or not isinstance(selected_span_text, str)
+        or not selected_span_text
+        or any(k != m.evidence.id for k, m in by_id.items())
     ):
         return "r21_selected_span_unconfirmed"
     rid = claim.evidence_ids[0]
@@ -156,14 +181,25 @@ def claim_issue(
     if not any(s.evidence_id == rid and s.text == selected_span_text for s in spans.values()):
         return "r21_selected_span_unconfirmed"
     return _claim_issue(
-        claim, plan, by_id, state, question,
-        selected_span_text=selected_span_text, require_review=require_review,
+        claim,
+        plan,
+        by_id,
+        state,
+        question,
+        selected_span_text=selected_span_text,
+        require_review=require_review,
     )
 
 
 def _claim_issue(
-    claim: Claim, plan, matches: dict[str, EvidenceMatch], state: ConsultationState,
-    question: str, *, selected_span_text: str, require_review: bool,
+    claim: Claim,
+    plan,
+    matches: dict[str, EvidenceMatch],
+    state: ConsultationState,
+    question: str,
+    *,
+    selected_span_text: str,
+    require_review: bool,
 ) -> str | None:
     # 기존 validator와 동일한 본문·인용·부정·범위·안전 검사.
     # 수치 검사 호출만 바뀌며 모든 다른 검사에는 원본 텍스트를 사용한다.
@@ -174,9 +210,13 @@ def _claim_issue(
         return "not_answered"
     text = claim.text.strip()
     if (
-        not text or len(text) > 1200 or check.mask(text) != text
-        or check.URL.search(text) or check.AI_ACTS.search(text)
-        or legacy._INJECTION.search(text) or guard.BANNED.search(text)
+        not text
+        or len(text) > 1200
+        or check.mask(text) != text
+        or check.URL.search(text)
+        or check.AI_ACTS.search(text)
+        or legacy._INJECTION.search(text)
+        or guard.BANNED.search(text)
     ):
         return "invalid_claim_text"
     if not claim.evidence_ids or len(claim.evidence_ids) > 6:
@@ -187,8 +227,10 @@ def _claim_issue(
         if match is None or claim.subquestion_id not in match.subquestion_ids:
             return "claim_citation_wrong_subquestion"
         if (
-            match.support == "background" or not legacy._usable_evidence(match.evidence)
-            or not match.evidence.stable_rid or not match.evidence.doc_id
+            match.support == "background"
+            or not legacy._usable_evidence(match.evidence)
+            or not match.evidence.stable_rid
+            or not match.evidence.doc_id
             or not legacy._SHA.fullmatch(match.evidence.source_sha)
         ):
             return "evidence_not_directly_usable"
@@ -203,8 +245,12 @@ def _claim_issue(
         if not require_review:
             return numeric_policy.check_numeric(value, combined, readonly, claim.status)
         return _numeric(
-            value, combined, readonly, claim.status,
-            selected_span_text=selected_span_text, authority=authority,
+            value,
+            combined,
+            readonly,
+            claim.status,
+            selected_span_text=selected_span_text,
+            authority=authority,
         )
 
     if problem := numeric_check(text):
@@ -214,7 +260,7 @@ def _claim_issue(
             for source_sentence in legacy._sentences(combined):
                 if (
                     legacy._PREDICATE_NEGATION.search(source_sentence)
-                    and legacy._coverage(sentence, source_sentence) >= .78
+                    and legacy._coverage(sentence, source_sentence) >= 0.78
                 ):
                     return "claim_negation_reversal"
     subject_topics = set(topics(sub.text)) - CONTEXT_TOPICS
@@ -226,20 +272,21 @@ def _claim_issue(
         if claim.status != "conditional" or not applicability:
             return "conditional_scope_missing"
         scope = "\n".join(
-            m.evidence.applicability + "\n" + legacy.evidence_text(m.evidence)
-            for m in chosen
+            m.evidence.applicability + "\n" + legacy.evidence_text(m.evidence) for m in chosen
         )
-        if not require_review and legacy._coverage(applicability, scope) < .35:
+        if not require_review and legacy._coverage(applicability, scope) < 0.35:
             return "conditional_scope_unverified"
         if not legacy._condition_expressed(text, applicability) or (
-            not require_review and legacy._coverage(applicability, text) < .35
+            not require_review and legacy._coverage(applicability, text) < 0.35
         ):
             return "conditional_scope_not_expressed"
     if claim.applicability and (
-        len(claim.applicability) > 300 or legacy._INJECTION.search(claim.applicability)
+        len(claim.applicability) > 300
+        or legacy._INJECTION.search(claim.applicability)
         or check.mask(claim.applicability) != claim.applicability
         or check.URL.search(claim.applicability)
-        or check.AI_ACTS.search(claim.applicability) or guard.BANNED.search(claim.applicability)
+        or check.AI_ACTS.search(claim.applicability)
+        or guard.BANNED.search(claim.applicability)
         or numeric_check(claim.applicability)
     ):
         return "invalid_applicability"
@@ -259,8 +306,14 @@ def _claim_issue(
 
 
 def validate(
-    draft: GenerationDraft, plan, matches: list[EvidenceMatch],
-    state: ConsultationState, question: str, *, report, require_review: bool = True,
+    draft: GenerationDraft,
+    plan,
+    matches: list[EvidenceMatch],
+    state: ConsultationState,
+    question: str,
+    *,
+    report,
+    require_review: bool = True,
 ) -> legacy.Validated:
     """최종 검사: 해시·선택 ID 재검증과 실제 인용·조건 증명을 유지한다."""
     requested = {s.id for s in plan.subquestions}
@@ -298,15 +351,22 @@ def validate(
             issues.append(f"claim_{i}:r21_selected_span_unconfirmed")
             continue
         if problem := _claim_issue(
-            claim, plan, by_id, state, question,
-            selected_span_text=span.text, require_review=require_review,
+            claim,
+            plan,
+            by_id,
+            state,
+            question,
+            selected_span_text=span.text,
+            require_review=require_review,
         ):
             if problem != "not_answered":
                 issues.append(f"claim_{i}:{problem}")
             continue
         if require_review:
             reviewed = reviews.get(i)
-            if reviewed is None or not (reviewed.supported and reviewed.applicable and reviewed.safe):
+            if reviewed is None or not (
+                reviewed.supported and reviewed.applicable and reviewed.safe
+            ):
                 issues.append(f"claim_{i}:semantic_review_failed_or_missing")
                 continue
             if risk and not report.safety_complete:
@@ -314,16 +374,23 @@ def validate(
                 continue
             proofs = citations.get(i, [])
             if (
-                len(proofs) != 1 or proofs[0].evidence_id != span.alias
+                len(proofs) != 1
+                or proofs[0].evidence_id != span.alias
                 or proofs[0].evidence_quote != span.text
             ):
                 issues.append(f"claim_{i}:r21_selected_span_unconfirmed")
                 continue
-        claims.append(claim.model_copy(update={
-            "text": claim.text.strip(),
-            "evidence_ids": list(dict.fromkeys(claim.evidence_ids)),
-            "applicability": claim.applicability.strip() if claim.status == "conditional" else "",
-        }))
+        claims.append(
+            claim.model_copy(
+                update={
+                    "text": claim.text.strip(),
+                    "evidence_ids": list(dict.fromkeys(claim.evidence_ids)),
+                    "applicability": claim.applicability.strip()
+                    if claim.status == "conditional"
+                    else "",
+                }
+            )
+        )
         accepted.append(i)
         covered.add(claim.subquestion_id)
     missing = requested - covered

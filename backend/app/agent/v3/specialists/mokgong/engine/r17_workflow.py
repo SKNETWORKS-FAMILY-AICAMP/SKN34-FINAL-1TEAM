@@ -3,6 +3,7 @@
 근거 선정·의미 검토의 계약을 바꿔도 기존 결정적 인용/조건/안전/수치
 검증과 대화 상태 전이는 유지한다. 오류를 합성 답변으로 대체하지 않는다.
 """
+
 from __future__ import annotations
 
 import time
@@ -13,9 +14,12 @@ from .r16_workflow import _coverage, _finalize
 from .schemas import ConsultOutput, GenerationDraft, Trace
 from .state_transitions import apply_transition
 from .stateful_requirements import (
-    R14Analysis, analysis_messages, build_stateful_plan, prepare_request,
+    R14Analysis,
+    analysis_messages,
+    build_stateful_plan,
+    prepare_request,
 )
-from .workflow import _Run, _empty
+from .workflow import _empty, _Run
 
 
 async def consult_r17(request, *, kb, model, search, options):
@@ -44,7 +48,10 @@ async def consult_r17(request, *, kb, model, search, options):
         trace.requirement_analysis_fallback = True
         trace.warnings.append("requirement_analysis_fallback")
     state, state_issues = apply_transition(
-        request, scoped, plan, analysis.directives if analysis is not None else [],
+        request,
+        scoped,
+        plan,
+        analysis.directives if analysis is not None else [],
     )
     trace.validation_issues.extend(state_issues)
     if not plan.subquestions:
@@ -57,15 +64,17 @@ async def consult_r17(request, *, kb, model, search, options):
         answer = "요청 변경 내용을 확인했어요. 이어서 확인할 사항을 말씀해 주세요."
         if not changed or state_issues or trace.api_failed:
             answer = "요청 변경의 적용 범위를 다시 확인해 주세요."
-        return ConsultOutput(answer=answer, claims=[], clarification="", sources=[],
-                             next_state=state, trace=trace)
+        return ConsultOutput(
+            answer=answer, claims=[], clarification="", sources=[], next_state=state, trace=trace
+        )
 
     # API 오류 직후 추가 유료 호출을 만들지 않는다.
     matches = [] if trace.api_failed else await r17_retrieval.retrieve(run, plan)
     draft, report, accepted = None, None, _empty(plan)
     if matches and run.model_left >= 2 and not trace.api_failed:
         raw = await run.call(
-            GenerationDraft, r17_generation.answer_messages(request, plan, state, matches),
+            GenerationDraft,
+            r17_generation.answer_messages(request, plan, state, matches),
         )
         draft = r17_generation.resolve_draft(raw, matches, plan) if raw is not None else None
         if draft is None:
@@ -74,7 +83,11 @@ async def consult_r17(request, *, kb, model, search, options):
             checked = await run.call(
                 r17_review.R17Review,
                 r17_review.verification_messages(
-                    request, plan, state, matches, draft,
+                    request,
+                    plan,
+                    state,
+                    matches,
+                    draft,
                     safety_notices=validation.safety_notices(plan.risk_flags),
                 ),
             )
@@ -85,8 +98,13 @@ async def consult_r17(request, *, kb, model, search, options):
             trace.warnings.append("r17_no_reviewable_claim")
         if draft is not None:
             accepted = validation.validate(
-                draft, plan, matches, state, request.question,
-                report=report, require_review=True,
+                draft,
+                plan,
+                matches,
+                state,
+                request.question,
+                report=report,
+                require_review=True,
             )
             trace.validation_issues.extend(accepted.issues)
     elif not matches:

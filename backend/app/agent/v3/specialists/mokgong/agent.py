@@ -6,10 +6,10 @@ import asyncio
 import hashlib
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable
 
 from app.agent.v3.answer import KB, Part, Task
 from app.agent.v3.schemas import Section, Sentence
@@ -48,13 +48,14 @@ def _asset_hashes(root: Path) -> dict[str, str]:
     paths = {
         "index_source": backend / "app/agent/v3/specialists/mokgong/engine/index.py",
         "source_policy_py": backend / "app/agent/v3/specialists/mokgong/source_policy.py",
-        "verified_rag_csv": backend / "app/agent/v3/specialists/mokgong/engine/data/16_mokgong_verified_rag.csv",
+        "verified_rag_csv": backend
+        / "app/agent/v3/specialists/mokgong/engine/data/16_mokgong_verified_rag.csv",
         "source_policy": backend / "app/agent/v3/specialists/mokgong/source_policy.json",
-        "source_metadata": backend / "app/agent/v3/specialists/mokgong/engine/data/r27_source_metadata.json",
+        "source_metadata": backend
+        / "app/agent/v3/specialists/mokgong/engine/data/r27_source_metadata.json",
     }
     return {
-        name: hashlib.sha256(path.read_bytes()).hexdigest().lower()
-        for name, path in paths.items()
+        name: hashlib.sha256(path.read_bytes()).hexdigest().lower() for name, path in paths.items()
     }
 
 
@@ -141,10 +142,7 @@ def _span_offsets(root_question: str, assigned_question: str) -> list[tuple[int,
         previous_index = found
         cursor = found + 1
 
-    return [
-        (start, end, root_question[start:end])
-        for start, end in spans
-    ]
+    return [(start, end, root_question[start:end]) for start, end in spans]
 
 
 def _request_for_task(task: Task):
@@ -210,7 +208,9 @@ def _public_part(output) -> Part:
     used_ids: list[str] = []
     for claim in output.claims:
         evidence_ids = list(dict.fromkeys(claim.evidence_ids))
-        if not evidence_ids or any(evidence_id not in source_numbers for evidence_id in evidence_ids):
+        if not evidence_ids or any(
+            evidence_id not in source_numbers for evidence_id in evidence_ids
+        ):
             raise ValueError("wood_public_claim_citation_mapping_invalid")
         refs = ", ".join(str(source_numbers[evidence_id]) for evidence_id in evidence_ids)
         line = f"{claim.text} [근거 {refs}]"
@@ -301,7 +301,7 @@ def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
 
     try:
         request = _request_for_task(task)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         if "assigned_question_not_wood_scope" in str(exc):
             return run_common(task, kb)
         logger.warning("목공 요청 구간 구성 실패: %s", type(exc).__name__)
@@ -309,6 +309,6 @@ def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
 
     try:
         return asyncio.run(_run_assigned(request))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("목공 하위 상담 실패: %s", type(exc).__name__)
         return Part(route="trade", trade="mokgong", unknown=["설명을 만들지 못했어요"])

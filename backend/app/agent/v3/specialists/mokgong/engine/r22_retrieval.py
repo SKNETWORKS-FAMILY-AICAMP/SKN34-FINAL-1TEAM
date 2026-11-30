@@ -6,6 +6,7 @@ One delegate call per observation; lexical lanes are local and never embed.
 Replay passes the same recorded SearchResults through _Run.search/retrieve.
 All ranking signals are lexical heuristics, NOT semantic entailment.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from app.knowledge import bm25
 
 from .. import topics
-from . import generation, r18_knowledge, r18_retrieval, r17_retrieval, validation
+from . import generation, r17_retrieval, r18_knowledge, r18_retrieval, validation
 from .evidence import match_for, meaningful_grams, requirement_scope, subject_set
 from .schemas import EvidenceMatch, SearchResult
 
@@ -31,44 +32,65 @@ query_plan = r18_retrieval.query_plan
 # A role becomes a retrieval preference only when the active literal asks
 # about it (or its already-validated intent indicates it).
 _ROLES = (
-    ("measure", r"실측|치수|측정|재야|재는|규격|폭|높이|간격",
-     "실측 치수 측정 폭 높이 두께 간격", {"prep"}),
-    ("condition", r"조건|상태|확인|점검|준비|검토",
-     "조건 상태 확인 점검 검사", {"prep"}),
-    ("contrast", r"비교|차이|장단점|구분|선택|각각",
-     "비교 차이 장단점 구분 각각", {"choose"}),
-    ("sequence", r"순서|먼저|나중|언제|전후|협의|마감\s*전",
-     "순서 전후 먼저 협의 마감", {"order"}),
-    ("diagnosis", r"원인|증상|왜|하자|결로|누수|불량|손상",
-     "원인 증상 조사 진단 손상 재발", {"defect"}),
-    ("scope", r"범위|포함|별도|제외|항목|구성",
-     "범위 포함 별도 제외 구성 항목", {"price"}),
-    ("document", r"서류|증빙|인정|성적서|인증|증명|기준|도면",
-     "서류 증빙 인정 시험성적서 인증 도면 기준", {"legal"}),
-    ("cost", r"견적|비용|가격|금액|단가|산정",
-     "견적 비용 자재비 인건비 단가 산정", {"price"}),
-    ("limit", r"안전|위험|가능|주의|제한|금지|하중|내화",
-     "안전 위험 제한 금지 적용 조건", {"safety"}),
-    ("method", r"방법|공법|설치|시공|고정|보수",
-     "방법 공법 설치 시공 고정 보수", {"method", "diy"}),
-    ("material", r"자재|재질|재료|성능|등급|제품",
-     "자재 재질 재료 성능 등급 제품", {"material"}),
-    ("duration", r"기간|며칠|몇\s*일|시간|일정",
-     "기간 시간 일정 공정", {"period"}),
+    (
+        "measure",
+        r"실측|치수|측정|재야|재는|규격|폭|높이|간격",
+        "실측 치수 측정 폭 높이 두께 간격",
+        {"prep"},
+    ),
+    ("condition", r"조건|상태|확인|점검|준비|검토", "조건 상태 확인 점검 검사", {"prep"}),
+    ("contrast", r"비교|차이|장단점|구분|선택|각각", "비교 차이 장단점 구분 각각", {"choose"}),
+    ("sequence", r"순서|먼저|나중|언제|전후|협의|마감\s*전", "순서 전후 먼저 협의 마감", {"order"}),
+    (
+        "diagnosis",
+        r"원인|증상|왜|하자|결로|누수|불량|손상",
+        "원인 증상 조사 진단 손상 재발",
+        {"defect"},
+    ),
+    ("scope", r"범위|포함|별도|제외|항목|구성", "범위 포함 별도 제외 구성 항목", {"price"}),
+    (
+        "document",
+        r"서류|증빙|인정|성적서|인증|증명|기준|도면",
+        "서류 증빙 인정 시험성적서 인증 도면 기준",
+        {"legal"},
+    ),
+    ("cost", r"견적|비용|가격|금액|단가|산정", "견적 비용 자재비 인건비 단가 산정", {"price"}),
+    (
+        "limit",
+        r"안전|위험|가능|주의|제한|금지|하중|내화",
+        "안전 위험 제한 금지 적용 조건",
+        {"safety"},
+    ),
+    (
+        "method",
+        r"방법|공법|설치|시공|고정|보수",
+        "방법 공법 설치 시공 고정 보수",
+        {"method", "diy"},
+    ),
+    ("material", r"자재|재질|재료|성능|등급|제품", "자재 재질 재료 성능 등급 제품", {"material"}),
+    ("duration", r"기간|며칠|몇\s*일|시간|일정", "기간 시간 일정 공정", {"period"}),
 )
-_ROLES = tuple((name, re.compile(cue), words, intents)
-               for name, cue, words, intents in _ROLES)
+_ROLES = tuple((name, re.compile(cue), words, intents) for name, cue, words, intents in _ROLES)
 
 
 def _groups(plan, sub, scope):
     """Only groups grounded in the actual active request, never model queries."""
     active = scope.sub.text
-    facets = [("facet", text) for text in r17_retrieval._facets(plan, sub, scope)
-              if r17_retrieval._ordered_terms(text)]
-    subjects = [("subject", name) for name in dict.fromkeys(topics.topics(active))
-                if name not in topics.CONTEXT_TOPICS and name not in scope.excluded_topics]
-    roles = [("role", name) for name, cue, _, intents in _ROLES
-             if cue.search(active) or sub.intent in intents]
+    facets = [
+        ("facet", text)
+        for text in r17_retrieval._facets(plan, sub, scope)
+        if r17_retrieval._ordered_terms(text)
+    ]
+    subjects = [
+        ("subject", name)
+        for name in dict.fromkeys(topics.topics(active))
+        if name not in topics.CONTEXT_TOPICS and name not in scope.excluded_topics
+    ]
+    roles = [
+        ("role", name)
+        for name, cue, _, intents in _ROLES
+        if cue.search(active) or sub.intent in intents
+    ]
     return tuple(dict.fromkeys([*facets, *subjects, *roles]))
 
 
@@ -105,8 +127,7 @@ def literal_hits(plan, sub, match):
     scope = requirement_scope(sub, plan)
     if scope is None:
         return frozenset()
-    return _body_hits(_groups(plan, sub, scope),
-                      validation.evidence_text(match.evidence))
+    return _body_hits(_groups(plan, sub, scope), validation.evidence_text(match.evidence))
 
 
 def _quality(kb, plan, sub, match, groups):
@@ -124,10 +145,10 @@ def _quality(kb, plan, sub, match, groups):
     role_fit = len(hits & roles) / max(1, len(roles))
     # Do not give free role diversity to unrelated bodies merely mentioning
     # a generic term such as '확인'. Policy eligibility is checked separately.
-    if target and not hits & target and literal < .20:
+    if target and not hits & target and literal < 0.20:
         hits = frozenset(g for g in hits if g[0] != "role")
         role_fit = 0.0
-    return .57 * old + .23 * literal + .13 * target_fit + .07 * role_fit, hits
+    return 0.57 * old + 0.23 * literal + 0.13 * target_fit + 0.07 * role_fit, hits
 
 
 def _overlay_module(kb):
@@ -155,10 +176,12 @@ def _eligible(kb, plan, batch):
     if module is None:
         return r18_retrieval._eligible(kb, plan, batch)
     canonical, issues = validation.canonical_matches(
-        SearchResult(matches=list(batch), mode="r22"), kb, plan, max(1, len(batch)))
+        SearchResult(matches=list(batch), mode="r22"), kb, plan, max(1, len(batch))
+    )
     prior = kb.prior
     old, old_issues = r18_retrieval._eligible(
-        prior, plan, [m for m in canonical if m.evidence.id in prior.records])
+        prior, plan, [m for m in canonical if m.evidence.id in prior.records]
+    )
     issues.extend(old_issues)
     allowed = {m.evidence.id: m for m in old}
     masked = generation.search_plan(plan)
@@ -182,9 +205,13 @@ def _eligible(kb, plan, batch):
                 continue
             owners.append(sid)
         if owners:
-            allowed[eid] = m.model_copy(update={
-                "subquestion_ids": owners, "support": "conditional",
-            }, deep=True)
+            allowed[eid] = m.model_copy(
+                update={
+                    "subquestion_ids": owners,
+                    "support": "conditional",
+                },
+                deep=True,
+            )
     return [allowed[m.evidence.id] for m in canonical if m.evidence.id in allowed], issues
 
 
@@ -210,19 +237,25 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
                 if old.evidence != m.evidence:
                     issues.append("r22_evidence_identity_conflict")
                     continue
-                m = old.model_copy(update={
-                    "subquestion_ids": list(dict.fromkeys([*old.subquestion_ids, *observed])),
-                    "support": "conditional" if "conditional" in {old.support, m.support} else "direct",
-                    "score": max(old.score, m.score),
-                }, deep=True)
+                m = old.model_copy(
+                    update={
+                        "subquestion_ids": list(dict.fromkeys([*old.subquestion_ids, *observed])),
+                        "support": "conditional"
+                        if "conditional" in {old.support, m.support}
+                        else "direct",
+                        "score": max(old.score, m.score),
+                    },
+                    deep=True,
+                )
             pool[eid] = m
             for sid in observed:
                 positions[sid][eid] = min(rank, positions[sid].get(eid, rank))
 
     duplicate = {eid: kb.records[eid].duplicate_group or eid for eid in pool}
     by_sid, features = {}, {}
-    body_grams = {eid: r17_retrieval._grams(validation.evidence_text(m.evidence))
-                  for eid, m in pool.items()}
+    body_grams = {
+        eid: r17_retrieval._grams(validation.evidence_text(m.evidence)) for eid, m in pool.items()
+    }
     for sub in plan.subquestions:
         sid = sub.id
         scope = requirement_scope(sub, plan)
@@ -233,11 +266,11 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
             # IDF sums inside legacy features iterate sets. Quantize below
             # meaningful precision so hash-seed-dependent floating point
             # accumulation cannot break otherwise identical rank ties.
-            features[sid, eid] = (round(q + .07 / (1 + positions[sid][eid] / 5), 12), hits)
+            features[sid, eid] = (round(q + 0.07 / (1 + positions[sid][eid] / 5), 12), hits)
 
     selected, occupied = {}, set()
     used, covered, cards, words, source_roles = (defaultdict(set) for _ in range(5))
-    weights = {"facet": .15, "subject": .10, "role": .09}
+    weights = {"facet": 0.15, "subject": 0.10, "role": 0.09}
     order = sorted(by_sid, key=lambda sid: (len({duplicate[e] for e in by_sid[sid]}), sid))
 
     def card_key(eid):
@@ -251,15 +284,16 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
         return (item.source_type, item.authority.rsplit(":", 1)[-1])
 
     def pick(sid):
-        choices = [eid for eid in by_sid[sid] if eid not in selected
-                   and duplicate[eid] not in occupied]
+        choices = [
+            eid for eid in by_sid[sid] if eid not in selected and duplicate[eid] not in occupied
+        ]
         if not choices:
             return False
         best = max(features[sid, e][0] for e in choices)
 
         def priority(eid):
             quality, hits = features[sid, eid]
-            if quality < best * .65:
+            if quality < best * 0.65:
                 return quality, eid
             new = hits - covered[sid]
             gain = sum(weights[k] for k, _ in new)
@@ -267,10 +301,17 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
             novelty = len(terms - words[sid]) / max(1, len(terms))
             # Small independent bonuses; never discard a relevant source
             # solely because another claim has the same card or document.
-            return (round(quality + min(.28, gain)
-                          + .04 * (card_key(eid) not in cards[sid])
-                          + .08 * (source_role(eid) not in source_roles[sid])
-                          + .04 * novelty, 12), eid)
+            return (
+                round(
+                    quality
+                    + min(0.28, gain)
+                    + 0.04 * (card_key(eid) not in cards[sid])
+                    + 0.08 * (source_role(eid) not in source_roles[sid])
+                    + 0.04 * novelty,
+                    12,
+                ),
+                eid,
+            )
 
         eid = max(choices, key=priority)
         m = pool[eid]
@@ -316,10 +357,13 @@ def _lexical_lanes(kb, plan):
         primary = " ".join(r17_retrieval._labels(active)[:3])
         # Alternate literal facets, subjects and requested roles so a long
         # list of one kind cannot monopolize the bounded lexical lanes.
-        buckets = [[g for g in groups if g[0] == kind]
-                   for kind in ("facet", "subject", "role")]
-        ordered = [bucket[i] for i in range(max(map(len, buckets), default=0))
-                   for bucket in buckets if i < len(bucket)]
+        buckets = [[g for g in groups if g[0] == kind] for kind in ("facet", "subject", "role")]
+        ordered = [
+            bucket[i]
+            for i in range(max(map(len, buckets), default=0))
+            for bucket in buckets
+            if i < len(bucket)
+        ]
         queries = [active]
         for kind, value in ordered:
             text = _group_text(kind, value)
@@ -342,12 +386,18 @@ def _lexical_lanes(kb, plan):
             allowed[eid] = support
         scores = defaultdict(float)
         for i, query in enumerate(queries):
-            hits = bm25._bm25(kb.lexical, query, n=_LANE_HITS,
-                             only=lambda x: x.chunk.ref in allowed)
+            hits = bm25._bm25(
+                kb.lexical,
+                query,
+                n=_LANE_HITS,
+                only=lambda x, allowed=allowed: x.chunk.ref in allowed,
+            )
             for rank, item in enumerate(hits, 1):
-                scores[item.chunk.ref] += (1.0 if i == 0 else .55) / (60 + rank)
-        out.extend(match_for(kb.records[eid], allowed[eid], [sub.id], score)
-                   for eid, score in sorted(scores.items(), key=lambda x: (-x[1], x[0])))
+                scores[item.chunk.ref] += (1.0 if i == 0 else 0.55) / (60 + rank)
+        out.extend(
+            match_for(kb.records[eid], allowed[eid], [sub.id], score)
+            for eid, score in sorted(scores.items(), key=lambda x: (-x[1], x[0]))
+        )
     return out
 
 
@@ -359,6 +409,7 @@ class _WideDelegate:
     eligibility and lexical search. The wide base observation is retained
     inside this search call, not added after the recorder.
     """
+
     base_search: object
     wide_limit: int
     result: SearchResult | None = None
@@ -369,17 +420,25 @@ class _WideDelegate:
         self.result = await self.base_search.search(kb, plan, mode=mode, limit=self.wide_limit)
         kept = self.result.matches[:limit]
         seen = {sid for m in kept if m.support != "background" for sid in m.subquestion_ids}
-        return self.result.model_copy(update={
-            "matches": kept,
-            "unresolved_subquestions": list(dict.fromkeys([
-                *self.result.unresolved_subquestions,
-                *(s.id for s in plan.subquestions if s.id not in seen),
-            ])),
-        }, deep=True)
+        return self.result.model_copy(
+            update={
+                "matches": kept,
+                "unresolved_subquestions": list(
+                    dict.fromkeys(
+                        [
+                            *self.result.unresolved_subquestions,
+                            *(s.id for s in plan.subquestions if s.id not in seen),
+                        ]
+                    )
+                ),
+            },
+            deep=True,
+        )
 
 
 class R22Search:
     """SearchPort; wrap a *raw base* LocalSearch inside the external recorder."""
+
     def __init__(self, base_search):
         self.base_search = base_search
 
@@ -390,10 +449,13 @@ class R22Search:
         prior = kb.prior if module else kb
         if mode == "oracle" or not getattr(plan, "requirement_mode", False):
             return await r18_knowledge.R18Search(self.base_search).search(
-                prior, plan, mode=mode, limit=limit)
+                prior, plan, mode=mode, limit=limit
+            )
         base = getattr(prior, "base", prior)
         delegate = _WideDelegate(self.base_search, POOL_LIMIT)
-        official = await r18_knowledge.R18Search(delegate).search(prior, plan, mode=mode, limit=limit)
+        official = await r18_knowledge.R18Search(delegate).search(
+            prior, plan, mode=mode, limit=limit
+        )
         raw = delegate.result
         if raw is None:
             raise RuntimeError("R22 missing base observation")
@@ -405,11 +467,16 @@ class R22Search:
             bounded, found = _eligible(kb, plan, wide)
             bounded = bounded[:limit]
             seen = {sid for m in bounded for sid in m.subquestion_ids}
-            return raw.model_copy(update={
-                "matches": bounded,
-                "unresolved_subquestions": [s.id for s in plan.subquestions if s.id not in seen],
-                "warnings": list(dict.fromkeys([*raw.warnings, *issues, *found])),
-            }, deep=True)
+            return raw.model_copy(
+                update={
+                    "matches": bounded,
+                    "unresolved_subquestions": [
+                        s.id for s in plan.subquestions if s.id not in seen
+                    ],
+                    "warnings": list(dict.fromkeys([*raw.warnings, *issues, *found])),
+                },
+                deep=True,
+            )
         local = await asyncio.to_thread(_lexical_lanes, base, plan)
         # The approved overlay is a separately real lexical observation.
         # Use only its newly observed non-base matches. Legacy matches have
@@ -421,15 +488,29 @@ class R22Search:
             if any(m.evidence.id in prior.records for m in additions):
                 issues.append("r22_rejected_supplemental_prior_id")
                 additions = [m for m in additions if m.evidence.id not in prior.records]
-        ranked, rank_issues = rank_candidates(kb, plan, [wide, supplemental, local, additions], limit)
+        ranked, rank_issues = rank_candidates(
+            kb, plan, [wide, supplemental, local, additions], limit
+        )
         covered = {sid for m in ranked for sid in m.subquestion_ids}
-        return raw.model_copy(update={
-            "matches": ranked,
-            "unresolved_subquestions": [s.id for s in plan.subquestions if s.id not in covered],
-            "warnings": list(dict.fromkeys([*raw.warnings, *official.warnings, *issues,
-                                            *rank_issues, "r22_expanded_recorded_pool"])),
-            "reranker_used": True,
-        }, deep=True)
+        return raw.model_copy(
+            update={
+                "matches": ranked,
+                "unresolved_subquestions": [s.id for s in plan.subquestions if s.id not in covered],
+                "warnings": list(
+                    dict.fromkeys(
+                        [
+                            *raw.warnings,
+                            *official.warnings,
+                            *issues,
+                            *rank_issues,
+                            "r22_expanded_recorded_pool",
+                        ]
+                    )
+                ),
+                "reranker_used": True,
+            },
+            deep=True,
+        )
 
 
 def gap_targets(kb, plan, ranked, unresolved):
@@ -440,8 +521,9 @@ def gap_targets(kb, plan, ranked, unresolved):
         if scope is None:
             continue
         actual = {g for g in _groups(plan, sub, scope) if g[0] == "facet"}
-        seen = set().union(*(literal_hits(plan, sub, m) for m in ranked
-                             if sub.id in m.subquestion_ids))
+        seen = set().union(
+            *(literal_hits(plan, sub, m) for m in ranked if sub.id in m.subquestion_ids)
+        )
         if actual - seen:
             gaps.add(sub.id)
     return gaps
@@ -462,12 +544,12 @@ async def retrieve(run, plan) -> list[EvidenceMatch]:
         gaps = gap_targets(run.kb, plan, ranked, unresolved)
         if gaps and run.search_left and not run.trace.api_failed:
             run.mode = "bm25"
-            second, _ = await run.search(query_plan(
-                plan, second=True, targets=gaps, matches=ranked))
+            second, _ = await run.search(
+                query_plan(plan, second=True, targets=gaps, matches=ranked)
+            )
             ranked, issues = rank_candidates(run.kb, plan, [first, second], limit)
             run.trace.validation_issues.extend(issues)
             run.trace.warnings.append("r22_lexical_gap_search")
         return ranked
     finally:
         run.mode, run.options = old_mode, old_options
-

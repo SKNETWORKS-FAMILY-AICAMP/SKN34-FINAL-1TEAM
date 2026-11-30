@@ -1,4 +1,5 @@
 """요구별 의미 검토와 실제 승인된 주장의 교차 확인."""
+
 from __future__ import annotations
 
 import re
@@ -29,7 +30,8 @@ def _unique(values: list) -> bool:
 
 
 def _report_checks(
-    report: RequirementVerificationReport | None, requested: set[str],
+    report: RequirementVerificationReport | None,
+    requested: set[str],
 ) -> tuple[RequirementVerificationReport | None, list[str]]:
     if report is None:
         return None, ["requirement_report_missing"]
@@ -98,9 +100,12 @@ def evaluate(
     report_missing = set(report.missing_subquestion_ids) if report else set()
     # 검토 목록 자체의 연속성만 검사하면 마지막 초안 주장들을 누락한
     # 짧은 검토 목록도 통과한다. 실제 원초안의 길이까지 대조한다.
-    if draft_claim_count is not None and report is not None:
-        if set(reviews) != set(range(draft_claim_count)):
-            global_issues.append("incomplete_draft_claim_review")
+    if (
+        draft_claim_count is not None
+        and report is not None
+        and set(reviews) != set(range(draft_claim_count))
+    ):
+        global_issues.append("incomplete_draft_claim_review")
     if report is not None and not report.safety_complete:
         global_issues.append("safety_review_incomplete")
 
@@ -203,10 +208,10 @@ def evaluate(
             if set(own) - selected:
                 reasons.append("accepted_claim_not_selected")
             approved = {
-                i for i in selected_accepted
-                if i in reviews and (
-                    reviews[i].supported and reviews[i].applicable and reviews[i].safe
-                )
+                i
+                for i in selected_accepted
+                if i in reviews
+                and (reviews[i].supported and reviews[i].applicable and reviews[i].safe)
             }
             if selected_accepted - approved:
                 reasons.append("requirement_claim_review_not_approved")
@@ -230,12 +235,14 @@ def evaluate(
                     status = "complete"
                 else:
                     reasons.append("requirement_completion_unconfirmed")
-        result.append({
-            "requirement_id": sid,
-            "text": check.mask(sub.text),
-            "status": status,
-            "evidence_ids": used,
-            "accepted_claim_indices": list(own),
-            "reason_codes": list(dict.fromkeys(reasons)),
-        })
+        result.append(
+            {
+                "requirement_id": sid,
+                "text": check.mask(sub.text),
+                "status": status,
+                "evidence_ids": used,
+                "accepted_claim_indices": list(own),
+                "reason_codes": list(dict.fromkeys(reasons)),
+            }
+        )
     return result

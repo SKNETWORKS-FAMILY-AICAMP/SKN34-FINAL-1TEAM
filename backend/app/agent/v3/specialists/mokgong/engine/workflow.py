@@ -1,4 +1,5 @@
 """목공 독립 상담: 제한된 분석·검색·생성·검증 흐름."""
+
 from __future__ import annotations
 
 import time
@@ -9,8 +10,17 @@ from pydantic import BaseModel
 
 from . import generation, understanding, validation
 from .schemas import (
-    ConsultationState, ConsultInput, ConsultOptions, ConsultOutput, EvidenceMatch,
-    GenerationDraft, KnowledgeIndex, ModelPort, QuestionPlan, SearchPort, Trace,
+    ConsultationState,
+    ConsultInput,
+    ConsultOptions,
+    ConsultOutput,
+    EvidenceMatch,
+    GenerationDraft,
+    KnowledgeIndex,
+    ModelPort,
+    QuestionPlan,
+    SearchPort,
+    Trace,
     VerificationReport,
 )
 from .state import apply_plan
@@ -45,7 +55,7 @@ class _Run:
             # 주입 어댑터의 응답도 strict 재검사. model_construct 등 우회 방지.
             data = got.model_dump() if isinstance(got, BaseModel) else got
             return schema.model_validate(data, strict=True)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self.trace.api_failed = True
             self.trace.errors.append(f"model:{schema.__name__}:{type(exc).__name__}")
             return None
@@ -57,8 +67,10 @@ class _Run:
         self.trace.search_calls += 1
         try:
             got = await self.searcher.search(
-                self.kb, generation.search_plan(plan),
-                mode=self.mode, limit=self.options.evidence_limit,
+                self.kb,
+                generation.search_plan(plan),
+                mode=self.mode,
+                limit=self.options.evidence_limit,
             )
             self.trace.dense_used |= got.dense_used
             self.trace.reranker_used |= got.reranker_used
@@ -78,30 +90,44 @@ class _Run:
                 set(got.unresolved_subquestions) & {s.id for s in plan.subquestions}
             )
             return matches, missing
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self.trace.api_failed = True
             self.trace.errors.append(f"search:{type(exc).__name__}")
             return [], {s.id for s in plan.subquestions}
 
 
 def _mode(strategy: str) -> str:
-    return {"B1": "bm25", "B2": "hybrid", "B3": "rerank", "B4": "rerank",
-            "B5": "rerank", "oracle": "oracle", "R12": "hybrid", "R13": "hybrid",
-            "R14": "hybrid", "R15": "hybrid"}[strategy]
+    return {
+        "B1": "bm25",
+        "B2": "hybrid",
+        "B3": "rerank",
+        "B4": "rerank",
+        "B5": "rerank",
+        "oracle": "oracle",
+        "R12": "hybrid",
+        "R13": "hybrid",
+        "R14": "hybrid",
+        "R15": "hybrid",
+    }[strategy]
 
 
 async def _understand(
-    run: _Run, request: ConsultInput, base: QuestionPlan,
+    run: _Run,
+    request: ConsultInput,
+    base: QuestionPlan,
 ) -> QuestionPlan:
-    draft = await run.call(
-        QuestionPlan, generation.understanding_messages(request, base)
-    )
+    draft = await run.call(QuestionPlan, generation.understanding_messages(request, base))
     return understanding.merge_plan(request, base, draft) if draft is not None else base
 
 
 async def _generate(
-    run: _Run, request: ConsultInput, plan: QuestionPlan, state: ConsultationState,
-    matches: list[EvidenceMatch], *, repair: list[str] | None = None,
+    run: _Run,
+    request: ConsultInput,
+    plan: QuestionPlan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
+    *,
+    repair: list[str] | None = None,
     prior: GenerationDraft | None = None,
 ) -> GenerationDraft | None:
     messages = generation.answer_messages(request, plan, state, matches, repair=repair, prior=prior)
@@ -112,23 +138,35 @@ async def _generate(
 
 
 async def _verify(
-    run: _Run, request: ConsultInput, plan: QuestionPlan, state: ConsultationState,
-    matches: list[EvidenceMatch], draft: GenerationDraft, *, repair_review: bool = False,
+    run: _Run,
+    request: ConsultInput,
+    plan: QuestionPlan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
+    *,
+    repair_review: bool = False,
 ) -> VerificationReport | None:
     if run.options.strategy == "R15":
-        from . import r15_coverage, r15_cost
+        from . import r15_cost, r15_coverage
 
         if not r15_cost.has_reviewable_claim(draft):
             run.trace.warnings.append("r15_no_reviewable_claim")
             return None
         messages = r15_coverage.verification_messages(
-            request, plan, state, matches, draft,
+            request,
+            plan,
+            state,
+            matches,
+            draft,
             safety_notices=validation.safety_notices(plan.risk_flags),
         )
         if repair_review:
-            messages[0] = ("system", messages[0][1] +
-                           "\n\n기존 승인 주장과 새 주장 사이의 중복, 상충 조건을 확인한다. "
-                           "중복 또는 상충하는 새 주장은 승인하지 않는다.")
+            messages[0] = (
+                "system",
+                messages[0][1] + "\n\n기존 승인 주장과 새 주장 사이의 중복, 상충 조건을 확인한다. "
+                "중복 또는 상충하는 새 주장은 승인하지 않는다.",
+            )
         result = await run.call(r15_coverage.R15VerificationReport, messages)
         guarded = r15_coverage.guard_review(plan, matches, draft, result)
         if guarded is None:
@@ -140,10 +178,15 @@ async def _verify(
 
         schema = RequirementVerificationReport
     return await run.call(
-        schema, generation.verification_messages(
-            request, plan, state, matches, draft,
+        schema,
+        generation.verification_messages(
+            request,
+            plan,
+            state,
+            matches,
+            draft,
             safety_notices=validation.safety_notices(plan.risk_flags),
-        )
+        ),
     )
 
 
@@ -152,7 +195,11 @@ def _empty(plan: QuestionPlan) -> validation.Validated:
 
 
 async def consult(
-    request: ConsultInput, *, kb: KnowledgeIndex, model: ModelPort, search: SearchPort,
+    request: ConsultInput,
+    *,
+    kb: KnowledgeIndex,
+    model: ModelPort,
+    search: SearchPort,
     options: ConsultOptions | None = None,
 ) -> ConsultOutput:
     """상담 요청을 독립 처리한다. 외부 업무 실행·저장·확정 권한은 없다."""
@@ -160,24 +207,31 @@ async def consult(
     options = options or ConsultOptions()
     if options.strategy == "R26":
         from .r26_workflow import consult_r26
+
         return await consult_r26(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R27":
         from .r27_workflow import consult_r27
+
         return await consult_r27(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R25":
         from .r25_workflow import consult_r25
+
         return await consult_r25(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R24":
         from .r24_workflow import consult_r24
+
         return await consult_r24(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R23":
         from .r23_workflow import consult_r23
+
         return await consult_r23(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R22":
         from .r22_workflow import consult_r22
+
         return await consult_r22(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R21":
         from .r21_workflow import consult_r21
+
         return await consult_r21(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R20":
         from .r20_workflow import consult_r20
@@ -214,9 +268,9 @@ async def consult(
     r13 = options.strategy in {"R13", "R14", "R15"}
     r12 = options.strategy in {"R12", "R13", "R14", "R15"}
     # B4/B5의 기존 실행 흐름과 P2 직접 생성 비교의 검증 옵션은 독립한다.
-    compare_verification = options.verification_mode if options.strategy in {
-        "B1", "B2", "B3", "oracle"
-    } else "default"
+    compare_verification = (
+        options.verification_mode if options.strategy in {"B1", "B2", "B3", "oracle"} else "default"
+    )
     selective_review = compare_verification == "selective"
     structured = options.strategy == "B4" or (b5 and understanding.needs_analysis(request, base))
     # B1/2/3/Oracle은 직접 생성 기준선. B4는 이해+생성.
@@ -224,8 +278,8 @@ async def consult(
     if options.strategy != "B5":
         trace.path = "structured" if structured else "direct"
     if r14:
-        from .stateful_requirements import R14Analysis, analysis_messages, build_stateful_plan
         from .state_transitions import apply_transition
+        from .stateful_requirements import R14Analysis, analysis_messages, build_stateful_plan
 
         skip_analysis = False
         if r15:
@@ -236,7 +290,8 @@ async def consult(
                 trace.warnings.append("r15_simple_analysis_skipped")
         analysis = (
             await run.call(R14Analysis, analysis_messages(request, scoped, base))
-            if run.model_left >= 3 and not skip_analysis else None
+            if run.model_left >= 3 and not skip_analysis
+            else None
         )
         if analysis is None and not skip_analysis:
             trace.requirement_analysis_fallback = True
@@ -252,7 +307,10 @@ async def consult(
             trace.warnings.append("requirement_analysis_fallback")
         trace.path = "stateful_requirements"
         state, state_issues = apply_transition(
-            request, scoped, plan, analysis.directives if analysis is not None else [],
+            request,
+            scoped,
+            plan,
+            analysis.directives if analysis is not None else [],
         )
     elif r12:
         # 개선 1~2만 비교: 요구 분석 1회, 검색 1회, 생성 1회, 검토 1회.
@@ -261,7 +319,8 @@ async def consult(
 
         analysis = (
             await run.call(RequirementAnalysis, analysis_messages(request, base))
-            if run.model_left >= 3 else None
+            if run.model_left >= 3
+            else None
         )
         if analysis is None:
             trace.requirement_analysis_fallback = True
@@ -292,7 +351,12 @@ async def consult(
         if not changed or state_issues or trace.api_failed:
             answer = "요청 변경의 적용 범위를 다시 확인해 주세요."
         return ConsultOutput(
-            answer=answer, claims=[], clarification="", sources=[], next_state=state, trace=trace,
+            answer=answer,
+            claims=[],
+            clarification="",
+            sources=[],
+            next_state=state,
+            trace=trace,
         )
 
     matches, unresolved = await run.search(plan)
@@ -311,9 +375,7 @@ async def consult(
             matches, unresolved = [], {s.id for s in plan.subquestions}
     elif b5 and unresolved and run.search_left:
         more, _ = await run.search(understanding.focused_plan(plan, unresolved))
-        matches, issues = validation.merge_matches(
-            matches, more, kb, plan, options.evidence_limit
-        )
+        matches, issues = validation.merge_matches(matches, more, kb, plan, options.evidence_limit)
         trace.validation_issues.extend(issues)
 
     # B5 complex/risk는 별도 검증 필요. 한도 부족이면 검증 없는 결과를 승인하지 않는다.
@@ -339,21 +401,36 @@ async def consult(
         if require_review:
             review = await _verify(run, request, plan, state, matches, draft)
         accepted = validation.validate(
-            draft, plan, matches, state, request.question,
-            report=review, require_review=require_review,
+            draft,
+            plan,
+            matches,
+            state,
+            request.question,
+            report=review,
+            require_review=require_review,
         )
         trace.validation_issues.extend(accepted.issues)
 
     # 빠른 경로 검증 실패 시 생성된 답을 버리지 않고 복합 검증 경로로 승격.
     # 원래 요청 ID를 유지하여 검색 근거와 질문 연결이 어긋나지 않게 한다.
-    if ((b5 or selective_review) and not require_review and draft is not None
-            and (accepted.missing or any("semantic_review_required" in x for x in accepted.issues))
-            and run.model_left >= 1):
+    if (
+        (b5 or selective_review)
+        and not require_review
+        and draft is not None
+        and (accepted.missing or any("semantic_review_required" in x for x in accepted.issues))
+        and run.model_left >= 1
+    ):
         trace.path = "complex" if b5 else "direct_verified"
         require_review = True
         review = await _verify(run, request, plan, state, matches, draft)
         accepted = validation.validate(
-            draft, plan, matches, state, request.question, report=review, require_review=True,
+            draft,
+            plan,
+            matches,
+            state,
+            request.question,
+            report=review,
+            require_review=True,
         )
         trace.validation_issues.extend(accepted.issues)
 
@@ -371,13 +448,19 @@ async def consult(
         if repaired is not None:
             checked = await _verify(run, request, plan, state, matches, repaired)
             repaired_result = validation.validate(
-                repaired, plan, matches, state, request.question,
-                report=checked, require_review=True,
+                repaired,
+                plan,
+                matches,
+                state,
+                request.question,
+                report=checked,
+                require_review=True,
             )
             trace.validation_issues.extend(repaired_result.issues)
             # 새 수정이 기존 검증된 응답을 더 많이 잃으면 기존 부분답을 보존한다.
             if (len(repaired_result.missing), -len(repaired_result.claims)) <= (
-                len(accepted.missing), -len(accepted.claims)
+                len(accepted.missing),
+                -len(accepted.claims),
             ):
                 draft, review, accepted = repaired, checked, repaired_result
                 accepted_matches = matches
@@ -389,15 +472,16 @@ async def consult(
         from .coverage import RequirementVerificationReport, evaluate
 
         if r15:
-            from . import r15_coverage, r15_cost
+            from . import r15_cost, r15_coverage
 
             evaluate = r15_coverage.evaluate
         old_coverage = evaluate(
             plan, accepted_matches, accepted, review, draft_claim_count=len(draft.claims)
         )
         if r15:
-            accepted.missing |= {row["requirement_id"] for row in old_coverage
-                                 if row["status"] != "complete"}
+            accepted.missing |= {
+                row["requirement_id"] for row in old_coverage if row["status"] != "complete"
+            }
         targets, search_targets = repair.select_targets(
             plan, accepted_matches, accepted, old_coverage
         )
@@ -410,7 +494,8 @@ async def consult(
                 )
                 trace.validation_issues.extend(issues)
             targets &= {
-                sid for match in candidate_matches
+                sid
+                for match in candidate_matches
                 if match.support in {"direct", "conditional"}
                 for sid in match.subquestion_ids
             }
@@ -427,42 +512,70 @@ async def consult(
                 combined = (
                     repair.combine_draft(
                         generation.resolve_draft(additions, candidate_matches), accepted, targets
-                    ) if additions is not None else None
+                    )
+                    if additions is not None
+                    else None
                 )
                 if combined is not None:
                     messages = generation.verification_messages(
-                        request, plan, state, candidate_matches, combined,
+                        request,
+                        plan,
+                        state,
+                        candidate_matches,
+                        combined,
                         safety_notices=validation.safety_notices(plan.risk_flags),
                     )
                     messages[0] = (
-                        "system", messages[0][1] +
-                        "\n\n수정 후보 전체에서 중복 주장과 상충하는 기술 조건을 확인한다. "
+                        "system",
+                        messages[0][1]
+                        + "\n\n수정 후보 전체에서 중복 주장과 상충하는 기술 조건을 확인한다. "
                         "이전에 검증된 주장과 충돌하거나 같은 내용을 반복하는 새 주장은 "
-                        "승인하지 않는다. 기존 요구별 검토 및 인용 기준을 완화하지 않는다."
+                        "승인하지 않는다. 기존 요구별 검토 및 인용 기준을 완화하지 않는다.",
                     )
                     if r15:
-                        checked = await _verify(run, request, plan, state, candidate_matches,
-                                                combined, repair_review=True)
+                        checked = await _verify(
+                            run,
+                            request,
+                            plan,
+                            state,
+                            candidate_matches,
+                            combined,
+                            repair_review=True,
+                        )
                     else:
                         checked = await run.call(RequirementVerificationReport, messages)
                     if checked is not None and checked.safety_complete:
                         candidate = validation.validate(
-                            combined, plan, candidate_matches, state, request.question,
-                            report=checked, require_review=True,
+                            combined,
+                            plan,
+                            candidate_matches,
+                            state,
+                            request.question,
+                            report=checked,
+                            require_review=True,
                         )
                         trace.validation_issues.extend(candidate.issues)
                         candidate_coverage = evaluate(
-                            plan, candidate_matches, candidate, checked,
+                            plan,
+                            candidate_matches,
+                            candidate,
+                            checked,
                             draft_claim_count=len(combined.claims),
                         )
                         if r15:
-                            candidate.missing |= {row["requirement_id"] for row in candidate_coverage
-                                                  if row["status"] != "complete"}
+                            candidate.missing |= {
+                                row["requirement_id"]
+                                for row in candidate_coverage
+                                if row["status"] != "complete"
+                            }
                         if repair.should_accept(
                             accepted, candidate, old_coverage, candidate_coverage, targets
-                        ) and (not r15 or r15_cost.repair_progress(
-                            accepted, candidate, old_coverage, candidate_coverage, targets
-                        )):
+                        ) and (
+                            not r15
+                            or r15_cost.repair_progress(
+                                accepted, candidate, old_coverage, candidate_coverage, targets
+                            )
+                        ):
                             draft, review, accepted = combined, checked, candidate
                             accepted_matches = candidate_matches
                             trace.warnings.append("r13_repair_accepted")
@@ -479,11 +592,15 @@ async def consult(
             from .r15_coverage import evaluate
 
         trace.requirement_coverage = evaluate(
-            plan, accepted_matches, accepted, review,
+            plan,
+            accepted_matches,
+            accepted,
+            review,
             draft_claim_count=len(draft.claims) if draft is not None else 0,
         )
         incomplete = {
-            item["requirement_id"] for item in trace.requirement_coverage
+            item["requirement_id"]
+            for item in trace.requirement_coverage
             if item["status"] != "complete"
         }
         accepted.missing |= incomplete
@@ -491,14 +608,17 @@ async def consult(
             trace.validation_issues.append("incomplete_requirements")
     final_claims = accepted.claims
     question = validation.clarification(
-        draft, plan, accepted.missing, report=review,
+        draft,
+        plan,
+        accepted.missing,
+        report=review,
         conditional=any(c.status == "conditional" for c in final_claims),
     )
     state.pending_question = question
     state.unresolved = sorted(accepted.missing)
-    state.relevant_evidence_ids = list(dict.fromkeys(
-        r for claim in final_claims for r in claim.evidence_ids
-    ))
+    state.relevant_evidence_ids = list(
+        dict.fromkeys(r for claim in final_claims for r in claim.evidence_ids)
+    )
     trace.evidence_ids = list(state.relevant_evidence_ids)
     final_sources = validation.sources_for(final_claims, accepted_matches)
     numbers = {e.id: i + 1 for i, e in enumerate(final_sources)}
@@ -506,7 +626,9 @@ async def consult(
         f"{c.text} [근거 {', '.join(str(numbers[r]) for r in c.evidence_ids)}]"
         for c in final_claims
     ]
-    if r14 and any(r.status == "cancelled" and r.turn == state.revision for r in state.request_records):
+    if r14 and any(
+        r.status == "cancelled" and r.turn == state.revision for r in state.request_records
+    ):
         # 사용자 취소 지시의 상담 범위 반영만 확인한다. 실제 공사/견적 변경을 주장하지 않는다.
         lines.insert(0, "말씀하신 작업 취소를 이번 상담 범위에 반영했어요.")
     if trace.api_failed:
@@ -520,7 +642,10 @@ async def consult(
     trace.warnings = list(dict.fromkeys(trace.warnings))
     trace.elapsed_ms = (time.perf_counter() - start) * 1000
     return ConsultOutput(
-        answer="\n\n".join(lines), claims=final_claims, clarification=question,
-        sources=final_sources, next_state=state, trace=trace,
+        answer="\n\n".join(lines),
+        claims=final_claims,
+        clarification=question,
+        sources=final_sources,
+        next_state=state,
+        trace=trace,
     )
-

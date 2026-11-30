@@ -1,4 +1,5 @@
 """R16 한 독립 주장/한 근거 전체 의미 검토를 R15 승인 경계에 연결."""
+
 from __future__ import annotations
 
 from pydantic import ValidationError
@@ -8,7 +9,11 @@ from .coverage import RequirementCheck
 from .r15_coverage import AtomCheck, CitationCheck, R15VerificationReport
 from .r15_requirements import R15Plan
 from .schemas import (
-    ClaimReview, ConsultationState, ConsultInput, EvidenceMatch, GenerationDraft,
+    ClaimReview,
+    ConsultationState,
+    ConsultInput,
+    EvidenceMatch,
+    GenerationDraft,
     StrictModel,
 )
 
@@ -31,22 +36,30 @@ class R16Review(StrictModel):
 
 
 def verification_messages(
-    request: ConsultInput, plan: R15Plan, state: ConsultationState,
-    matches: list[EvidenceMatch], draft: GenerationDraft,
-    *, prior: GenerationDraft | None = None, safety_notices: list[str] | None = None,
+    request: ConsultInput,
+    plan: R15Plan,
+    state: ConsultationState,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
+    *,
+    prior: GenerationDraft | None = None,
+    safety_notices: list[str] | None = None,
 ) -> list[tuple[str, str]]:
-    result = generation.messages("verify_r16", {
-        "question": request.question,
-        "plan": plan.model_dump(exclude={"fact_updates"}),
-        "confirmed_facts": [f.model_dump() for f in state.confirmed_facts],
-        "user_constraints": state.constraints,
-        "user_preferences": state.preferences,
-        "evidence": generation._evidence_data(matches),
-        "draft": generation._draft_data(draft, matches),
-        "prior_approved_draft": generation._draft_data(prior, matches),
-        "new_claim_index_offset": len(prior.claims) if prior else 0,
-        "fixed_safety_notices": safety_notices or [],
-    })
+    result = generation.messages(
+        "verify_r16",
+        {
+            "question": request.question,
+            "plan": plan.model_dump(exclude={"fact_updates"}),
+            "confirmed_facts": [f.model_dump() for f in state.confirmed_facts],
+            "user_constraints": state.constraints,
+            "user_preferences": state.preferences,
+            "evidence": generation._evidence_data(matches),
+            "draft": generation._draft_data(draft, matches),
+            "prior_approved_draft": generation._draft_data(prior, matches),
+            "new_claim_index_offset": len(prior.claims) if prior else 0,
+            "fixed_safety_notices": safety_notices or [],
+        },
+    )
     result[0] = ("system", generation.prompt("verify") + "\n\n" + result[0][1])
     return result
 
@@ -61,8 +74,10 @@ def _strict(result: R16Review | None) -> R16Review | None:
 
 
 def _checks(
-    draft: GenerationDraft, matches: list[EvidenceMatch],
-    checked: R16Review, offset: int,
+    draft: GenerationDraft,
+    matches: list[EvidenceMatch],
+    checked: R16Review,
+    offset: int,
 ) -> tuple[list[ClaimReview], list[CitationCheck]] | None:
     indices = [r.claim_index for r in checked.reviews]
     if len(indices) != len(set(indices)) or set(indices) != set(range(offset, len(draft.claims))):
@@ -73,8 +88,11 @@ def _checks(
     for row in checked.reviews:
         claim = draft.claims[row.claim_index]
         review = ClaimReview(
-            claim_index=row.claim_index, supported=row.supported,
-            applicable=row.applicable, safe=row.safe, issue=row.issue,
+            claim_index=row.claim_index,
+            supported=row.supported,
+            applicable=row.applicable,
+            safe=row.safe,
+            issue=row.issue,
         )
         if row.supported and row.applicable and row.safe:
             # supported는 개별 명제 전체에 대해서만 허용. 잘못된 ID, 복합
@@ -84,25 +102,34 @@ def _checks(
                 or aliases.get(claim.evidence_ids[0]) != row.evidence_id
                 or not row.evidence_quote.strip()
             ):
-                review = review.model_copy(update={
-                    "supported": False, "issue": "r16_single_source_unconfirmed",
-                })
+                review = review.model_copy(
+                    update={
+                        "supported": False,
+                        "issue": "r16_single_source_unconfirmed",
+                    }
+                )
             else:
                 # 단일 출처 전체 의미 판정에 한해 검토 대상의 정확한
                 # 서버 보유 문장을 사용한다. source/condition quote는 모델의
                 # 실제 문자열을 유지하여 기존 guard가 literal 검사한다.
-                citations.append(CitationCheck(
-                    claim_index=row.claim_index, evidence_id=row.evidence_id,
-                    claim_quote=claim.text.strip(), evidence_quote=row.evidence_quote,
-                    status="entailed", condition_quote=row.condition_quote,
-                    reason=row.issue.strip() or "whole_claim_supported",
-                ))
+                citations.append(
+                    CitationCheck(
+                        claim_index=row.claim_index,
+                        evidence_id=row.evidence_id,
+                        claim_quote=claim.text.strip(),
+                        evidence_quote=row.evidence_quote,
+                        status="entailed",
+                        condition_quote=row.condition_quote,
+                        reason=row.issue.strip() or "whole_claim_supported",
+                    )
+                )
         reviews.append(review)
     return reviews, citations
 
 
-def _coverage_well_formed(plan: R15Plan, draft: GenerationDraft,
-                          report: R15VerificationReport) -> bool:
+def _coverage_well_formed(
+    plan: R15Plan, draft: GenerationDraft, report: R15VerificationReport
+) -> bool:
     """충족 판정 구조와 독립 주장 검토 구조를 분리한다."""
     ids = {sub.id for sub in plan.subquestions}
     legacy, issues = coverage._report_checks(r15_coverage._legacy(report), ids)
@@ -110,8 +137,7 @@ def _coverage_well_formed(plan: R15Plan, draft: GenerationDraft,
         return False
     atoms = r15_coverage._atoms(plan)
     checks = {a.atom_id: a for a in report.atom_checks}
-    if (atoms is None or len(checks) != len(report.atom_checks)
-            or checks.keys() != atoms.keys()):
+    if atoms is None or len(checks) != len(report.atom_checks) or checks.keys() != atoms.keys():
         return False
     selected = {r.subquestion_id: set(r.claim_indices) for r in report.requirement_checks}
     for r in report.requirement_checks:
@@ -119,8 +145,11 @@ def _coverage_well_formed(plan: R15Plan, draft: GenerationDraft,
             return False
     for aid, item in checks.items():
         sid = atoms[aid].subquestion_id
-        if (item.subquestion_id != sid or not item.reason.strip()
-                or (item.status == "unanswered") != (not item.claim_supports)):
+        if (
+            item.subquestion_id != sid
+            or not item.reason.strip()
+            or (item.status == "unanswered") != (not item.claim_supports)
+        ):
             return False
         groups = [item.claim_supports, *(d.claim_supports for d in item.important_details)]
         for group in groups:
@@ -136,25 +165,47 @@ def _unconfirmed_coverage(plan: R15Plan, report: R15VerificationReport) -> R15Ve
     승인 주장의 귀속/문구는 이후 기존 검증에서 독립적으로 확인된다.
     """
     reason = "r16_coverage_structure_unconfirmed"
-    return report.model_copy(update={
-        "requirement_checks": [RequirementCheck(
-            subquestion_id=s.id, status="unanswered", claim_indices=[], reason=reason,
-        ) for s in plan.subquestions],
-        "atom_checks": [AtomCheck(
-            atom_id=a.id, subquestion_id=a.subquestion_id, status="unanswered",
-            claim_supports=[], conditions_preserved=False, important_details=[], reason=reason,
-        ) for a in plan.atoms if a.subquestion_id in {s.id for s in plan.subquestions}],
-        "missing_subquestion_ids": [s.id for s in plan.subquestions],
-    })
+    return report.model_copy(
+        update={
+            "requirement_checks": [
+                RequirementCheck(
+                    subquestion_id=s.id,
+                    status="unanswered",
+                    claim_indices=[],
+                    reason=reason,
+                )
+                for s in plan.subquestions
+            ],
+            "atom_checks": [
+                AtomCheck(
+                    atom_id=a.id,
+                    subquestion_id=a.subquestion_id,
+                    status="unanswered",
+                    claim_supports=[],
+                    conditions_preserved=False,
+                    important_details=[],
+                    reason=reason,
+                )
+                for a in plan.atoms
+                if a.subquestion_id in {s.id for s in plan.subquestions}
+            ],
+            "missing_subquestion_ids": [s.id for s in plan.subquestions],
+        }
+    )
 
 
 def _guard(
-    plan: R15Plan, matches: list[EvidenceMatch], draft: GenerationDraft,
-    checked: R16Review, reviews: list[ClaimReview], citations: list[CitationCheck],
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
+    checked: R16Review,
+    reviews: list[ClaimReview],
+    citations: list[CitationCheck],
 ) -> R15VerificationReport | None:
     report = R15VerificationReport(
         reviews=sorted(reviews, key=lambda row: row.claim_index),
-        citation_checks=citations, atom_checks=checked.atom_checks,
+        citation_checks=citations,
+        atom_checks=checked.atom_checks,
         requirement_checks=checked.requirement_checks,
         missing_subquestion_ids=checked.missing_subquestion_ids,
         safety_complete=checked.safety_complete,
@@ -186,12 +237,17 @@ def _well_formed(plan: R15Plan, draft: GenerationDraft, matches: list[EvidenceMa
     if not isinstance(plan, R15Plan) or plan.validation_revision != "R15":
         return False
     ids = [m.evidence.id for m in matches]
-    return (len(ids) == len(set(ids)) and len(draft.claims) <= 40
-            and r15_coverage._atoms(plan) is not None)
+    return (
+        len(ids) == len(set(ids))
+        and len(draft.claims) <= 40
+        and r15_coverage._atoms(plan) is not None
+    )
 
 
 def to_guarded_report(
-    plan: R15Plan, matches: list[EvidenceMatch], draft: GenerationDraft,
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
+    draft: GenerationDraft,
     result: R16Review | None,
 ) -> R15VerificationReport | None:
     checked = _strict(result)
@@ -206,8 +262,10 @@ def to_guarded_report(
 
 
 def _locked_sources(
-    prior: GenerationDraft, plan: R15Plan,
-    old_matches: list[EvidenceMatch], matches: list[EvidenceMatch],
+    prior: GenerationDraft,
+    plan: R15Plan,
+    old_matches: list[EvidenceMatch],
+    matches: list[EvidenceMatch],
 ) -> bool:
     ids = {s.id for s in plan.subquestions}
     old = r15_coverage._match_map(old_matches, ids)
@@ -220,7 +278,8 @@ def _locked_sources(
             return False
         before, after = old[rid], new[rid]
         if (
-            before.evidence != after.evidence or before.support != after.support
+            before.evidence != after.evidence
+            or before.support != after.support
             or c.subquestion_id not in before.subquestion_ids
             or not set(before.subquestion_ids) <= set(after.subquestion_ids)
         ):
@@ -229,9 +288,14 @@ def _locked_sources(
 
 
 def merge_repair_report(
-    plan: R15Plan, matches: list[EvidenceMatch], combined_draft: GenerationDraft,
-    result: R16Review | None, *, prior: GenerationDraft,
-    prior_report: R15VerificationReport, prior_matches: list[EvidenceMatch],
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
+    combined_draft: GenerationDraft,
+    result: R16Review | None,
+    *,
+    prior: GenerationDraft,
+    prior_report: R15VerificationReport,
+    prior_matches: list[EvidenceMatch],
     prior_accepted_indices: list[int],
 ) -> R15VerificationReport | None:
     """기존 승인 주장 검토 재사용. 신규 검토는 합쳐진 인덱스만 사용한다.
@@ -243,8 +307,10 @@ def merge_repair_report(
     checked = _strict(result)
     previous = r15_coverage._strict_report(prior_report)
     if (
-        checked is None or previous is None
-        or not checked.combination_safe or not checked.safety_complete
+        checked is None
+        or previous is None
+        or not checked.combination_safe
+        or not checked.safety_complete
         or not previous.safety_complete
         or not _well_formed(plan, combined_draft, matches)
     ):
@@ -252,7 +318,8 @@ def merge_repair_report(
     offset = len(prior.claims)
     indices = prior_accepted_indices
     if (
-        len(indices) != offset or indices != sorted(set(indices))
+        len(indices) != offset
+        or indices != sorted(set(indices))
         or any(type(i) is not int or i < 0 for i in indices)
         or offset >= len(combined_draft.claims)
         or combined_draft.claims[:offset] != prior.claims
@@ -277,7 +344,11 @@ def merge_repair_report(
         c = prior.claims[new_i]
         row = reviews_by_index.get(old_i)
         old_cites = citations_by_index.get(old_i, [])
-        if row is None or not (row.supported and row.applicable and row.safe) or len(old_cites) != 1:
+        if (
+            row is None
+            or not (row.supported and row.applicable and row.safe)
+            or len(old_cites) != 1
+        ):
             return None
         old_cite = old_cites[0]
         rid = c.evidence_ids[0]
@@ -285,23 +356,33 @@ def merge_repair_report(
         if old_cite.claim_quote != c.text or old_cite.evidence_id != old_alias.get(rid):
             return None
         reviews.append(row.model_copy(update={"claim_index": new_i}))
-        citations.append(old_cite.model_copy(update={
-            "claim_index": new_i, "evidence_id": new_alias[rid],
-        }))
+        citations.append(
+            old_cite.model_copy(
+                update={
+                    "claim_index": new_i,
+                    "evidence_id": new_alias[rid],
+                }
+            )
+        )
     converted = _checks(combined_draft, matches, checked, offset)
     if converted is None:
         return None
     new_reviews, new_citations = converted
     guarded = _guard(
-        plan, matches, combined_draft, checked,
-        [*reviews, *new_reviews], [*citations, *new_citations],
+        plan,
+        matches,
+        combined_draft,
+        checked,
+        [*reviews, *new_reviews],
+        [*citations, *new_citations],
     )
     if guarded is None:
         return None
     # 기존 승인 인용이 재매핑되며 손상됐으면 복구 후보 전체를 거절한다.
     if any(
         not (r.supported and r.applicable and r.safe)
-        for r in guarded.reviews if r.claim_index < offset
+        for r in guarded.reviews
+        if r.claim_index < offset
     ):
         return None
     return guarded

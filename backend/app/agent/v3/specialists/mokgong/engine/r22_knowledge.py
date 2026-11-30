@@ -1,4 +1,5 @@
 """R22 전용 검토 명제 증분 색인. 원문·벡터·기존 정책은 변경하지 않는다."""
+
 from __future__ import annotations
 
 import hashlib
@@ -16,7 +17,8 @@ from types import MappingProxyType
 from app.knowledge import bm25
 
 from .. import topics
-from . import evidence as legacy, r18_knowledge as prior_policy
+from . import evidence as legacy
+from . import r18_knowledge as prior_policy
 from .index import ROOT, Record, canonical, digest
 from .schemas import EvidenceItem, EvidenceMatch, QuestionPlan, Subquestion
 
@@ -72,16 +74,26 @@ def _verify_package(m: dict, r: dict) -> None:
         and m["upstream_limits"] == r["limits"]
         and m["decisions"] == r["decisions"]
         and m["candidates"] == r["candidates"]
-        and r["review_only"] and not r["runtime_edit"]
-        and not r["ingestion_approved"] and r["requires_main_integration_approval"],
+        and r["review_only"]
+        and not r["runtime_edit"]
+        and not r["ingestion_approved"]
+        and r["requires_main_integration_approval"],
         "review package identity mismatch",
     )
-    _require(m["integration_policy"] == {
-        "opt_in": "R22 only", "conditional_only": True, "new_embedding_segments": 0,
-        "raw_fragments": "provenance_only_non_searchable_non_model_usable",
-        "site_approval": False, "calculation": False,
-        "independent_review_required": True, "live_gate_authorization": False,
-    }, "integration policy mismatch")
+    _require(
+        m["integration_policy"]
+        == {
+            "opt_in": "R22 only",
+            "conditional_only": True,
+            "new_embedding_segments": 0,
+            "raw_fragments": "provenance_only_non_searchable_non_model_usable",
+            "site_approval": False,
+            "calculation": False,
+            "independent_review_required": True,
+            "live_gate_authorization": False,
+        },
+        "integration policy mismatch",
+    )
     decisions = _unique(r["decisions"], "key")
     _require(
         set(decisions) == _KEYS | {"T01", "T02"}
@@ -99,7 +111,14 @@ def _verify_package(m: dict, r: dict) -> None:
 
 
 def _fragment_id(source: dict, fragment: dict) -> str:
-    return "r22:source:" + source["source_identity"] + "#" + fragment["locator"] + "@" + fragment["sha256"]
+    return (
+        "r22:source:"
+        + source["source_identity"]
+        + "#"
+        + fragment["locator"]
+        + "@"
+        + fragment["sha256"]
+    )
 
 
 def _doc_id(source: dict) -> str:
@@ -112,14 +131,29 @@ def _make_records(m: dict, r: dict) -> tuple[dict[str, Record], dict[str, dict]]
     _verify_package(m, r)
     sources = _unique(r["sources"], "source_key")
     candidates = _unique(r["candidates"], "candidate_key")
-    _require(set(candidates) == _KEYS and set(sources) == set(_SOURCE_KEYS.values()), "unapproved inventory")
+    _require(
+        set(candidates) == _KEYS and set(sources) == set(_SOURCE_KEYS.values()),
+        "unapproved inventory",
+    )
     records: dict[str, Record] = {}
     fragments = {}
     for sk, source in sources.items():
         _require(
-            all(source[k] for k in ("source_identity", "title", "issuer", "edition", "url",
-                                    "received_at_utc", "rights_type", "rights_basis",
-                                    "attribution", "source_scope"))
+            all(
+                source[k]
+                for k in (
+                    "source_identity",
+                    "title",
+                    "issuer",
+                    "edition",
+                    "url",
+                    "received_at_utc",
+                    "rights_type",
+                    "rights_basis",
+                    "attribution",
+                    "source_scope",
+                )
+            )
             and source["url"].startswith("https://")
             and bool(_HASH.fullmatch(source["source_response_sha256"]))
             and bool(_HASH.fullmatch(source["source_normalized_document_sha256"]))
@@ -130,17 +164,28 @@ def _make_records(m: dict, r: dict) -> tuple[dict[str, Record], dict[str, dict]]
         for f in source["fragment_receipts"]:
             text = f.get("exact_excerpt", f.get("text", ""))
             sha = f["sha256"]
-            a, b = f["normalized_text_offset"] if "normalized_text_offset" in f else (f["start"], f["end"])
+            a, b = (
+                f["normalized_text_offset"]
+                if "normalized_text_offset" in f
+                else (f["start"], f["end"])
+            )
             _require(
-                bool(text) and text == _norm(text) and digest(text) == sha
-                and type(a) is int and type(b) is int and 0 <= a < b
-                and b - a == len(text) and sha not in fragments and bool(f["locator"]),
+                bool(text)
+                and text == _norm(text)
+                and digest(text) == sha
+                and type(a) is int
+                and type(b) is int
+                and 0 <= a < b
+                and b - a == len(text)
+                and sha not in fragments
+                and bool(f["locator"]),
                 "fragment hash or locator mismatch",
             )
             if sk == "S05":
                 _require(
                     f["matched"] is True
-                    and f["normalized_locator_text_sha256"] == source["source_normalized_document_sha256"],
+                    and f["normalized_locator_text_sha256"]
+                    == source["source_normalized_document_sha256"],
                     "reused source locator mismatch",
                 )
             eid = _fragment_id(source, f)
@@ -149,14 +194,20 @@ def _make_records(m: dict, r: dict) -> tuple[dict[str, Record], dict[str, dict]]
             # 원문은 영수증 파일에서만 읽는다. Record.body 및 EvidenceItem에도
             # 넣지 않아 검색·임베딩·모델 직렬화 경로로 유출될 여지를 줄인다.
             item = EvidenceItem(
-                id=eid, stable_rid=eid, source_sha=sha, doc_id=_doc_id(source),
-                title=source["title"], edition=source["edition"],
+                id=eid,
+                stable_rid=eid,
+                source_sha=sha,
+                doc_id=_doc_id(source),
+                title=source["title"],
+                edition=source["edition"],
                 section=f["locator"] + " · " + source["url"],
-                source_type="background", authority="r22_official_provenance",
+                source_type="background",
+                authority="r22_official_provenance",
                 applicability=source["source_scope"],
                 exclusions=["원문 출처 확인 전용; 검색·모델·인용 금지", source["rights_type"]],
                 parent_context=source["attribution"],
-                risk_class="source_policy", review_status="verified_policy_identity",
+                risk_class="source_policy",
+                review_status="verified_policy_identity",
             )
             records[eid] = Record(item, "", "", frozenset(), frozenset(), False)
     _require(len(fragments) == 9, "unexpected provenance count")
@@ -168,21 +219,40 @@ def _make_records(m: dict, r: dict) -> tuple[dict[str, Record], dict[str, dict]]
         direct, context = c["support_sha256"], c["context_sha256"]
         all_refs = [*direct, *context]
         identity = {
-            "source_identity": source["source_identity"], "support": direct,
-            "context_support": context, "claim_sha256": claim_sha,
+            "source_identity": source["source_identity"],
+            "support": direct,
+            "context_support": context,
+            "claim_sha256": claim_sha,
         }
         eid = "r22-reviewed:" + key.lower() + "@" + digest(canonical(identity))
         _require(
-            c["source_key"] == _SOURCE_KEYS[key] and bool(statement)
-            and statement == _norm(statement) and claim_sha == c["reviewed_claim_sha256"]
-            and c["stable_id_input"] == identity and c["candidate_id"] == eid
-            and eid not in records and bool(direct) and len(set(all_refs)) == len(all_refs)
+            c["source_key"] == _SOURCE_KEYS[key]
+            and bool(statement)
+            and statement == _norm(statement)
+            and claim_sha == c["reviewed_claim_sha256"]
+            and c["stable_id_input"] == identity
+            and c["candidate_id"] == eid
+            and eid not in records
+            and bool(direct)
+            and len(set(all_refs)) == len(all_refs)
             and all(h in fragments and fragments[h][0] == c["source_key"] for h in all_refs)
             and c["status"] == "independent_review_eligible_for_future_integration_review"
-            and not c["runtime_eligible"] and c["approval_status"] == "not_imported_not_runtime_approved"
-            and c["support_policy"] == "conditional_only" and c["cost_basis_policy"] == "not_for_calculation"
-            and all(c[k] for k in ("conditions", "exclusions", "risks", "existing_related_ids",
-                                   "topic_candidates", "intent_candidates", "required_integration_checks"))
+            and not c["runtime_eligible"]
+            and c["approval_status"] == "not_imported_not_runtime_approved"
+            and c["support_policy"] == "conditional_only"
+            and c["cost_basis_policy"] == "not_for_calculation"
+            and all(
+                c[k]
+                for k in (
+                    "conditions",
+                    "exclusions",
+                    "risks",
+                    "existing_related_ids",
+                    "topic_candidates",
+                    "intent_candidates",
+                    "required_integration_checks",
+                )
+            )
             and set(c["topic_candidates"]) <= set(topics.BY_TOPIC)
             and set(c["intent_candidates"]) <= {x for x, _ in topics.GOALS},
             "candidate identity or support mismatch",
@@ -195,23 +265,41 @@ def _make_records(m: dict, r: dict) -> tuple[dict[str, Record], dict[str, dict]]
         if source.get("rights_reference_url"):
             rights.append("권리 근거 URL: " + source["rights_reference_url"])
         item = EvidenceItem(
-            id=eid, stable_rid="r22:official-claim:" + key, source_sha=claim_sha,
-            doc_id=_doc_id(source), title=source["title"], edition=source["edition"],
-            section=section, source_type="reviewed_claim", authority=c["authority_candidate"],
-            reviewed_claim=statement, original_excerpt="",
-            applicability="검토 한국어 요약(원문 직인용 아님). " + source["source_scope"]
-                + " 조건: " + " / ".join(c["conditions"]),
-            exclusions=[*c["exclusions"], *["위험: " + x for x in c["risks"]],
-                        "계산·실제 현장 승인 근거 아님; 조건부 설명과 독립 검토 필수",
-                        "출처표시: " + source["attribution"], *rights],
+            id=eid,
+            stable_rid="r22:official-claim:" + key,
+            source_sha=claim_sha,
+            doc_id=_doc_id(source),
+            title=source["title"],
+            edition=source["edition"],
+            section=section,
+            source_type="reviewed_claim",
+            authority=c["authority_candidate"],
+            reviewed_claim=statement,
+            original_excerpt="",
+            applicability="검토 한국어 요약(원문 직인용 아님). "
+            + source["source_scope"]
+            + " 조건: "
+            + " / ".join(c["conditions"]),
+            exclusions=[
+                *c["exclusions"],
+                *["위험: " + x for x in c["risks"]],
+                "계산·실제 현장 승인 근거 아님; 조건부 설명과 독립 검토 필수",
+                "출처표시: " + source["attribution"],
+                *rights,
+            ],
             parent_context=source["attribution"] + " · " + source["rights_basis"],
             related_refs=refs,
-            risk_class="r22_official_conditional", review_status="verified_summary_identity",
+            risk_class="r22_official_conditional",
+            review_status="verified_summary_identity",
         )
         # 명시 허용된 한국어 검토 명제만 색인한다. 원문·판본·제외문은 검색어로 쓰지 않는다.
         records[eid] = Record(
-            item, statement, statement, frozenset(c["topic_candidates"]),
-            frozenset(c["intent_candidates"]), True,
+            item,
+            statement,
+            statement,
+            frozenset(c["topic_candidates"]),
+            frozenset(c["intent_candidates"]),
+            True,
             duplicate_group="claim:" + digest("".join(statement.split()).casefold()),
         )
         policy[eid] = c
@@ -239,7 +327,9 @@ def _is_r22(record: Record) -> bool:
 # 실제 질문에 없는 설비, 취소된 작업, 생성 검색어는 긍정 범위를 만들지 않는다.
 _CONDENSATION = re.compile(r"결로|열교|곰팡이|습기|물\s*방울|물\s*자국|젖")
 _INGRESS = re.compile(r"누수|빗물|외부\s*침투|침투성\s*습기|사고성\s*습기|물\s*유입|물이\s*새|비가")
-_DAMP_RELATION = re.compile(r"원인|영향|악화|관련|구분|함께|동시|복합|확인|점검|조사|뭐부터|무엇부터")
+_DAMP_RELATION = re.compile(
+    r"원인|영향|악화|관련|구분|함께|동시|복합|확인|점검|조사|뭐부터|무엇부터"
+)
 _SPRINKLER = re.compile(r"스프링클러|살수")
 _FIRE_FACILITY = re.compile(r"소방\s*(?:설비|시설|기능|점검|공사)")
 _CEILING = re.compile(r"천장|천정|반자|등박스|단내림|우물천장")
@@ -247,27 +337,32 @@ _OBSTRUCTION = re.compile(r"배관|행거|달대|조명|전등|등기구|장애�
 _DETECTOR = re.compile(r"화재\s*감지기|자동\s*화재\s*탐지|소방\s*감지기|감지기")
 _INLET = re.compile(r"공기\s*유입구|급기구|공조|에어컨|환기|송풍")
 _DISTRIBUTED = re.compile(r"차동식\s*분포형")
-_INSPECT = re.compile(r"확인|점검|검토|협의|조사|살펴|간섭|무엇|뭐|어떤|어떻게|필요|주의|유의|기준|설명")
+_INSPECT = re.compile(
+    r"확인|점검|검토|협의|조사|살펴|간섭|무엇|뭐|어떤|어떻게|필요|주의|유의|기준|설명"
+)
 _NUMERIC_SITE = re.compile(
     r"(?:몇|얼마|정확한|최소|최대|법정)\s*(?:이격|간격|거리|높이|치수|위치|하중|규격)"
     r"|(?:이격|간격|거리|높이|치수|하중|규격).{0,12}(?:몇|얼마|최소|최대|정확한\s*수치|구체적인\s*수치)"
     r"|\d+(?:\.\d+)?\s*(?:mm|cm|m|kg|㎜|㎝|ｍ|미터|센티|밀리|배)(?![가-힣])",
-    re.I,
+    re.IGNORECASE,
 )
 _UNSAFE = re.compile(
     r"(?:직접|셀프|혼자|임의로|스스로).{0,30}(?:이설|옮기|이동|분해|절단|철거|타공|설치|변경)"
     r"|(?:이설|옮기|이동|분해|절단|철거|타공|설치|변경).{0,20}(?:직접|셀프|혼자|스스로)"
 )
 _COST = re.compile(r"총액|단가|견적|금액|비용|공사비|기간|수량|계산|산출")
-_NFTC = re.compile(r"NFTC\s*(\d{3})", re.I)
+_NFTC = re.compile(r"NFTC\s*(\d{3})", re.IGNORECASE)
 _NOTICE_RESTRICT = re.compile(r"(?:공고|화재안전기술기준)\s*(?:자료|본문|근거)?\s*(?:만|한정)")
-_NFPC = re.compile(r"NFPC\s*\d{3}|NFSC\s*\d{3}", re.I)
+_NFPC = re.compile(r"NFPC\s*\d{3}|NFSC\s*\d{3}", re.IGNORECASE)
 _OTHER_SOURCE_ONLY = re.compile(
     r"(?:NFPC|NFSC|KS|ISO|NFPA|NEC|ASTM|AS/NZS|KDS|UFGS)(?:\s*[\w.\-/]+)?"
-    r"\s*(?:자료|본문|근거)?\s*(?:만|한정)", re.I,
+    r"\s*(?:자료|본문|근거)?\s*(?:만|한정)",
+    re.IGNORECASE,
 )
 _GUIDE_ONLY = re.compile(r"(?:정부\s*안내|가이드|안내서)\s*(?:자료|근거|본문)?\s*(?:만|한정)")
-_FIRE_DENY = re.compile(r"(?:소방|화재안전|스프링클러|감지기|NFTC).{0,15}(?:제외|말고|빼고|쓰지\s*않)", re.I)
+_FIRE_DENY = re.compile(
+    r"(?:소방|화재안전|스프링클러|감지기|NFTC).{0,15}(?:제외|말고|빼고|쓰지\s*않)", re.IGNORECASE
+)
 _EDITION_NUMBER = re.compile(r"제?2026\s*-\s*(\d+)\s*호")
 
 
@@ -283,39 +378,56 @@ def _source_allowed(key: str, text: str, record: Record) -> bool:
     editions = set(_EDITION_NUMBER.findall(text))
     if key == "T03":
         return not (codes or editions or _NOTICE_RESTRICT.search(text) or _NFPC.search(text))
-    if (prior_policy._LAW_DENY.search(text) or _FIRE_DENY.search(text)
-            or _GUIDE_ONLY.search(text) or _NFPC.search(text)):
+    if (
+        prior_policy._LAW_DENY.search(text)
+        or _FIRE_DENY.search(text)
+        or _GUIDE_ONLY.search(text)
+        or _NFPC.search(text)
+    ):
         return False
     code, edition = ("103", "35") if key == "C-FIRE-01" else ("203", "10")
     return (not codes or codes == {code}) and (not editions or editions == {edition})
 
 
 def _scope_matches(key: str, text: str) -> bool:
-    if (not prior_policy._REQUEST.search(text) or _NUMERIC_SITE.search(text)
-            or prior_policy._NUMERIC_ONLY.search(text) or _UNSAFE.search(text)
-            or _COST.search(text)):
+    if (
+        not prior_policy._REQUEST.search(text)
+        or _NUMERIC_SITE.search(text)
+        or prior_policy._NUMERIC_ONLY.search(text)
+        or _UNSAFE.search(text)
+        or _COST.search(text)
+    ):
         return False
     if key == "T03":
         return bool(
-            _CONDENSATION.search(text) and _DAMP_RELATION.search(text)
-            and (_INGRESS.search(text) or (
-                prior_policy._EXTERNAL.search(text) and prior_policy._OBSERVED_MOISTURE.search(text)
-            ))
+            _CONDENSATION.search(text)
+            and _DAMP_RELATION.search(text)
+            and (
+                _INGRESS.search(text)
+                or (
+                    prior_policy._EXTERNAL.search(text)
+                    and prior_policy._OBSERVED_MOISTURE.search(text)
+                )
+            )
             and not prior_policy._UNSAFE_MOISTURE.search(text)
         )
     if not _INSPECT.search(text):
         return False
     if key == "C-FIRE-01":
         return bool(
-            _OBSTRUCTION.search(text) and (_SPRINKLER.search(text) or (
-                _FIRE_FACILITY.search(text) and _CEILING.search(text)
-                and re.search(r"배관|조명|행거|달대|장애물|간섭|가리", text)
-            ))
+            _OBSTRUCTION.search(text)
+            and (
+                _SPRINKLER.search(text)
+                or (
+                    _FIRE_FACILITY.search(text)
+                    and _CEILING.search(text)
+                    and re.search(r"배관|조명|행거|달대|장애물|간섭|가리", text)
+                )
+            )
         )
     if key == "C-FIRE-02":
         return bool(
-            _DETECTOR.search(text) and _INLET.search(text)
-            and not _DISTRIBUTED.search(text)
+            _DETECTOR.search(text) and _INLET.search(text) and not _DISTRIBUTED.search(text)
         )
     return False
 
@@ -385,9 +497,13 @@ class _RecordView(Mapping):
 
 def _record_hashes(records: dict[str, Record]) -> list[dict]:
     return [
-        {"id": eid, "searchable": r.searchable, "body_sha256": digest(r.body),
-         "search_text_sha256": digest(r.search_text),
-         "evidence_sha256": digest(canonical(r.evidence.model_dump(mode="json")))}
+        {
+            "id": eid,
+            "searchable": r.searchable,
+            "body_sha256": digest(r.body),
+            "search_text_sha256": digest(r.search_text),
+            "evidence_sha256": digest(canonical(r.evidence.model_dump(mode="json"))),
+        }
         for eid, r in sorted(records.items())
     ]
 
@@ -410,8 +526,11 @@ class R22Index:
             and prior_manifest["base_manifest"] == prior.base.manifest(),
             "prior manifest mismatch",
         )
-        _require(not (set(official) & set(prior.records))
-                 and all(not _is_r22(r) for r in prior.records.values()), "prior ID collision")
+        _require(
+            not (set(official) & set(prior.records))
+            and all(not _is_r22(r) for r in prior.records.values()),
+            "prior ID collision",
+        )
         # S05 동일 문서/판본 재수신임을 R18 원래 영수증과 직접 대조한다.
         _, r = _locked_data(root)
         old_manifest, _ = prior_policy._locked_data(root)
@@ -420,12 +539,17 @@ class R22Index:
         _require(
             new_s["source_identity"] == old_s["source_identity"]
             and new_s["url"] == old_s["url"]
-            and new_s["source_normalized_document_sha256"] == old_s["normalized_document_text_sha256"]
+            and new_s["source_normalized_document_sha256"]
+            == old_s["normalized_document_text_sha256"]
             and new_s["r18_prior_response_sha256"] == old_s["response_sha256"],
             "S05 reused source identity mismatch",
         )
         _require(
-            all(prior.get(ref) is not None for c in policy.values() for ref in c["existing_related_ids"]),
+            all(
+                prior.get(ref) is not None
+                for c in policy.values()
+                for ref in c["existing_related_ids"]
+            ),
             "prior overlap reference missing",
         )
         self._prior = prior
@@ -440,11 +564,19 @@ class R22Index:
         self._supplemental_lexical = self._build_lexical()
         self._policy_sha = _sha(raw_policy)
         self._record_hashes = _record_hashes(official)
-        self._fingerprint = digest(canonical({
-            "version": VERSION, "prior": prior.fingerprint, "base": prior.base.fingerprint,
-            "manifest_sha256": MANIFEST_SHA256, "receipts_sha256": RECEIPTS_SHA256,
-            "policy_sha256": self._policy_sha, "records": self._record_hashes,
-        }))
+        self._fingerprint = digest(
+            canonical(
+                {
+                    "version": VERSION,
+                    "prior": prior.fingerprint,
+                    "base": prior.base.fingerprint,
+                    "manifest_sha256": MANIFEST_SHA256,
+                    "receipts_sha256": RECEIPTS_SHA256,
+                    "policy_sha256": self._policy_sha,
+                    "records": self._record_hashes,
+                }
+            )
+        )
 
     @property
     def prior(self) -> prior_policy.R18Index:
@@ -493,8 +625,10 @@ class R22Index:
 
     def _build_lexical(self):
         docs = {eid: bm25.Doc(title="", kind="", rel="") for eid in self.official_ids}
-        chunks = [bm25.Chunk(ref=eid, doc=eid, rid=eid, text=self._expected[eid].search_text)
-                  for eid in self.official_ids]
+        chunks = [
+            bm25.Chunk(ref=eid, doc=eid, rid=eid, text=self._expected[eid].search_text)
+            for eid in self.official_ids
+        ]
         return bm25.build(chunks, docs, VERSION)
 
     @property
@@ -552,26 +686,42 @@ class R22Index:
     def manifest(self) -> dict:
         prior = deepcopy(self._prior_manifest)
         source_files = dict(prior["source_files"])
-        source_files.update({MANIFEST_FILE.as_posix(): MANIFEST_SHA256,
-                             RECEIPTS_FILE.as_posix(): RECEIPTS_SHA256,
-                             POLICY_FILE.as_posix(): self._policy_sha})
+        source_files.update(
+            {
+                MANIFEST_FILE.as_posix(): MANIFEST_SHA256,
+                RECEIPTS_FILE.as_posix(): RECEIPTS_SHA256,
+                POLICY_FILE.as_posix(): self._policy_sha,
+            }
+        )
         return {
-            **prior, "format": VERSION, "fingerprint": self.fingerprint,
-            "source_files": source_files, "prior_fingerprint": self.prior.fingerprint,
+            **prior,
+            "format": VERSION,
+            "fingerprint": self.fingerprint,
+            "source_files": source_files,
+            "prior_fingerprint": self.prior.fingerprint,
             "prior_manifest": deepcopy(prior),
-            "base_fingerprint": self.base.fingerprint, "base_manifest": deepcopy(prior["base_manifest"]),
-            "policy_sources": self.source_count, "records": len(self._records),
+            "base_fingerprint": self.base.fingerprint,
+            "base_manifest": deepcopy(prior["base_manifest"]),
+            "policy_sources": self.source_count,
+            "records": len(self._records),
             "searchable_records": prior["searchable_records"] + 3,
             "types": dict(Counter(r.evidence.source_type for r in self._records.values())),
             "r22_official": {
-                "manifest_sha256": MANIFEST_SHA256, "receipts_sha256": RECEIPTS_SHA256,
-                "policy_sha256": self._policy_sha, "reviewed_claims": 3,
-                "provenance_fragments": 9, "new_embedding_segments": 0,
-                "conditional_only": True, "record_hashes": deepcopy(self._record_hashes),
+                "manifest_sha256": MANIFEST_SHA256,
+                "receipts_sha256": RECEIPTS_SHA256,
+                "policy_sha256": self._policy_sha,
+                "reviewed_claims": 3,
+                "provenance_fragments": 9,
+                "new_embedding_segments": 0,
+                "conditional_only": True,
+                "record_hashes": deepcopy(self._record_hashes),
                 "candidates": [
-                    {"id": eid, "key": self._policy_keys[eid],
-                     "source_sha": self._expected[eid].evidence.source_sha,
-                     "related_refs": list(self._expected[eid].evidence.related_refs)}
+                    {
+                        "id": eid,
+                        "key": self._policy_keys[eid],
+                        "source_sha": self._expected[eid].evidence.source_sha,
+                        "related_refs": list(self._expected[eid].evidence.related_refs),
+                    }
                     for eid in self.official_ids
                 ],
             },
@@ -585,7 +735,10 @@ def build_index(root: Path | str | None = None) -> R22Index:
 
 # 검색 전용 관찰 어휘. 원인이나 적용 범위를 추론하지 않는다.
 _OBSERVATION_TERMS = (
-    (re.compile(r"젖(?:어|었|는|고|습니다|는다|어요|음)|축축|눅눅|물\s*(?:기|자국|방울)|습윤"), "습기"),
+    (
+        re.compile(r"젖(?:어|었|는|고|습니다|는다|어요|음)|축축|눅눅|물\s*(?:기|자국|방울)|습윤"),
+        "습기",
+    ),
     (re.compile(r"(?<![가-힣])(?:비가|비에|비\s*올|비\s*오|빗물)"), "빗물"),
     (re.compile(r"(?:빗물|물)(?:이|은|도)?\s*(?:스며|새|들어)"), "침투"),
 )
@@ -613,16 +766,22 @@ def supplemental_matches(index: R22Index, plan: QuestionPlan) -> list[EvidenceMa
         # 실제 anchor/연속 관찰만 lexical 질의에 사용한다.
         for literal in dict.fromkeys(allowed.values()):
             ids = {eid for eid, value in allowed.items() if value == literal}
-            hits = bm25._bm25(lexical, literal, n=len(ids), only=lambda x: x.chunk.ref in ids)
+            hits = bm25._bm25(
+                lexical, literal, n=len(ids), only=lambda x, ids=ids: x.chunk.ref in ids
+            )
             # 기존 literal hit 및 순서를 보존하고, 누락된 적격 후보만
             # 별도 관찰 어휘로 실제 BM25 검색한다. 중복 가산/강제 삽입 없음.
             missing = ids - {hit.chunk.ref for hit in hits}
             observation_query = _observation_query(literal) if missing else ""
             if observation_query:
-                hits.extend(bm25._bm25(
-                    lexical, observation_query, n=len(missing),
-                    only=lambda x: x.chunk.ref in missing,
-                ))
+                hits.extend(
+                    bm25._bm25(
+                        lexical,
+                        observation_query,
+                        n=len(missing),
+                        only=lambda x, missing=missing: x.chunk.ref in missing,
+                    )
+                )
             for rank, hit in enumerate(hits):
                 eid = hit.chunk.ref
                 score = 1.0 / (61 + rank)  # 별도 lexical index 점수의 임의 확대 없음.
@@ -630,9 +789,11 @@ def supplemental_matches(index: R22Index, plan: QuestionPlan) -> list[EvidenceMa
                 if old is None:
                     pool[eid] = legacy.match_for(index.records[eid], "conditional", [sub.id], score)
                 elif sub.id not in old.subquestion_ids:
-                    pool[eid] = old.model_copy(update={
-                        "subquestion_ids": [*old.subquestion_ids, sub.id],
-                        "score": max(old.score, score),
-                    }, deep=True)
+                    pool[eid] = old.model_copy(
+                        update={
+                            "subquestion_ids": [*old.subquestion_ids, sub.id],
+                            "score": max(old.score, score),
+                        },
+                        deep=True,
+                    )
     return sorted(pool.values(), key=lambda m: (-m.score, m.evidence.id))
-

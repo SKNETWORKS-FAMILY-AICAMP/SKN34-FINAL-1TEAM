@@ -1,4 +1,5 @@
 """R16 근거 부족 의심과 실제 원문 기반의 재검색. 의미 충족 판정은 하지 않는다."""
+
 from __future__ import annotations
 
 import re
@@ -32,14 +33,17 @@ def _bodies(plan: R15Plan, matches: list[EvidenceMatch]) -> dict[str, list[str]]
     return {
         sub.id: [
             validation.evidence_text(match.evidence)
-            for match in eligible.values() if sub.id in match.subquestion_ids
+            for match in eligible.values()
+            if sub.id in match.subquestion_ids
         ]
         for sub in plan.subquestions
     }
 
 
 def retrieval_gaps(
-    plan: R15Plan, matches: list[EvidenceMatch], unresolved: Iterable[str],
+    plan: R15Plan,
+    matches: list[EvidenceMatch],
+    unresolved: Iterable[str],
 ) -> set[str]:
     """실제 귀속된 본문이 없거나 명시 항목의 노출이 부족하면 검색 대상으로 표시.
 
@@ -64,7 +68,8 @@ def retrieval_gaps(
         # 취소/제외된 문구의 어휘가 검색 후보에 없다는 이유로 다시 살리지 않는다.
         active = scope.sub.text
         facets = [
-            a.request_quote for a in plan.atoms
+            a.request_quote
+            for a in plan.atoms
             if a.subquestion_id == sid and a.kind == "facet" and a.request_quote in active
         ]
         if any(_missing_terms(facet, bodies[sid]) for facet in facets):
@@ -80,7 +85,9 @@ def retrieval_gaps(
 
 
 def refocus(
-    plan: R15Plan, targets: set[str], matches: list[EvidenceMatch],
+    plan: R15Plan,
+    targets: set[str],
+    matches: list[EvidenceMatch],
 ) -> R15Plan:
     """기존 ID/anchor/조건/상태를 그대로 유지하고 조회 질의만 바꾼다."""
     bodies = _bodies(plan, matches)
@@ -97,7 +104,8 @@ def refocus(
         # 검색기에는 정책 판단용 sub.text 및 request_quote를 수정하지 않고
         # 실제 원문에서 나온 구체 항목에 우선권을 준다.
         facets = [
-            a.request_quote for a in plan.atoms
+            a.request_quote
+            for a in plan.atoms
             if a.subquestion_id == sub.id and a.kind == "facet" and a.request_quote in active
         ]
         missing_facets = [facet for facet in facets if _missing_terms(facet, own)]
@@ -105,9 +113,7 @@ def refocus(
         # 원문 순서를 유지한다. 키워드는 실제 원문에서 추출한 것만 사용.
         missing_words = sorted(missing, key=lambda term: (active.casefold().find(term), term))
         prefix = "" if subject == "general" else subject
-        fresh = [
-            f"{prefix} {facet}" for facet in [*missing_facets, *facets]
-        ]
+        fresh = [f"{prefix} {facet}" for facet in [*missing_facets, *facets]]
         if missing_words:
             fresh.append(f"{prefix} {' '.join(missing_words)}")
         fresh.extend([active, topics.expansion(active), f"{prefix} {active}"])
@@ -121,7 +127,10 @@ def refocus(
                 continue
             (fallback if q in old else queries).append(q)
         selected.append(sub.model_copy(update={"queries": [*queries, *fallback][:3]}, deep=True))
-    return plan.model_copy(update={
-        "subquestions": selected,
-        "queries": list(dict.fromkeys(q for sub in selected for q in sub.queries)),
-    }, deep=True)
+    return plan.model_copy(
+        update={
+            "subquestions": selected,
+            "queries": list(dict.fromkeys(q for sub in selected for q in sub.queries)),
+        },
+        deep=True,
+    )

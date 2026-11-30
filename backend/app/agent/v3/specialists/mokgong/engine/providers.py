@@ -3,6 +3,7 @@
 비밀값·질문·응답 원문을 사용량 로그에 남기지 않는다. SDK 재시도는
 공통 경계에서 최대 1회이므로 실제 HTTP 횟수는 상한만 기록한다.
 """
+
 from __future__ import annotations
 
 import math

@@ -3,6 +3,7 @@
 All tags are only lexical navigation aids over the already eligible source packet.
 No new technical claim, source, condition, or approval is synthesized here.
 """
+
 from __future__ import annotations
 
 import json
@@ -53,28 +54,45 @@ def coverage_hints(payload):
     plan = payload.get("plan", {})
     atoms = plan.get("atoms", [])
     rows = payload.get("evidence", [])
-    allowed = {r["requirement_id"]: set(r["allowed_evidence_ids"])
-               for r in payload.get("requirements", [])}
+    allowed = {
+        r["requirement_id"]: set(r["allowed_evidence_ids"]) for r in payload.get("requirements", [])
+    }
     result = []
     for sub in plan.get("subquestions", []):
         sid = sub["id"]
         quote = sub.get("request_quote", "")
-        wanted = tuple(dict.fromkeys([
-            *_INTENT.get(sub.get("intent"), ()), *dimensions(quote),
-        ]))
-        owned = [r for r in rows if r["evidence_id"] in allowed.get(sid, set())
-                 and sid in r.get("subquestion_ids", [])]
+        wanted = tuple(
+            dict.fromkeys(
+                [
+                    *_INTENT.get(sub.get("intent"), ()),
+                    *dimensions(quote),
+                ]
+            )
+        )
+        owned = [
+            r
+            for r in rows
+            if r["evidence_id"] in allowed.get(sid, set()) and sid in r.get("subquestion_ids", [])
+        ]
         tags = [(r["evidence_id"], set(dimensions(r["technical_body"]))) for r in owned]
-        facets = [a["request_quote"] for a in atoms
-                  if a.get("subquestion_id") == sid and a.get("kind") == "facet"]
-        result.append({
-            "requirement_id": sid,
-            "literal_facets": facets,
-            "dimension_candidates": [
-                {"dimension": dim, "candidate_ids": [eid for eid, hints in tags if dim in hints]}
-                for dim in wanted
-            ],
-        })
+        facets = [
+            a["request_quote"]
+            for a in atoms
+            if a.get("subquestion_id") == sid and a.get("kind") == "facet"
+        ]
+        result.append(
+            {
+                "requirement_id": sid,
+                "literal_facets": facets,
+                "dimension_candidates": [
+                    {
+                        "dimension": dim,
+                        "candidate_ids": [eid for eid, hints in tags if dim in hints],
+                    }
+                    for dim in wanted
+                ],
+            }
+        )
     return result
 
 

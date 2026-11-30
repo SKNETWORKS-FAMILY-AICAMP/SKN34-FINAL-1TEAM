@@ -1,4 +1,5 @@
 """R24 opt-in: 실제 요청 절의 적격성을 재검사하고 서로 다른 정보 관점을 검색한다."""
+
 from __future__ import annotations
 
 import asyncio
@@ -11,7 +12,7 @@ from app.knowledge import bm25
 from .. import topics
 from . import evidence as ev
 from . import generation, question_plan, r17_retrieval, r22_retrieval, validation
-from .schemas import EvidenceMatch, QuestionPlan, SearchResult, Subquestion
+from .schemas import QuestionPlan, SearchResult, Subquestion
 from .state import family
 
 POOL_LIMIT = r22_retrieval.POOL_LIMIT
@@ -64,36 +65,127 @@ _RESTRICT = re.compile(
 )
 _AMBIGUOUS = re.compile(r"예를\s*들|가령|만약|가정|아마|같(?:아|아요|은데|습니다)|모르|일지도")
 _EXCLUSIVE = re.compile(r"(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9]{2,20})만(?=\s|[.!?。？,;]|$)")
-_ALTERNATE_SCOPE = re.compile(r"함께\s*(?:교체|시공|철거|설치)|까지\s*(?:교체|시공|철거|설치)|"
-                              r"전체\s*(?:교체|시공|철거|설치)")
+_ALTERNATE_SCOPE = re.compile(
+    r"함께\s*(?:교체|시공|철거|설치)|까지\s*(?:교체|시공|철거|설치)|"
+    r"전체\s*(?:교체|시공|철거|설치)"
+)
 _FINANCIAL_BODY = re.compile(r"견적|비용|단가|가격|공사비|품셈|인건비|자재비|계상")
 _DOCUMENT_REQUEST = re.compile(r"서류|증빙|인정서|성적서|인증서|증명서")
-_DOCUMENT_BODY = re.compile(r"품질관리서|인정서|성적서|인정(?:받은)?\s*내용|"
-                            r"서류|증빙|인증|납품확인|설계도서|작업설명서|품질인정")
+_DOCUMENT_BODY = re.compile(
+    r"품질관리서|인정서|성적서|인정(?:받은)?\s*내용|"
+    r"서류|증빙|인증|납품확인|설계도서|작업설명서|품질인정"
+)
 # 검색 관점은 기존 원문 범위 내에서만 사용할 어휘이다. 역할 검색어는
 # eligibility 검사에 공급하지 않고 의미 검증의 근거로 사용하지 않는다.
 _PERSPECTIVES = (
-    ("mechanism", r"방식|구조|원리|레일|개폐|작동|차이|장단점", "방식 구조 원리 작동 차이", {"choose", "meaning", "method"}),
-    ("dimensions", r"실측|치수|폭|너비|높이|두께|길이|깊이|규격", "실측 치수 폭 높이 두께 규격", {"prep", "choose", "method"}),
-    ("clearance", r"여유|간섭|이격|간격|개폐\s*공간|통로|틈", "여유 간섭 이격 간격 개폐 공간", {"prep", "choose", "method"}),
-    ("finish_clearance", r"(?:바닥|마감|하부|아래|접합|이음|틀).{0,24}(?:여유|간섭|틈|이격)|(?:여유|간섭|틈|이격).{0,24}(?:바닥|마감|하부|아래|접합|이음|틀)", "바닥 마감 하부 접합 여유 간섭", {"prep", "method"}),
-    ("specification", r"제품\s*(?:규격|사양|선택)|기구\s*(?:규격|사양)|부품\s*(?:규격|사양)|호환", "제품 기구 규격 사양 호환", {"prep", "choose", "method", "material"}),
-    ("material_selection", r"재질|재료|소재|자재|목재|함수율|변형|손상|오염", "재질 재료 소재 자재 목재 함수율 젖음 오염 변형 손상", {"material", "choose"}),
-    ("components", r"철물|경첩|손잡이|부품|레일|부속|배관|배선", "철물 부품 부속 배관 배선", {"prep", "choose", "method", "material"}),
-    ("placement", r"위치|배치|동선|경로|방향", "위치 배치 설치 방향 경로", {"prep", "choose", "method", "order"}),
-    ("support", r"지지|고정|하중|보강|바탕|골조", "지지 고정 하중 보강 구조", {"prep", "method", "safety"}),
-    ("condition", r"변형|휨|흔들|손상|균열|수직|수평|상태|적용\s*조건", "변형 손상 상태 적용 조건", {"prep", "choose", "defect"}),
-    ("sequence", r"먼저|이전|이후|한\s*뒤|하기\s*전|마감\s*전|은폐\s*전|협의|순서", "공정 순서 먼저 협의 마감 전", {"prep", "order", "method", "defect"}),
-    ("cause", r"원인|때문|관련|영향|열교|누수|침투|온도|습도|재발", "원인 관련 물리 상태 온도 습도", {"defect", "method"}),
-    ("diagnostic", r"조사|진단|계측|측정|육안|점검|검사|기록|확인\s*항목", "조사 점검 계측 확인 항목", {"defect", "prep", "safety"}),
-    ("remedy", r"보수|건조|수리|교체|복구|환기|원인\s*제거", "원인 보수 건조 수리 재발", {"defect", "method"}),
-    ("documents", r"품질관리서|인정서|성적서|인정(?:받은)?\s*내용|서류|증빙|인증|납품확인|도면|설계도서|작업설명서", "증빙 서류 인정 내용 설계도서", {"legal", "safety"}),
-    ("scope", r"공사\s*범위|작업\s*범위|시공\s*범위|포함|별도|추가\s*작업|제외|구성", "공사 범위 포함 별도 추가 작업", {"price"}),
+    (
+        "mechanism",
+        r"방식|구조|원리|레일|개폐|작동|차이|장단점",
+        "방식 구조 원리 작동 차이",
+        {"choose", "meaning", "method"},
+    ),
+    (
+        "dimensions",
+        r"실측|치수|폭|너비|높이|두께|길이|깊이|규격",
+        "실측 치수 폭 높이 두께 규격",
+        {"prep", "choose", "method"},
+    ),
+    (
+        "clearance",
+        r"여유|간섭|이격|간격|개폐\s*공간|통로|틈",
+        "여유 간섭 이격 간격 개폐 공간",
+        {"prep", "choose", "method"},
+    ),
+    (
+        "finish_clearance",
+        r"(?:바닥|마감|하부|아래|접합|이음|틀).{0,24}(?:여유|간섭|틈|이격)|(?:여유|간섭|틈|이격).{0,24}(?:바닥|마감|하부|아래|접합|이음|틀)",
+        "바닥 마감 하부 접합 여유 간섭",
+        {"prep", "method"},
+    ),
+    (
+        "specification",
+        r"제품\s*(?:규격|사양|선택)|기구\s*(?:규격|사양)|부품\s*(?:규격|사양)|호환",
+        "제품 기구 규격 사양 호환",
+        {"prep", "choose", "method", "material"},
+    ),
+    (
+        "material_selection",
+        r"재질|재료|소재|자재|목재|함수율|변형|손상|오염",
+        "재질 재료 소재 자재 목재 함수율 젖음 오염 변형 손상",
+        {"material", "choose"},
+    ),
+    (
+        "components",
+        r"철물|경첩|손잡이|부품|레일|부속|배관|배선",
+        "철물 부품 부속 배관 배선",
+        {"prep", "choose", "method", "material"},
+    ),
+    (
+        "placement",
+        r"위치|배치|동선|경로|방향",
+        "위치 배치 설치 방향 경로",
+        {"prep", "choose", "method", "order"},
+    ),
+    (
+        "support",
+        r"지지|고정|하중|보강|바탕|골조",
+        "지지 고정 하중 보강 구조",
+        {"prep", "method", "safety"},
+    ),
+    (
+        "condition",
+        r"변형|휨|흔들|손상|균열|수직|수평|상태|적용\s*조건",
+        "변형 손상 상태 적용 조건",
+        {"prep", "choose", "defect"},
+    ),
+    (
+        "sequence",
+        r"먼저|이전|이후|한\s*뒤|하기\s*전|마감\s*전|은폐\s*전|협의|순서",
+        "공정 순서 먼저 협의 마감 전",
+        {"prep", "order", "method", "defect"},
+    ),
+    (
+        "cause",
+        r"원인|때문|관련|영향|열교|누수|침투|온도|습도|재발",
+        "원인 관련 물리 상태 온도 습도",
+        {"defect", "method"},
+    ),
+    (
+        "diagnostic",
+        r"조사|진단|계측|측정|육안|점검|검사|기록|확인\s*항목",
+        "조사 점검 계측 확인 항목",
+        {"defect", "prep", "safety"},
+    ),
+    (
+        "remedy",
+        r"보수|건조|수리|교체|복구|환기|원인\s*제거",
+        "원인 보수 건조 수리 재발",
+        {"defect", "method"},
+    ),
+    (
+        "documents",
+        r"품질관리서|인정서|성적서|인정(?:받은)?\s*내용|서류|증빙|인증|납품확인|도면|설계도서|작업설명서",
+        "증빙 서류 인정 내용 설계도서",
+        {"legal", "safety"},
+    ),
+    (
+        "scope",
+        r"공사\s*범위|작업\s*범위|시공\s*범위|포함|별도|추가\s*작업|제외|구성",
+        "공사 범위 포함 별도 추가 작업",
+        {"price"},
+    ),
     ("cost", r"인건비|자재비|단가|가격|금액|공사비|견적", "인건비 자재비 단가 견적", {"price"}),
-    ("limit", r"단정|보장|확정|금지|위험|안전|예외|적용\s*범위", "제한 적용 범위 안전 예외", {"safety", "legal", "defect", "price"}),
+    (
+        "limit",
+        r"단정|보장|확정|금지|위험|안전|예외|적용\s*범위",
+        "제한 적용 범위 안전 예외",
+        {"safety", "legal", "defect", "price"},
+    ),
 )
-_PERSPECTIVES = tuple((name, re.compile(pattern), words, frozenset(intents))
-                      for name, pattern, words, intents in _PERSPECTIVES)
+_PERSPECTIVES = tuple(
+    (name, re.compile(pattern), words, frozenset(intents))
+    for name, pattern, words, intents in _PERSPECTIVES
+)
 _LANE_HITS = 8
 _LANE_LIMIT = 12
 
@@ -131,11 +223,7 @@ def _card_product_scope_conflict(record, view):
 
     requested = ev.subject_set(view.scope.sub, view.scope.plan) - topics.CONTEXT_TOPICS
     requested -= view.scope.excluded_topics
-    negated = {
-        topic
-        for clause in view.scope.negated_clauses
-        for topic in topics.topics(clause)
-    }
+    negated = {topic for clause in view.scope.negated_clauses for topic in topics.topics(clause)}
     # 요청 절에 명시적으로 부정된 대상은 R14 주제 추정과 무관하게 제외한다.
     requested -= negated
     requested -= _PRODUCT_NEUTRAL_TARGETS
@@ -197,10 +285,12 @@ def _wood_baseboard_material_record(record, view):
 def _wood_baseboard_material_policy_scope(scope):
     """기존 정책에 전달할 검색어만 정규화하며 원래 질문·조건은 보존한다."""
     policy_sub = scope.sub.model_copy(
-        update={"text": f"{scope.sub.text} 목재 자재 점검"}, deep=True,
+        update={"text": f"{scope.sub.text} 목재 자재 점검"},
+        deep=True,
     )
     policy_plan = scope.plan.model_copy(
-        update={"subquestions": [policy_sub]}, deep=True,
+        update={"subquestions": [policy_sub]},
+        deep=True,
     )
     return replace(scope, sub=policy_sub, plan=policy_plan)
 
@@ -216,7 +306,11 @@ def _projection(plan, sub, original):
     quote = getattr(sub, "request_quote", "")
     current = plan.requested_scope
     # 다른 활성 요구/취소/공통 조건의 귀속이 애매한 경우 기존 정책 유지.
-    if quote.strip() != current.strip() or _RESTRICT.search(current) or ev._CANCEL_ACTION.search(current):
+    if (
+        quote.strip() != current.strip()
+        or _RESTRICT.search(current)
+        or ev._CANCEL_ACTION.search(current)
+    ):
         return None
     if ev._NEGATED_SCOPE.search(current) or _AMBIGUOUS.search(current):
         return None
@@ -226,8 +320,7 @@ def _projection(plan, sub, original):
     active = clauses[-1]
     context = clauses[:-1]
     if not _REQUEST.search(active) or any(
-        _REQUEST.search(x) or not _STATEMENT.search(x) or ev._qualified(x)
-        for x in context
+        _REQUEST.search(x) or not _STATEMENT.search(x) or ev._qualified(x) for x in context
     ):
         return None
     if current.count(active) != 1 or ev._anchor_context(current, active) is None:
@@ -253,10 +346,15 @@ def _projection(plan, sub, original):
                     antecedents.append(parts[0])
         if len(antecedents) != 1:
             return None
-        atoms = [a.request_quote for a in getattr(plan, "atoms", ())
-                 if a.subquestion_id == sub.id and a.kind == "facet"
-                 and a.request_quote and quote.count(a.request_quote) == 1
-                 and _families(a.request_quote) == {target}]
+        atoms = [
+            a.request_quote
+            for a in getattr(plan, "atoms", ())
+            if a.subquestion_id == sub.id
+            and a.kind == "facet"
+            and a.request_quote
+            and quote.count(a.request_quote) == 1
+            and _families(a.request_quote) == {target}
+        ]
         if not any(a in antecedents[0] for a in atoms) or not any(a in active for a in atoms):
             return None
     elif intent in {"defect", "choose", "prep", "method"} and _METHOD_QUESTION.search(active):
@@ -266,32 +364,51 @@ def _projection(plan, sub, original):
         # 독립 요청으로 이미 분리된 경우는 기존 정책을 그대로 사용.
         return None
 
-    subject = (sub.subject if getattr(plan, "question_frame_projection", False)
-               or sub.subject in active_topics else active_topics[0])
-    projected = sub.model_copy(update={
-        "text": active, "request_quote": active, "subject": subject,
-        "intent": intent, "queries": [],
-    }, deep=True)
+    subject = (
+        sub.subject
+        if getattr(plan, "question_frame_projection", False) or sub.subject in active_topics
+        else active_topics[0]
+    )
+    projected = sub.model_copy(
+        update={
+            "text": active,
+            "request_quote": active,
+            "subject": subject,
+            "intent": intent,
+            "queries": [],
+        },
+        deep=True,
+    )
     # 원문 전반의 위험은 요청 절의 목표를 바꾸더라도 해제할 수 없다.
     flags = set(plan.risk_flags) | set(original.plan.risk_flags)
     if ev.risk_for(original.sub, original.plan):
         flags.add("unassigned_scope_risk")
-    view = plan.model_copy(update={
-        "subquestions": [projected], "risk_flags": sorted(flags),
-        "queries": [],
-    }, deep=True)
+    view = plan.model_copy(
+        update={
+            "subquestions": [projected],
+            "risk_flags": sorted(flags),
+            "queries": [],
+        },
+        deep=True,
+    )
     scope = question_plan.requirement_scope(projected, view)
-    if (scope is None or not set(original.negated_clauses) <= set(scope.negated_clauses)
-            or not original.excluded_topics <= scope.excluded_topics
-            or not flags <= set(scope.plan.risk_flags)
-            or any(x not in scope.restrictions for x in context)):
+    if (
+        scope is None
+        or not set(original.negated_clauses) <= set(scope.negated_clauses)
+        or not original.excluded_topics <= scope.excluded_topics
+        or not flags <= set(scope.plan.risk_flags)
+        or any(x not in scope.restrictions for x in context)
+    ):
         return None
     return ScopeView(view, projected, scope, True)
 
 
 def scope_views(plan, sub):
     """검증된 원래 요구 및 최대 한 개의 좁은 요청 절."""
-    if not getattr(plan, "requirement_mode", False) or sum(s.id == sub.id for s in plan.subquestions) != 1:
+    if (
+        not getattr(plan, "requirement_mode", False)
+        or sum(s.id == sub.id for s in plan.subquestions) != 1
+    ):
         return ()
     actual = next(s for s in plan.subquestions if s.id == sub.id)
     if actual != sub:
@@ -308,9 +425,8 @@ def _support(record, views, *, allow_projection=True):
     if not views:
         return None, None
     original = views[0]
-    if (
-        _card_product_scope_conflict(record, original)
-        or _door_core_source_scope_conflict(record, original)
+    if _card_product_scope_conflict(record, original) or _door_core_source_scope_conflict(
+        record, original
     ):
         return None, None
     material_target = _wood_baseboard_material_target(record, original)
@@ -320,8 +436,7 @@ def _support(record, views, *, allow_projection=True):
         # 원래 verified_storage 범위로 되돌아가 우회 검색하지 않는다.
         return None, None
     scope = (
-        _wood_baseboard_material_policy_scope(original.scope)
-        if material_target else original.scope
+        _wood_baseboard_material_policy_scope(original.scope) if material_target else original.scope
     )
     support = question_plan.support_for(scoped_record, original.sub, original.plan, scope)
     if support in _ALLOWED:
@@ -329,17 +444,25 @@ def _support(record, views, *, allow_projection=True):
     # 배경/공식 증분/원문/권리·출처 실패를 승격하지 않는다.
     if support is not None or not allow_projection or len(views) != 2:
         return None, None
-    if (record.original is not None or not record.card_id or not record.citations
-            or record.evidence.source_type != "reviewed_claim"
-            or not validation._usable_evidence(record.evidence)):
+    if (
+        record.original is not None
+        or not record.card_id
+        or not record.citations
+        or record.evidence.source_type != "reviewed_claim"
+        or not validation._usable_evidence(record.evidence)
+    ):
         return None, None
     projected = views[1]
     # 기존 대상/의도 게이트에서 탈락한 경우만 검토한다.
     original_scope = original.scope
-    topic_mismatch = (not ev._topic_fit(record, original.sub, original.plan)
-                      or not ev._topic_fit(record, original_scope.sub, original_scope.plan))
-    old_goals = ({original.sub.intent} if getattr(original.plan, "question_frame_projection", False)
-                 else ev.goal_set(original_scope.sub))
+    topic_mismatch = not ev._topic_fit(record, original.sub, original.plan) or not ev._topic_fit(
+        record, original_scope.sub, original_scope.plan
+    )
+    old_goals = (
+        {original.sub.intent}
+        if getattr(original.plan, "question_frame_projection", False)
+        else ev.goal_set(original_scope.sub)
+    )
     goal_mismatch = bool(old_goals and not old_goals & record.intents)
     if not (topic_mismatch or goal_mismatch):
         return None, None
@@ -374,14 +497,18 @@ def support_for(kb, plan, sub, evidence_id):
     record = kb.records.get(evidence_id)
     if record is None:
         return None
-    return _support(record, scope_views(masked, found),
-                    allow_projection=evidence_id in kb.base.records)[0]
+    return _support(
+        record, scope_views(masked, found), allow_projection=evidence_id in kb.base.records
+    )[0]
 
 
 def eligible_matches(kb, plan, batch):
     """원본 identity와 요청별 exact policy를 실제 관측 후보마다 재검사."""
     canonical, issues = validation.canonical_matches(
-        SearchResult(matches=list(batch), mode="r24"), kb, plan, max(1, len(batch)),
+        SearchResult(matches=list(batch), mode="r24"),
+        kb,
+        plan,
+        max(1, len(batch)),
     )
     masked = generation.search_plan(plan)
     views = {s.id: scope_views(masked, s) for s in masked.subquestions}
@@ -394,8 +521,9 @@ def eligible_matches(kb, plan, batch):
             continue
         owners, supports = [], []
         for sid in match.subquestion_ids:
-            actual, _ = _support(record, views.get(sid, ()),
-                                 allow_projection=eid in kb.base.records)
+            actual, _ = _support(
+                record, views.get(sid, ()), allow_projection=eid in kb.base.records
+            )
             if actual not in _ALLOWED:
                 issues.append("r24_policy_ineligible")
                 continue
@@ -403,7 +531,9 @@ def eligible_matches(kb, plan, batch):
             supports.append(actual)
         if owners:
             support = "conditional" if "conditional" in [match.support, *supports] else "direct"
-            out.append(match.model_copy(update={"subquestion_ids": owners, "support": support}, deep=True))
+            out.append(
+                match.model_copy(update={"subquestion_ids": owners, "support": support}, deep=True)
+            )
     return out, list(dict.fromkeys(issues))
 
 
@@ -416,6 +546,7 @@ def _wanted_roles(views):
         text = view.scope.sub.text
         if getattr(view.plan, "question_frame_projection", False):
             from .question_plan import action_text
+
             text = action_text(text)
         for name, pattern, words, intents in _PERSPECTIVES:
             if view.sub.intent in intents or pattern.search(text):
@@ -438,27 +569,41 @@ def _comparison_targets(plan, sub):
     """Use literal alternatives of a neutral, validated comparison owner."""
     if (
         not getattr(plan, "question_frame_projection", False)
-        or sub.intent != "meaning" or plan.decision_impact != "general"
-        or plan.risk_flags or plan.explicit_conditions or plan.unknown_conditions
+        or sub.intent != "meaning"
+        or plan.decision_impact != "general"
+        or plan.risk_flags
+        or plan.explicit_conditions
+        or plan.unknown_conditions
         or sub not in plan.subquestions
-        or sub.text != sub.request_quote or not _COMPARE.search(sub.request_quote)
-        or _RESTRICT.search(sub.request_quote) or _AMBIGUOUS.search(sub.request_quote)
+        or sub.text != sub.request_quote
+        or not _COMPARE.search(sub.request_quote)
+        or _RESTRICT.search(sub.request_quote)
+        or _AMBIGUOUS.search(sub.request_quote)
         or ev._NEGATED_SCOPE.search(sub.request_quote)
     ):
         return ()
     owner_atoms = [a for a in plan.atoms if a.subquestion_id == sub.id]
-    roots = [a for a in owner_atoms if a.kind == "request" and a.relation == "compares"
-             and a.request_quote == sub.request_quote]
+    roots = [
+        a
+        for a in owner_atoms
+        if a.kind == "request" and a.relation == "compares" and a.request_quote == sub.request_quote
+    ]
     if len(roots) != 1:
         return ()
     root = roots[0]
-    targets = tuple(dict.fromkeys(
-        a.request_quote for a in owner_atoms
-        if a.kind == "facet" and a.role == "comparison_alternative"
-        and a.relation == "alternative_of" and a.id in root.related_atom_ids
-        and root.id in a.related_atom_ids and a.request_quote
-        and sub.request_quote.count(a.request_quote) == 1
-    ))
+    targets = tuple(
+        dict.fromkeys(
+            a.request_quote
+            for a in owner_atoms
+            if a.kind == "facet"
+            and a.role == "comparison_alternative"
+            and a.relation == "alternative_of"
+            and a.id in root.related_atom_ids
+            and root.id in a.related_atom_ids
+            and a.request_quote
+            and sub.request_quote.count(a.request_quote) == 1
+        )
+    )
     return targets if len(targets) >= 2 else ()
 
 
@@ -469,7 +614,8 @@ def _comparison_definition_hits(targets, body):
         # A mention inside a different component's example is not coverage.
         # Copula/role grammar is a ranking signal only; review decides entailment.
         pattern = (
-            r"(?:^|[.!?。！？\n])\s*" + re.escape(target)
+            r"(?:^|[.!?。！？\n])\s*"
+            + re.escape(target)
             + r"\s*(?:은|는|이|가)\s*[^.!?。！？\n,]{2,180}?"
             + r"(?:이에요|예요|입니다|이다|이고|이며|(?:역할|기능)\s*(?:을|를))"
         )
@@ -493,38 +639,40 @@ def _quality(kb, plan, sub, match, views):
     actual = _families(body)
     literal = r17_retrieval._signal(base, views[0].scope.sub.text, body)
     roles = _perspectives(views, body)
-    wood_baseboard_material = (
-        _wood_baseboard_material_record(record, views[0]) is not record
-    )
-    related = not target or bool(target & actual) or literal >= .15 or wood_baseboard_material
+    wood_baseboard_material = _wood_baseboard_material_record(record, views[0]) is not record
+    related = not target or bool(target & actual) or literal >= 0.15 or wood_baseboard_material
     if not related:
         roles = frozenset()
-        q *= .78
+        q *= 0.78
     # 본문에 나타나는 주제/행위와 검토된 카드의 상담 목적을 함께
     # 사용한다. 다른 목적의 부수적인 일치어가 직접 요청을 앞서지 않는다.
     if sub.intent in record.intents and related:
-        q += .10
-    if sub.intent != "price" and not _FINANCIAL_BODY.search(views[0].scope.sub.text) and _FINANCIAL_BODY.search(body):
-        q *= .68
+        q += 0.10
+    if (
+        sub.intent != "price"
+        and not _FINANCIAL_BODY.search(views[0].scope.sub.text)
+        and _FINANCIAL_BODY.search(body)
+    ):
+        q *= 0.68
     if _DOCUMENT_REQUEST.search(views[0].scope.sub.text):
         if _DOCUMENT_BODY.search(body):
-            q += .27
+            q += 0.27
         else:
-            q *= .72
+            q *= 0.72
     # 명시된 작업 대상만 유지하는 경우 전체 교체 등 다른 범위의 근거는
     # 우선하지 않는다. 적용 가능 여부 자체는 기존 policy에서만 판정.
     exclusive = [m.group(1) for m in _EXCLUSIVE.finditer(views[0].scope.sub.text)]
     if exclusive and _ALTERNATE_SCOPE.search(body):
-        q *= .58
+        q *= 0.58
     if exclusive:
         # 실제 색인에 검토된 카드의 검색 문맥은 범위 정합성의 힌트로만
         # 사용하며, 원문 없는 주장을 허용하는 근거가 될 수 없다.
         if any(re.search(re.escape(x) + r"\s*만", body) for x in exclusive):
-            q += .17
+            q += 0.17
         elif any(re.search(re.escape(x) + r"\s*만", record.search_text) for x in exclusive):
-            q += .15
+            q += 0.15
         else:
-            q *= .86
+            q *= 0.86
     return round(q, 12), hits, roles
 
 
@@ -547,18 +695,28 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
                 positions[sid][eid] = min(pos, positions[sid].get(eid, pos))
             if eid in pool:
                 old = pool[eid]
-                match = old.model_copy(update={
-                    "subquestion_ids": list(dict.fromkeys([*old.subquestion_ids, *match.subquestion_ids])),
-                    "support": "conditional" if "conditional" in {old.support, match.support} else "direct",
-                    "score": max(old.score, match.score),
-                }, deep=True)
+                match = old.model_copy(
+                    update={
+                        "subquestion_ids": list(
+                            dict.fromkeys([*old.subquestion_ids, *match.subquestion_ids])
+                        ),
+                        "support": "conditional"
+                        if "conditional" in {old.support, match.support}
+                        else "direct",
+                        "score": max(old.score, match.score),
+                    },
+                    deep=True,
+                )
             pool[eid] = match
     if not pool:
         return [], list(dict.fromkeys(issues))
     records = {eid: kb.records[eid] for eid in pool}
     duplicate = {eid: record.duplicate_group or eid for eid, record in records.items()}
     cards = {eid: record.card_id or pool[eid].evidence.doc_id for eid, record in records.items()}
-    grams = {eid: r17_retrieval._grams(validation.evidence_text(match.evidence)) for eid, match in pool.items()}
+    grams = {
+        eid: r17_retrieval._grams(validation.evidence_text(match.evidence))
+        for eid, match in pool.items()
+    }
     by_sid, features, definition_hits = {}, {}, {}
     for sub in plan.subquestions:
         views = scope_views(plan, sub)
@@ -569,9 +727,10 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
         by_sid[sid] = [eid for eid, match in pool.items() if sid in match.subquestion_ids]
         for eid in by_sid[sid]:
             q, hits, roles = _quality(kb, plan, sub, pool[eid], views)
-            features[sid, eid] = (round(q + .035 / (1 + positions[sid][eid] / 5), 12), hits, roles)
+            features[sid, eid] = (round(q + 0.035 / (1 + positions[sid][eid] / 5), 12), hits, roles)
             definition_hits[sid, eid] = _comparison_definition_hits(
-                comparison_targets, validation.evidence_text(pool[eid].evidence),
+                comparison_targets,
+                validation.evidence_text(pool[eid].evidence),
             )
     selected = {}
     occupied = set()
@@ -580,36 +739,46 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
     covered_definitions = defaultdict(set)
 
     def pick(sid):
-        choices = [eid for eid in by_sid[sid] if eid not in selected and duplicate[eid] not in occupied]
+        choices = [
+            eid for eid in by_sid[sid] if eid not in selected and duplicate[eid] not in occupied
+        ]
         if not choices:
             return False
         best = max(features[sid, e][0] for e in choices)
 
         def priority(eid):
             q, hits, roles = features[sid, eid]
-            if q < best * .58:
+            if q < best * 0.58:
                 return q, eid
             new_roles = roles - covered_roles[sid]
             new_hits = hits - covered[sid]
-            gain = .075 * len(new_roles) + .045 * len(new_hits)
-            novelty = max((len(grams[eid] & old) / max(1, len(grams[eid] | old))
-                           for old in chosen_grams[sid]), default=0.0)
+            gain = 0.075 * len(new_roles) + 0.045 * len(new_hits)
+            novelty = max(
+                (
+                    len(grams[eid] & old) / max(1, len(grams[eid] | old))
+                    for old in chosen_grams[sid]
+                ),
+                default=0.0,
+            )
             # 신규 관점이 있는 같은 카드 문장은 보존하되 반복은 낮춘다.
-            bonus = .025 if cards[eid] not in card_counts[sid] else 0
-            score = q + min(.32, gain) + bonus - .13 * novelty
+            bonus = 0.025 if cards[eid] not in card_counts[sid] else 0
+            score = q + min(0.32, gain) + bonus - 0.13 * novelty
             return round(score, 12), eid
 
         # Keep a direct explanatory contribution for each actually compared
         # alternative before filling the remaining pool with generic relevance.
         # All choices have already passed the original canonical eligibility.
         definition_choices = [
-            eid for eid in choices
-            if definition_hits[sid, eid] - covered_definitions[sid]
+            eid for eid in choices if definition_hits[sid, eid] - covered_definitions[sid]
         ]
         if definition_choices:
-            eid = max(definition_choices, key=lambda e: (
-                len(definition_hits[sid, e] - covered_definitions[sid]), priority(e),
-            ))
+            eid = max(
+                definition_choices,
+                key=lambda e: (
+                    len(definition_hits[sid, e] - covered_definitions[sid]),
+                    priority(e),
+                ),
+            )
         else:
             eid = max(choices, key=priority)
         selected[eid] = pool[eid]
@@ -637,8 +806,10 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
             break
     # canonical identity 검사에서 순서가 뒤집히지 않도록 실제 정렬 결과를
     # 단조로운 ordinal score로 기록. 의미/확률 점수는 아니다.
-    ranked = [m.model_copy(update={"score": float(len(selected) - i)}, deep=True)
-              for i, m in enumerate(selected.values())]
+    ranked = [
+        m.model_copy(update={"score": float(len(selected) - i)}, deep=True)
+        for i, m in enumerate(selected.values())
+    ]
     return ranked, list(dict.fromkeys(issues))
 
 
@@ -658,7 +829,9 @@ def _lexical_lanes(kb, plan):
                 continue
             qsubjects = ev.subject_set(view.sub, view.plan) - topics.CONTEXT_TOPICS
             qgrams = ev.meaningful_grams(f"{view.sub.subject} {view.sub.text}")
-            if not qsubjects and len(qgrams & ev.meaningful_grams(record.body)) < min(2, len(qgrams)):
+            if not qsubjects and len(qgrams & ev.meaningful_grams(record.body)) < min(
+                2, len(qgrams)
+            ):
                 continue
             allowed[eid] = support
             if (
@@ -686,24 +859,33 @@ def _lexical_lanes(kb, plan):
         queries = list(dict.fromkeys(r17_retrieval._clean(q) for q in queries if q))[:_LANE_LIMIT]
         scores = defaultdict(float)
         for i, query in enumerate(queries):
-            found = bm25._bm25(base.lexical, query, n=_LANE_HITS,
-                               only=lambda item: item.chunk.ref in allowed)
+            found = bm25._bm25(
+                base.lexical,
+                query,
+                n=_LANE_HITS,
+                only=lambda item, allowed=allowed: item.chunk.ref in allowed,
+            )
             for rank, item in enumerate(found, 1):
-                scores[item.chunk.ref] += (1.0 if i < len(views) else .55) / (60 + rank)
-        out.extend(ev.match_for(base.records[eid], allowed[eid], [sub.id], score)
-                   for eid, score in sorted(scores.items(), key=lambda x: (-x[1], x[0])))
+                scores[item.chunk.ref] += (1.0 if i < len(views) else 0.55) / (60 + rank)
+        out.extend(
+            ev.match_for(base.records[eid], allowed[eid], [sub.id], score)
+            for eid, score in sorted(scores.items(), key=lambda x: (-x[1], x[0]))
+        )
     return out
 
 
 class R24Search:
     """기록기 안에서 R22 검색 한 번 및 추가 로컬 관점 검색을 결합."""
+
     def __init__(self, base_search):
         self.base_search = base_search
 
     async def search(self, kb, plan, *, mode, limit):
         if not 1 <= limit <= POOL_LIMIT:
             raise ValueError("R24 observation limit")
-        previous = await r22_retrieval.R22Search(self.base_search).search(kb, plan, mode=mode, limit=limit)
+        previous = await r22_retrieval.R22Search(self.base_search).search(
+            kb, plan, mode=mode, limit=limit
+        )
         if mode == "oracle" or not getattr(plan, "requirement_mode", False):
             return previous
         if "query_embedding_failed_bm25_fallback" in previous.warnings:
@@ -711,12 +893,17 @@ class R24Search:
         local = await asyncio.to_thread(_lexical_lanes, kb, plan)
         ranked, issues = rank_candidates(kb, plan, [previous.matches, local], limit)
         covered = {sid for m in ranked for sid in m.subquestion_ids}
-        return previous.model_copy(update={
-            "matches": ranked,
-            "unresolved_subquestions": [s.id for s in plan.subquestions if s.id not in covered],
-            "warnings": list(dict.fromkeys([*previous.warnings, *issues, "r24_scope_perspective_pool"])),
-            "reranker_used": True,
-        }, deep=True)
+        return previous.model_copy(
+            update={
+                "matches": ranked,
+                "unresolved_subquestions": [s.id for s in plan.subquestions if s.id not in covered],
+                "warnings": list(
+                    dict.fromkeys([*previous.warnings, *issues, "r24_scope_perspective_pool"])
+                ),
+                "reranker_used": True,
+            },
+            deep=True,
+        )
 
 
 def gap_targets(kb, plan, ranked, unresolved):
@@ -738,11 +925,12 @@ async def retrieve(run, plan):
         gaps = gap_targets(run.kb, plan, ranked, unresolved)
         if gaps and run.search_left and not run.trace.api_failed:
             run.mode = "bm25"
-            second, _ = await run.search(query_plan(plan, second=True, targets=gaps, matches=ranked))
+            second, _ = await run.search(
+                query_plan(plan, second=True, targets=gaps, matches=ranked)
+            )
             ranked, issues = rank_candidates(run.kb, plan, [first, second], limit)
             run.trace.validation_issues.extend(issues)
             run.trace.warnings.append("r24_lexical_gap_search")
         return ranked
     finally:
         run.mode, run.options = old_mode, old_options
-
