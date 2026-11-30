@@ -105,6 +105,36 @@ def _usable(match: EvidenceMatch) -> bool:
     return validation._usable_evidence(match.evidence)
 
 
+def _unused_direct_evidence_ids(
+    facet_id,
+    requirement_id,
+    source_filter: SourceFilterResult,
+    eligible_by_id: dict[str, EvidenceMatch],
+    used: set[str],
+    selected_by_facet: dict[str, tuple[str, ...]],
+) -> tuple[str, ...]:
+    """Return only new, unused direct sources owned by one unresolved facet."""
+    selected = set(selected_by_facet.get(facet_id, ()))
+    decisions_by_id = {
+        decision.evidence_id: decision
+        for decision in source_filter.decisions
+        if decision.facet_id == facet_id
+    }
+    return tuple(
+        evidence_id
+        for evidence_id in source_filter.eligible_by_facet.get(facet_id, ())
+        if evidence_id in eligible_by_id
+        and evidence_id in decisions_by_id
+        and decisions_by_id[evidence_id].eligible is True
+        and decisions_by_id[evidence_id].support_after == "direct"
+        and evidence_id not in used
+        and evidence_id not in selected
+        and eligible_by_id[evidence_id].support == "direct"
+        and _usable(eligible_by_id[evidence_id])
+        and requirement_id in eligible_by_id[evidence_id].subquestion_ids
+    )
+
+
 def _coverage_maps(plan: R15Plan, rows: list[dict]) -> tuple[dict[str, str], dict[str, str]]:
     by_sid: dict[str, dict] = {}
     duplicates: set[str] = set()
@@ -280,6 +310,7 @@ def prepare_context(
     coverage_rows: list[dict],
     kb,
     source_filter: SourceFilterResult,
+    selected_by_facet: dict[str, tuple[str, ...]],
 ) -> RepairContext:
     """Prepare one repair request, or return an explicit no-call decision.
 
@@ -620,15 +651,13 @@ def prepare_context(
             allowed_by_atom[target.atom_id] = ()
             continue
         facet_id = facet_rows[0].facet_id
-        r27_ids = tuple(source_filter.eligible_by_facet.get(facet_id, ()))
-        allowed_by_atom[target.atom_id] = tuple(
-            eid
-            for eid in r27_ids
-            if eid in eligible_by_id
-            and eid not in used
-            and eligible_by_id[eid].support in {"direct", "conditional"}
-            and _usable(eligible_by_id[eid])
-            and target.requirement_id in eligible_by_id[eid].subquestion_ids
+        allowed_by_atom[target.atom_id] = _unused_direct_evidence_ids(
+            facet_id,
+            target.requirement_id,
+            source_filter,
+            eligible_by_id,
+            used,
+            selected_by_facet,
         )
     active = [t for t in targets if allowed_by_atom.get(t.atom_id)]
     unresolved = [t for t in targets if not allowed_by_atom.get(t.atom_id)]

@@ -907,6 +907,7 @@ async def _attempt_repair(
         coverage_rows,
         run.kb,
         source_filter,
+        selected_by_facet,
     )
     run.trace.warnings.extend(context.issues)
     if not context.should_call:
