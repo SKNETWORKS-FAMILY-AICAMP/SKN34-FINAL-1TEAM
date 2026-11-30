@@ -205,54 +205,24 @@ async def consult(
     """상담 요청을 독립 처리한다. 외부 업무 실행·저장·확정 권한은 없다."""
     start = time.perf_counter()
     options = options or ConsultOptions()
-    if options.strategy == "R26":
-        from .r26_workflow import consult_r26
-
-        return await consult_r26(request, kb=kb, model=model, search=search, options=options)
     if options.strategy == "R27":
         from .r27_workflow import consult_r27
 
         return await consult_r27(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R25":
-        from .r25_workflow import consult_r25
-
-        return await consult_r25(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R24":
-        from .r24_workflow import consult_r24
-
-        return await consult_r24(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R23":
-        from .r23_workflow import consult_r23
-
-        return await consult_r23(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R22":
-        from .r22_workflow import consult_r22
-
-        return await consult_r22(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R21":
-        from .r21_workflow import consult_r21
-
-        return await consult_r21(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R20":
-        from .r20_workflow import consult_r20
-
-        return await consult_r20(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R19":
-        from .r19_workflow import consult_r19
-
-        return await consult_r19(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R18":
-        from .r18_workflow import consult_r18
-
-        return await consult_r18(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R17":
-        from .r17_workflow import consult_r17
-
-        return await consult_r17(request, kb=kb, model=model, search=search, options=options)
-    if options.strategy == "R16":
-        from .r16_workflow import consult_r16
-
-        return await consult_r16(request, kb=kb, model=model, search=search, options=options)
+    if options.strategy in {
+        "R16",
+        "R17",
+        "R18",
+        "R19",
+        "R20",
+        "R21",
+        "R22",
+        "R23",
+        "R24",
+        "R25",
+        "R26",
+    }:
+        raise ValueError("legacy_strategy_disabled")
     trace = Trace(strategy=options.strategy)
     run = _Run(options, trace, model, search, kb, _mode(options.strategy))
     r15 = options.strategy == "R15"
