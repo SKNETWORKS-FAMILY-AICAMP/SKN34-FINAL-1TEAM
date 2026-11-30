@@ -522,15 +522,194 @@ def _r25_guard_rejection_ledger(prepared):
     return row_issues, guard_audits, quarantine_issues
 
 
+def _r26_quarantine_only_empty_draft(prepared) -> bool:
+    """Recognize only an empty R26 draft whose every quarantined proposal is accounted for."""
+    if (
+        not isinstance(prepared, r26_generation.R27PreparedDraft)
+        or prepared.draft is None
+        or prepared.draft.claims
+        or prepared.origins
+        or not isinstance(prepared.effective_raw, r26_generation.R23Draft)
+        or any(decision.proposals for decision in prepared.effective_raw.decisions)
+    ):
+        return False
+    quarantine = [
+        issue
+        for issue in prepared.issues
+        if issue.startswith("r26_facet_allocation_proposal_quarantined:")
+    ]
+    if not quarantine or len(prepared.issues) != len(quarantine):
+        return False
+    if len(quarantine) != len(set(quarantine)):
+        return False
+
+    recorded = set()
+    for issue in quarantine:
+        parts = issue.split(":", 2)
+        if len(parts) != 3:
+            return False
+        _, requirement_id, alias = parts
+        skips = [
+            item
+            for decision in prepared.effective_raw.decisions
+            if decision.requirement_id == requirement_id
+            for item in decision.skipped_sources
+            if item.evidence_id == alias
+            and item.reason == r26_generation.UNALLOCATED_PROPOSAL_SKIP_REASON
+        ]
+        if len(skips) != 1:
+            return False
+        recorded.add((requirement_id, alias))
+    actual = {
+        (decision.requirement_id, item.evidence_id)
+        for decision in prepared.effective_raw.decisions
+        for item in decision.skipped_sources
+        if item.reason == r26_generation.UNALLOCATED_PROPOSAL_SKIP_REASON
+    }
+    return recorded == actual
+
+
 def _r25_guard_only_empty_draft(prepared) -> bool:
-    """Recognize only an empty draft isolated from explicit R25 local-guard rejects."""
+    """Recognize an empty retry draft backed by an exact R25 guard or R26 quarantine ledger."""
     return bool(
         isinstance(prepared, r26_generation.R27PreparedDraft)
         and prepared.draft is not None
         and not prepared.draft.claims
         and not prepared.origins
-        and _r25_guard_rejection_ledger(prepared) is not None
+        and (
+            _r25_guard_rejection_ledger(prepared) is not None
+            or _r26_quarantine_only_empty_draft(prepared)
+        )
     )
+
+
+def _verified_zero_approval_review_bundle(request, plan, state, matches, draft, checked) -> bool:
+    """Verify every bound R26 branch is a complete, safe, zero-positive rejection."""
+    try:
+        branches = r26_review.bound_branches(request, plan, state, matches, draft)
+        checked = r26_review._strict(checked)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return False
+    if not branches or checked is None:
+        return False
+    expected_ids = [branch.branch_id for branch in branches]
+    checked_ids = [branch.branch_id for branch in checked.branches]
+    if (
+        len(expected_ids) != len(set(expected_ids))
+        or len(checked_ids) != len(expected_ids)
+        or set(checked_ids) != set(expected_ids)
+    ):
+        return False
+    by_id = {branch.branch_id: branch for branch in checked.branches}
+    for bound in branches:
+        result = by_id[bound.branch_id]
+        review = result.review
+        indices = [row.claim_index for row in review.reviews]
+        if (
+            len(indices) != len(bound.rows)
+            or len(indices) != len(set(indices))
+            or set(indices) != set(range(len(bound.rows)))
+            or result.approved_claim_indices
+            or any(row.supported and row.applicable and row.safe for row in review.reviews)
+            or not review.safety_complete
+            or not review.combination_safe
+            or any(not row.safe for row in review.reviews)
+            or not 0 < len(result.safety_reason.strip()) <= 1000
+        ):
+            return False
+    return True
+
+
+def _mark_valid_initial_review_rejection_abstention(
+    selection,
+    request,
+    checked,
+    plan,
+    state,
+    matches,
+    draft,
+    resolution,
+    source_filter,
+    trace,
+    *,
+    deferred_requirements=(),
+    state_issues=(),
+) -> bool:
+    """Close only the first R26 review's complete zero-approval rejection."""
+    requirement_ids = [sub.id for sub in plan.subquestions]
+    issues = getattr(selection, "issues", ())
+    accepted = getattr(selection, "accepted", None)
+    branch_issues = list(issues[:-1]) if issues else []
+    if (
+        getattr(selection, "outcome", "") != "rejected"
+        or getattr(selection, "report", None) is not None
+        or getattr(selection, "branch_id", "")
+        or getattr(selection, "draft", None) is None
+        or accepted is None
+        or getattr(accepted, "claims", None)
+        or getattr(accepted, "accepted_indices", None)
+        or getattr(accepted, "missing", None) != set(requirement_ids)
+        or not branch_issues
+        or issues[-1] != "r26_no_certified_branch"
+        or any(
+            not issue.startswith("r26_") or not issue.endswith(":approved_set")
+            for issue in branch_issues
+        )
+        or trace.review_outcome != "rejected"
+        or trace.r27_generation_outcome != "review_required"
+        or trace.api_failed
+        or trace.errors
+        or deferred_requirements
+        or state_issues
+        or not matches
+        or not r27_sources.is_verified_r24_resolution(resolution)
+        or not r27_sources.is_verified_source_filter_result(source_filter)
+        or list(source_filter.matches) != list(matches)
+        or not r15_requirements.validate_relation_graph(plan)
+        or not _verified_zero_approval_review_bundle(request, plan, state, matches, draft, checked)
+        or getattr(state, "pending_question", "")
+        or getattr(state, "unresolved", ())
+        or getattr(state, "relevant_evidence_ids", ())
+        or list(getattr(state, "active_subquestions", ())) != requirement_ids
+    ):
+        return False
+
+    trace.r27_generation_outcome = "no_evidence"
+    return True
+
+
+def _initial_review_disposition(
+    selection,
+    request,
+    checked,
+    plan,
+    state,
+    matches,
+    draft,
+    resolution,
+    source_filter,
+    trace,
+    *,
+    deferred_requirements=(),
+    state_issues=(),
+) -> str:
+    """Decide the initial R26 result before creating any retry candidate."""
+    if _mark_valid_initial_review_rejection_abstention(
+        selection,
+        request,
+        checked,
+        plan,
+        state,
+        matches,
+        draft,
+        resolution,
+        source_filter,
+        trace,
+        deferred_requirements=deferred_requirements,
+        state_issues=state_issues,
+    ):
+        return "no_evidence"
+    return "retry" if getattr(selection, "report", None) is None else "continue"
 
 
 def _reconcile_r25_guard_rejected_allocations(
@@ -1654,7 +1833,28 @@ async def consult_r27(
                                     trace.warnings.append(
                                         "r27_selected_branch:" + (selection.branch_id or "none")
                                     )
-                                    if selection.report is None:
+                                    disposition = _initial_review_disposition(
+                                        selection,
+                                        request,
+                                        checked,
+                                        plan,
+                                        state,
+                                        matches,
+                                        draft,
+                                        resolution,
+                                        source_filter,
+                                        trace,
+                                        deferred_requirements=frame.deferred_requirements,
+                                        state_issues=state_issues,
+                                    )
+                                    if disposition == "no_evidence":
+                                        explicit_abstention = True
+                                        draft, report, accepted = None, None, _empty(plan)
+                                        selected_by_facet = {}
+                                        trace.warnings.append(
+                                            "r27_review_rejection_explicit_abstention"
+                                        )
+                                    elif disposition == "retry":
                                         retry_candidate = (
                                             effective_raw,
                                             selection.issues or ["r26_no_certified_branch"],

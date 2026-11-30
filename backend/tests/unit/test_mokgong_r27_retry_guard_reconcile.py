@@ -134,6 +134,56 @@ def _partial_case(monkeypatch):
     return plan, matches, state, request, source_filter, claim, rejected_alias, surviving_alias
 
 
+def _select_review_bundle(monkeypatch, request, plan, state, matches, *, applicable):
+    count = len(applicable)
+    draft = SimpleNamespace(claims=[object() for _ in range(count)])
+    branch_id = f"branch-{count}"
+    bound = r26_review.BoundBranch(
+        r26_review.Branch("full", draft), branch_id, [{} for _ in range(count)]
+    )
+    monkeypatch.setattr(r26_review, "_bound_packets", lambda *_args: (None, [bound]))
+    monkeypatch.setattr(r26_review, "_request_scope_issue", lambda *_args: None)
+    monkeypatch.setattr(r26_review, "_scope_check_issue", lambda *_args: None)
+    monkeypatch.setattr(
+        r26_review.r17_review,
+        "to_guarded_report",
+        lambda *_args: SimpleNamespace(requirement_checks=[], atom_checks=[], reviews=[]),
+    )
+    review = r26_review.r17_review.R17Review(
+        reviews=[
+            r26_review.r17_review.R17ClaimCheck(
+                claim_index=index,
+                supported=True,
+                applicable=is_applicable,
+                safe=True,
+                issue="The selected source does not establish the requested detail.",
+                source_span_id="",
+                condition_span_id="",
+            )
+            for index, is_applicable in enumerate(applicable)
+        ],
+        requirement_checks=[],
+        atom_checks=[],
+        safety_complete=True,
+        clarification_necessary=False,
+        combination_safe=True,
+    )
+    checked = r26_review.R26ReviewBundle(
+        branches=[
+            r26_review.R26BranchReview(
+                branch_id=branch_id,
+                review=review,
+                approved_claim_indices=[],
+                scope_checks=[],
+                request_scope_checks=[],
+                safety_reason="The reviewed claims are safe but do not answer the requested detail.",
+            )
+        ]
+    )
+    selection = r26_review.select_branch(request, plan, state, matches, draft, checked)
+    return selection, draft, checked
+
+
 def _partial_retry_raw(rejected_alias, surviving_alias):
     return r26_generation.R23Draft(
         decisions=[
@@ -358,3 +408,199 @@ def test_reconciliation_fails_closed_when_source_filter_proof_is_invalid(monkeyp
         )
         is None
     )
+
+
+def test_r26_three_safe_inapplicable_claims_are_rejected_with_safety_reason(monkeypatch):
+    review = r26_review.r17_review.R17Review(
+        reviews=[
+            r26_review.r17_review.R17ClaimCheck(
+                claim_index=index,
+                supported=True,
+                applicable=False,
+                safe=True,
+                issue="The source does not answer the requested compatibility check.",
+                source_span_id="",
+                condition_span_id="",
+            )
+            for index in range(3)
+        ],
+        requirement_checks=[],
+        atom_checks=[],
+        safety_complete=True,
+        clarification_necessary=False,
+        combination_safe=True,
+    )
+    branch = SimpleNamespace(
+        rows=[{}, {}, {}], draft=SimpleNamespace(claims=[object() for _ in range(3)])
+    )
+    result = SimpleNamespace(
+        review=review,
+        approved_claim_indices=[],
+        safety_reason="The claims are individually safe but do not answer the requested compatibility question.",
+    )
+    monkeypatch.setattr(r26_review, "_request_scope_issue", lambda *_args: None)
+    monkeypatch.setattr(r26_review, "_scope_check_issue", lambda *_args: None)
+    monkeypatch.setattr(
+        r26_review.r17_review,
+        "to_guarded_report",
+        lambda *_args: SimpleNamespace(requirement_checks=[], atom_checks=[], reviews=[]),
+    )
+
+    assert r26_review._is_structurally_valid_rejection(SimpleNamespace(), [], branch, result)
+    assert not r26_review._is_structurally_valid_rejection(
+        SimpleNamespace(),
+        [],
+        branch,
+        SimpleNamespace(review=review, approved_claim_indices=[], safety_reason=""),
+    )
+
+
+def test_first_valid_r26_rejection_closes_before_retry_and_invalid_bundle_cannot_close(monkeypatch):
+    plan, matches, state, request, source_filter, *_rest = _partial_case(monkeypatch)
+    resolution = r27_sources._ISSUED_FILTER_RESULTS[source_filter][1]
+    selection, draft, checked = _select_review_bundle(
+        monkeypatch, request, plan, state, matches, applicable=[False, False, False]
+    )
+    assert selection.outcome == "rejected"
+    assert selection.issues == ["r26_full:approved_set", "r26_no_certified_branch"]
+    assert selection.accepted.claims == []
+    assert selection.accepted.accepted_indices == []
+    trace = Trace(strategy="R27", path="r27_requirements_source_filter")
+    r27_workflow._record_review_outcome(trace, "rejected", source_proof_valid=True)
+    trace.r27_generation_outcome = "review_required"
+
+    disposition = r27_workflow._initial_review_disposition(
+        selection,
+        request,
+        checked,
+        plan,
+        state,
+        matches,
+        draft,
+        resolution,
+        source_filter,
+        trace,
+    )
+    assert disposition == "no_evidence"
+    assert trace.review_outcome == "rejected"
+    assert trace.r27_generation_outcome == "no_evidence"
+
+    # The second QA14 bundle had a positive review row but an empty approved set.
+    # R26 therefore classifies it as invalid, not as a structurally valid rejection.
+    invalid, invalid_draft, invalid_checked = _select_review_bundle(
+        monkeypatch, request, plan, state, matches, applicable=[True]
+    )
+    assert invalid.outcome == "invalid"
+    assert invalid.issues == ["r26_full:approved_set", "r26_no_certified_branch"]
+    trace = Trace(strategy="R27", path="r27_requirements_source_filter")
+    r27_workflow._record_review_outcome(trace, "invalid", source_proof_valid=True)
+    trace.r27_generation_outcome = "review_required"
+    disposition = r27_workflow._initial_review_disposition(
+        invalid,
+        request,
+        invalid_checked,
+        plan,
+        state,
+        matches,
+        invalid_draft,
+        resolution,
+        source_filter,
+        trace,
+    )
+    assert disposition == "retry"
+    assert trace.review_outcome == "invalid"
+    assert trace.r27_generation_outcome == "review_required"
+
+
+def test_r26_quarantine_only_empty_retry_uses_strict_no_evidence_gate(monkeypatch):
+    plan, matches, state, request, source_filter, *_rest = _partial_case(monkeypatch)
+    aliases = r27_workflow.generation.evidence_aliases(matches)
+    alias_ids = {alias for alias in aliases.values()}
+    whole, _, _ = r25_generation._catalog(request, plan, state, matches)
+    monkeypatch.setattr(
+        r25_generation,
+        "_catalog",
+        lambda *_args: (
+            whole,
+            [],
+            {
+                ("q1", alias): SimpleNamespace(claim=None, issue="conditional_scope_missing")
+                for alias in alias_ids
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        r25_generation,
+        "answer_messages",
+        lambda *_args: [
+            ("system", "R25 source catalog"),
+            (
+                "user",
+                json.dumps(
+                    {
+                        "requirements": [
+                            {"requirement_id": "q1", "allowed_evidence_ids": sorted(alias_ids)}
+                        ]
+                    }
+                ),
+            ),
+        ],
+    )
+    monkeypatch.setattr(r25_generation.r17_generation, "resolve_draft", lambda draft, *_args: draft)
+    quarantined_alias = aliases["source-E2"]
+    raw = r26_generation.R23Draft(
+        decisions=[
+            r26_generation.R23RequirementDecision(
+                requirement_id="q1",
+                proposals=[],
+                skipped_sources=[
+                    r26_generation.R25Skip(
+                        evidence_id=aliases["source-E1"], reason="Outside requested scope."
+                    ),
+                    r26_generation.R25Skip(
+                        evidence_id=quarantined_alias,
+                        reason=r26_generation.UNALLOCATED_PROPOSAL_SKIP_REASON,
+                    ),
+                    r26_generation.R25Skip(
+                        evidence_id=aliases["source-E3"], reason="Outside requested scope."
+                    ),
+                ],
+                gap_reason="The eligible sources do not establish the requested product specification.",
+            )
+        ],
+        clarification="",
+        facet_allocations=[
+            r26_generation.R26FacetAllocation(
+                atom_id="q1.a2", evidence_ids=[], gap_reason="No matching product specification."
+            ),
+            r26_generation.R26FacetAllocation(
+                atom_id="q1.a3", evidence_ids=[], gap_reason="No matching finish classification."
+            ),
+        ],
+    )
+    prepared = r26_generation.R27PreparedDraft(
+        draft=SimpleNamespace(claims=[]),
+        origins=[],
+        issues=[f"r26_facet_allocation_proposal_quarantined:q1:{quarantined_alias}"],
+        model_count=1,
+        reserve_count=0,
+        effective_raw=raw,
+    )
+    assert r27_workflow._r26_quarantine_only_empty_draft(prepared)
+    assert r27_workflow._r25_guard_only_empty_draft(prepared)
+    trace = Trace(strategy="R27", path="r27_requirements_source_filter")
+
+    assert r27_workflow._mark_valid_generation_abstention(
+        raw, plan, state, request, matches, source_filter, trace
+    )
+    assert trace.r27_generation_outcome == "no_evidence"
+
+    invalid = r26_generation.R27PreparedDraft(
+        draft=prepared.draft,
+        origins=prepared.origins,
+        issues=[*prepared.issues, "r26_facet_allocation_source_unrealized:q1.a2"],
+        model_count=prepared.model_count,
+        reserve_count=prepared.reserve_count,
+        effective_raw=raw,
+    )
+    assert not r27_workflow._r26_quarantine_only_empty_draft(invalid)

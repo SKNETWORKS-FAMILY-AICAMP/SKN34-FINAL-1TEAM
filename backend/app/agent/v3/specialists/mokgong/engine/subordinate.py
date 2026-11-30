@@ -316,17 +316,18 @@ def _outcome_status(output, prepared: PreparedWoodConsultation, citations_valid:
     if trace.review_outcome == "invalid":
         return "failed"
     if trace.r27_generation_outcome == "no_evidence":
+        clean_review_rejection = _is_clean_review_rejection(output, prepared, citations_valid)
         rows = trace.requirement_coverage
         row_ids = [row.get("requirement_id") for row in rows if isinstance(row, dict)]
         if (
-            trace.review_outcome != "not_run"
+            (trace.review_outcome != "not_run" and not clean_review_rejection)
             or output.claims
             or output.sources
             or trace.evidence_ids
             or output.next_state.relevant_evidence_ids
             or output.clarification
             or output.next_state.pending_question
-            or _FATAL_WARNINGS.intersection(trace.warnings)
+            or (_FATAL_WARNINGS.intersection(trace.warnings) and not clean_review_rejection)
             or len(row_ids) != len(rows)
             or not row_ids
             or len(row_ids) != len(set(row_ids))
