@@ -17,10 +17,17 @@ def test_house_state_notice_lists_floor_survey():
     p = Part(route="trade", trade="floor")
     p.add(templates.section([templates.MY_HOUSE], route="trade", trade="floor"), "")
     got = _texts(floor_agent.with_survey(p))
-    assert got[-1].startswith("실측 때 업체는 바닥 수평 · 들뜸") and got[-1].endswith("봐요.")
+    assert " ".join(got) == (
+        "집 상태는 직접 봐야 정확히 알 수 있어요. 실측 때 업체가 바닥 수평 · 들뜸, 기존 바닥 종류 · 습기, "
+        "문턱 · 걸레받이 높이, 난방 배관 위치를 확인해요."
+    )
+    assert templates.MY_HOUSE not in got  # 같은 말을 두 문장으로 되풀이하지 않아요
     other = Part(route="trade", trade="floor")
     other.add(templates.section(["다른 고지예요."], route="trade", trade="floor"), "")
     assert _texts(floor_agent.with_survey(other)) == ["다른 고지예요."]
+    llm = Part(route="trade", trade="floor")
+    llm.add(templates.section([templates.MY_HOUSE], trade="floor", source="llm"), "")
+    assert _texts(floor_agent.with_survey(llm)) == [templates.MY_HOUSE]  # 정해 둔 글만 바꿔요
 
 
 def test_vendor_quote_compare_adds_floor_check_card():
@@ -44,11 +51,13 @@ def test_house_vendor_lines_use_floor_words():
 
 def test_house_state_turn_shows_floor_survey():
     a = turn("우리 집 마루 상태가 괜찮은지 봐 주세요").answer
-    assert "실측 때 업체는 바닥 수평 · 들뜸" in words(a)
+    assert "실측 때 업체가 바닥 수평 · 들뜸" in words(a)
+    assert words(a).count("실측 때 업체가") == 1
 
 
 def test_survey_notice_counts_only_when_items_are_said():
     survey = floor_agent.with_survey(_survey_part()).sections[0].sentences[-1].text
+    assert agent_loop.missing([templates.MY_HOUSE], [Sentence(text=survey)]) == []
     said = [Sentence(text="실측 때 업체가 확인해요.")]  # 집 상태 고지만 바꿔 쓴 글
     assert agent_loop.missing([survey], said) == [survey]
     listed = [Sentence(text="실측 때 바닥 수평과 습기를 업체가 봐요.")]
@@ -78,7 +87,7 @@ def test_floor_vendor_line_josa_is_clean():
 
 def test_floor_vendor_lines_do_not_use_wallpaper_words_or_preventive_questions():
     line = house._vendor("책상 의자 부분 장판바닥이 울어요", None, floor=True)[0]
-    assert line.startswith("바닥재가 운 곳") and "벽지" not in line
+    assert line.startswith("바닥재가 운 곳이 왜") and "벽지" not in line
     # 아직 생기지 않은 일을 묻는 질문에는 원인 확인 부탁을 붙이지 않아요
     assert house._vendor("강마루에 러그 깔면 썩어요?", None, floor=True) == ()
     assert house._vendor("강화마루 오래 되면 냄새나나요?", None, floor=True) == ()

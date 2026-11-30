@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     from app.agent.v3.answer import KB, Part, Task
     from app.agent.v3.specialists import TradeRunner
 
+SURVEY = "집 상태는 직접 봐야 정확히 알 수 있어요. 실측 때 업체가 {items} 확인해요."
+
 
 def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
     return with_price(task, with_survey(run_common(task, kb)))
@@ -32,17 +34,16 @@ def with_price(task: Task, part: Part) -> Part:
 
 
 def with_survey(part: Part) -> Part:
-    """'우리 집 상태' 고지(MY_HOUSE) 뒤에 실측 때 업체가 보는 것(spec.survey)을 한 문장으로 붙여요."""
+    """'우리 집 상태' 고지(MY_HOUSE)를 실측 때 업체가 보는 것(spec.survey)까지 말하는 글로 바꿔요."""
     from app.agent.v3 import templates
-    from app.agent.v3.schemas import Sentence
     from app.agent.v3.trades import BY_CODE
 
-    items = ", ".join(BY_CODE["floor"].survey)
+    items = templates.josa(", ".join(BY_CODE["floor"].survey), "을", "를")
     for sec in part.sections:
-        if sec.source == "template" and any(x.text == templates.MY_HOUSE for x in sec.sentences):
-            text = templates.SURVEY.format(items_reul=templates.josa(items, "을", "를"))
-            sec.sentences.append(Sentence(text=text))
-            break
+        for i, x in enumerate(sec.sentences if sec.source == "template" else []):
+            if x.text == templates.MY_HOUSE:
+                sec.sentences[i] = x.model_copy(update={"text": SURVEY.format(items=items)})
+                return part
     return part
 
 
