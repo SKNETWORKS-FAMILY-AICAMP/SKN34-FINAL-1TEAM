@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { FirstDay } from "@/components/pro/home/FirstDay";
+import hs from "@/components/pro/home/home.module.css";
 import { BasicForm } from "@/components/pro/profile/BasicForm";
 import { CasesForm } from "@/components/pro/profile/CasesForm";
 import { LinksForm } from "@/components/pro/profile/LinksForm";
@@ -24,7 +25,12 @@ export default async function VendorProfilePage({ searchParams }: { searchParams
     return (
       <>
         <ProHeader me={me} />
-        <Main narrow><FirstDay done={done} waiting={reviews?.waiting} /></Main>
+        <Main>
+          <div className={hs.hub}>
+            <h1 className={hs.hubT}>업체 정보</h1>
+            <FirstDay done={done} waiting={reviews?.waiting} />
+          </div>
+        </Main>
         <ProTabBar />
       </>
     );
