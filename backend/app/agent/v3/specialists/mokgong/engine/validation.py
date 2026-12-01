@@ -450,6 +450,117 @@ def _numeric_issue(text: str, source: str, readonly: str, status: str) -> str | 
     return None
 
 
+_NATIVE_WON = re.compile(r"[일이삼사오육칠팔구]\s+원$")
+_ONLY_WON = re.compile(r"만\s+원$")
+_CAUSE_NOUN_TAIL = re.compile(r"인(?:으로|을|이|은|의|과|도|만|에)(?![가-힣])")
+_AMOUNT_PREFIX = re.compile(r"(?:[일이삼사오육칠팔구십백천만억조경수몇한약총최소최대대략가량]|\d)$")
+_CALCULATED_QUANTITY = re.compile(
+    r"\d+(?:,\d{3})*(?:\.\d+)?\s*(?:m2|㎡|m²|평|품|명|인(?!칭)|장|짝|개(?!월)|겹|회)",
+    re.IGNORECASE,
+)
+_CAUSE_TAIL = re.compile(
+    r"인(?:을|이|은|의|과|도|만|에|으로|부터|까지|이라고|이라(?:고|는)|"
+    r"인지|인지를|입니다|이다|이에요|이라서|이며|이므로|[.!?。])"
+)
+_DENIAL = re.compile(
+    r"(?:판단|단정|확정|보장|입증|증명|충족|확인|대체|충분|결정)"
+    r"(?:하|되|할|될|하는|되는|한|된|하기|되기)?"
+    r"(?:다고\s*(?:볼|판단할|단정할|확정할|말할)\s*수(?:는|도)?|"
+    r"\s*(?:것은|것이|수(?:는|도)?|근거가))?"
+    r"\s*(?:지\s*)?(?:없(?:다|어요|습니다|으므로)|"
+    r"아니(?:다|에요|므로)|아닙니다|않(?:는다|다|아요|습니다|으므로)|"
+    r"못(?:한다|해요|합니다)|어렵(?:다|습니다|어요))\s*$"
+)
+_AFFIRMATIVE_PREFIX = re.compile(
+    r"(?:설치|시공|사용|철거|적용|구입|주문|보강|고정|충분|가능)"
+    r"(?:하|되|해|돼|할|될|한|하는|되는|이면|하다면|합니다|하세요|해도|"
+    r"하기|할\s*수|된다|되며|하고|하며|하므로)"
+)
+
+
+def _financial_matches(text: str):
+    for match in _FINANCIAL.finditer(text):
+        raw = match.group()
+        if (
+            _NATIVE_WON.fullmatch(raw)
+            and match.start() > 0
+            and re.fullmatch(r"[가-힣]", text[match.start() - 1])
+            and _CAUSE_TAIL.match(text[match.end() :])
+        ):
+            continue
+        if (
+            _ONLY_WON.fullmatch(raw)
+            and match.start() > 0
+            and re.fullmatch(r"[가-힣]", text[match.start() - 1])
+            and not _AMOUNT_PREFIX.search(text[: match.start()])
+            and _CAUSE_NOUN_TAIL.match(text[match.end() :])
+        ):
+            continue
+        yield match
+
+
+def _limited_mentions(text: str) -> list[re.Match]:
+    valid = []
+    for count in _LIMIT_COUNT.finditer(text):
+        clause = _LIMIT_CLAUSE_BOUNDARY.split(text[count.end() :], maxsplit=1)[0]
+        limiter = _COUNT_ONLY.match(clause)
+        if limiter is None:
+            continue
+        predicate = clause[limiter.end() :]
+        denial = _DENIAL.search(predicate)
+        if denial is None:
+            continue
+        prefix = predicate[: denial.start()]
+        if _LIMIT_CONJUNCTION.search(prefix) or _AFFIRMATIVE_PREFIX.search(prefix):
+            continue
+        if re.search(r"(?:아니|없|않|못)(?:지|지는|다고|다는)", prefix):
+            continue
+        valid.append(count)
+    return valid
+
+
+def check_numeric(text: str, source: str, readonly: str, status: str) -> str | None:
+    """R15 숫자·금액·수량 검증. 고객 계산값과 인용의 제한형 표현을 분리한다."""
+    text = unicodedata.normalize("NFKC", text)
+    source = unicodedata.normalize("NFKC", source)
+    readonly = unicodedata.normalize("NFKC", readonly)
+    readonly_numbers = _numbers_outside_labels(readonly)
+    source_numbers = _numbers_outside_labels(source)
+    source_labels = {m.group() for m in _ALNUM_LABEL.finditer(source)}
+    labels = [m for m in _ALNUM_LABEL.finditer(text) if m.group() in source_labels]
+    limited = []
+    if status == "conditional":
+        source_limits = {_norm(m.group()) for m in _limited_mentions(source)}
+        limited = [m for m in _limited_mentions(text) if _norm(m.group()) in source_limits]
+    allowed_money = {_norm(m.group()) for m in _financial_matches(readonly)}
+    if any(_norm(m.group()) not in allowed_money for m in _financial_matches(text)):
+        return "unverified_calc_value"
+    for pattern in (_DURATION, _DATE, _NATIVE_QUANTITY, _CALCULATED_QUANTITY):
+        allowed_values = {_norm(m.group()) for m in pattern.finditer(readonly)}
+        for match in pattern.finditer(text):
+            if pattern in (_NATIVE_QUANTITY, _CALCULATED_QUANTITY) and _same_count_span(
+                match, limited
+            ):
+                continue
+            if _norm(match.group()) not in allowed_values:
+                return "unverified_calc_value"
+    if guard.period_days(text) - guard.period_days(readonly):
+        return "unverified_period"
+    if _CALC_WORDS.search(text) and not readonly:
+        return "unverified_calculation"
+    for match in _NUM.finditer(text):
+        number = _norm(match.group().strip())
+        if _inside_label(match, labels) or _same_count_span(match, limited):
+            continue
+        if number in readonly_numbers:
+            continue
+        if not re.search(r"[A-Za-z가-힣%㎡²]", number) or number not in source_numbers:
+            return "unverified_number_or_unit"
+        if status != "conditional":
+            return "technical_number_requires_condition"
+    return None
+
+
 def _claim_issue(
     claim: Claim,
     plan: QuestionPlan,
@@ -495,11 +606,9 @@ def _claim_issue(
     if re.search(r"포켓\s*도어", question) and not re.search(r"포켓\s*도어", combined):
         return "pocket_door_source_mismatch"
     readonly = _readonly_text(state, sub.subject)
-    numeric_check = _numeric_issue
-    if getattr(plan, "validation_revision", "") == "R15":
-        from .numeric_policy import check_numeric
-
-        numeric_check = check_numeric
+    numeric_check = (
+        check_numeric if getattr(plan, "validation_revision", "") == "R15" else _numeric_issue
+    )
     if problem := numeric_check(text, combined, readonly, claim.status):
         return problem
     # 어휘 유사성은 지지 근거가 아니다. 명백한 부정 반전을 찾는 보수적

@@ -147,8 +147,6 @@ def answer_messages(
             "previous_draft": _draft_data(prior, matches),
         },
     )
-    if getattr(plan, "requirement_mode", False):
-        result[0] = ("system", result[0][1] + "\n\n" + prompt("answer_requirements"))
     return result
 
 
@@ -174,6 +172,4 @@ def verification_messages(
             "fixed_safety_notices": safety_notices or [],
         },
     )
-    if getattr(plan, "requirement_mode", False):
-        result[0] = ("system", result[0][1] + "\n\n" + prompt("verify_requirements"))
     return result

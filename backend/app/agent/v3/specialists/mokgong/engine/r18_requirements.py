@@ -75,9 +75,7 @@ _COMPARISON_LINK = re.compile(
 def analysis_messages(
     request: ConsultInput, scoped: ConsultInput, base: QuestionPlan
 ) -> list[tuple[str, str]]:
-    messages = stateful.analysis_messages(request, scoped, base)
-    messages[0] = ("system", messages[0][1] + "\n\n" + generation.prompt("requirements_r18"))
-    return messages
+    return stateful.analysis_messages(request, scoped, base)
 
 
 def _request_clauses(text: str) -> list[str]:
