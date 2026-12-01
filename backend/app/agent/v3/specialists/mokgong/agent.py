@@ -337,16 +337,7 @@ def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
     from app.config import settings
 
     if task.ctx.mode != "llm" or not settings.llm_live:
-        common = run_common(task, kb)
-        return (
-            common
-            if _common_answer_approved(common, kb, task.search_text)
-            else Part(
-                route="trade",
-                trade="mokgong",
-                unknown=["요청하신 내용은 승인된 근거를 확인하지 못했습니다."],
-            )
-        )
+        return run_common(task, kb)
 
     try:
         request = _request_for_task(task)
