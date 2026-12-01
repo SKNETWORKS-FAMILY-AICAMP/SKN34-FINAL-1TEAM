@@ -1,16 +1,12 @@
-"""R22 opt-in: widen the *recorded* search observation, then diversify final evidence.
+"""목공 기본 색인의 관측 범위를 넓히고 최종 근거를 다양화한다.
 
-Wiring: RecordingSearch(R22Search(LocalSearch(...)), ...), not outside the
-recorder. The R18 overlay remains the authority for its own approved sources.
-One delegate call per observation; lexical lanes are local and never embed.
-Replay passes the same recorded SearchResults through _Run.search/retrieve.
-All ranking signals are lexical heuristics, NOT semantic entailment.
+R22Search는 기록기 안에서 사용한다. 관측 검색은 한 번만 위임하고 추가
+lexical lane은 로컬에서 처리한다. 순위 신호는 의미적 함의가 아닌 어휘 규칙이다.
 """
 
 from __future__ import annotations
 
 import asyncio
-import importlib
 import re
 from collections import defaultdict
 from dataclasses import dataclass
@@ -18,8 +14,16 @@ from dataclasses import dataclass
 from app.knowledge import bm25
 
 from .. import topics
-from . import generation, r18_knowledge, retrieval_rules, validation
-from .evidence import match_for, meaningful_grams, requirement_scope, subject_set
+from . import retrieval_rules, validation
+from .evidence import (
+    match_for,
+    meaningful_grams,
+    requirement_scope,
+    subject_set,
+)
+from .evidence import (
+    support_for as evidence_support_for,
+)
 from .schemas import EvidenceMatch, SearchResult
 
 POOL_LIMIT = 30
@@ -137,7 +141,7 @@ def _quality(kb, plan, sub, match, groups):
         return 0.0, frozenset()
     old, _ = retrieval_rules.r18_features(kb, plan, sub, match)
     hits = _body_hits(groups, body)
-    base = getattr(kb, "base", kb)
+    base = kb
     literal = retrieval_rules._signal(base, scope.sub.text, body)
     target = {g for g in groups if g[0] in {"facet", "subject"}}
     target_fit = len(hits & target) / max(1, len(target))
@@ -149,70 +153,6 @@ def _quality(kb, plan, sub, match, groups):
         hits = frozenset(g for g in hits if g[0] != "role")
         role_fit = 0.0
     return 0.57 * old + 0.23 * literal + 0.13 * target_fit + 0.07 * role_fit, hits
-
-
-def _overlay_module(kb):
-    """Only the explicitly approved R22Index type can use the new policy.
-
-    Lazy import keeps this module independently usable with the frozen R18
-    base before the approved supplemental module is integrated.
-    """
-    if not hasattr(kb, "prior"):
-        return None
-    module_name = f"{__package__}.r22_knowledge"
-    try:
-        module = importlib.import_module(module_name)
-    except ModuleNotFoundError as exc:
-        if exc.name != module_name:
-            raise
-        raise TypeError("R22 overlay policy is not available") from exc
-    if not isinstance(kb, module.R22Index) or not isinstance(kb.prior, r18_knowledge.R18Index):
-        raise TypeError("Unrecognized R22 overlay")
-    return module
-
-
-def _eligible(kb, plan, batch):
-    module = _overlay_module(kb)
-    if module is None:
-        return retrieval_rules.r18_eligible(kb, plan, batch)
-    canonical, issues = validation.canonical_matches(
-        SearchResult(matches=list(batch), mode="r22"), kb, plan, max(1, len(batch))
-    )
-    prior = kb.prior
-    old, old_issues = retrieval_rules.r18_eligible(
-        prior, plan, [m for m in canonical if m.evidence.id in prior.records]
-    )
-    issues.extend(old_issues)
-    allowed = {m.evidence.id: m for m in old}
-    masked = generation.search_plan(plan)
-    subs = {s.id: s for s in masked.subquestions}
-    for m in canonical:
-        eid = m.evidence.id
-        if eid in prior.records:
-            continue
-        rec = kb.records.get(eid)
-        if rec is None:
-            issues.append("r22_missing_record")
-            continue
-        owners = []
-        for sid in m.subquestion_ids:
-            sub = subs.get(sid)
-            scope = requirement_scope(sub, masked) if sub is not None else None
-            # The approved additions are conditional-only. No positive
-            # eligibility may be inferred from the expanded query or body.
-            if scope is None or module.support_for(rec, sub, masked, scope=scope) != "conditional":
-                issues.append("r22_policy_ineligible")
-                continue
-            owners.append(sid)
-        if owners:
-            allowed[eid] = m.model_copy(
-                update={
-                    "subquestion_ids": owners,
-                    "support": "conditional",
-                },
-                deep=True,
-            )
-    return [allowed[m.evidence.id] for m in canonical if m.evidence.id in allowed], issues
 
 
 def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
@@ -227,7 +167,7 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
     pool = {}
     positions = defaultdict(dict)
     for batch in batches:
-        eligible, found = _eligible(kb, plan, batch)
+        eligible, found = retrieval_rules.r18_eligible(kb, plan, batch)
         issues.extend(found)
         for rank, m in enumerate(eligible):
             eid = m.evidence.id
@@ -344,8 +284,7 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
 def _lexical_lanes(kb, plan):
     """Search the eligible legacy index locally before either output cap.
 
-    New official candidates are handled solely by R18Search. No supplemental
-    records are inferred from the base corpus or accepted by name.
+    No supplemental records are inferred from the base corpus or accepted by name.
     """
     out = []
     for sub in plan.subquestions:
@@ -372,13 +311,13 @@ def _lexical_lanes(kb, plan):
             queries.append(text)
         queries = list(dict.fromkeys(retrieval_rules._clean(q) for q in queries if q))[:_LANE_LIMIT]
 
-        # The same prefilter as LocalSearch plus R18 policy dispatch. Queries
+        # The same prefilter as LocalSearch plus source-policy dispatch. Queries
         # cannot supply additional positive source conditions.
         allowed = {}
         qgrams = meaningful_grams(f"{sub.subject} {sub.text}")
         qsubjects = subject_set(sub, plan) - topics.CONTEXT_TOPICS
         for eid, rec in kb.records.items():
-            support = r18_knowledge.support_for(rec, sub, plan, scope=scope)
+            support = evidence_support_for(rec, sub, plan, scope=scope)
             if support not in {"direct", "conditional"}:
                 continue
             if not qsubjects and len(qgrams & meaningful_grams(rec.body)) < min(2, len(qgrams)):
@@ -403,11 +342,9 @@ def _lexical_lanes(kb, plan):
 
 @dataclass
 class _WideDelegate:
-    """One real base delegate, cached wide result for the existing R18 overlay.
+    """한 번의 실제 base 검색 결과를 넓은 관측 범위로 보관한다.
 
-    R18 still sees its bounded result and performs its unmodified official
-    eligibility and lexical search. The wide base observation is retained
-    inside this search call, not added after the recorder.
+    넓은 base 관측은 기록기 바깥에서 후보를 추가하지 않고 같은 검색 호출 안에 보관한다.
     """
 
     base_search: object
@@ -437,7 +374,7 @@ class _WideDelegate:
 
 
 class R22Search:
-    """SearchPort; wrap a *raw base* LocalSearch inside the external recorder."""
+    """기본 LocalSearch를 기록기 안에서 넓게 관측하고 기존 순위 규칙을 적용."""
 
     def __init__(self, base_search):
         self.base_search = base_search
@@ -445,26 +382,17 @@ class R22Search:
     async def search(self, kb, plan, *, mode, limit):
         if not 1 <= limit <= POOL_LIMIT:
             raise ValueError("R22 observation limit")
-        module = _overlay_module(kb)
-        prior = kb.prior if module else kb
         if mode == "oracle" or not getattr(plan, "requirement_mode", False):
-            return await r18_knowledge.R18Search(self.base_search).search(
-                prior, plan, mode=mode, limit=limit
-            )
-        base = getattr(prior, "base", prior)
+            return await self.base_search.search(kb, plan, mode=mode, limit=limit)
         delegate = _WideDelegate(self.base_search, POOL_LIMIT)
-        official = await r18_knowledge.R18Search(delegate).search(
-            prior, plan, mode=mode, limit=limit
-        )
+        await delegate.search(kb, plan, mode=mode, limit=limit)
         raw = delegate.result
         if raw is None:
             raise RuntimeError("R22 missing base observation")
-        # Validate base results against the base index, not the overlay:
-        # a base delegate cannot introduce an official ID on its own.
-        wide, issues = validation.canonical_matches(raw, base, plan, POOL_LIMIT)
+        wide, issues = validation.canonical_matches(raw, kb, plan, POOL_LIMIT)
         if "query_embedding_failed_bm25_fallback" in raw.warnings:
             # Keep failure semantics; do not start supplemental retrieval.
-            bounded, found = _eligible(kb, plan, wide)
+            bounded, found = retrieval_rules.r18_eligible(kb, plan, wide)
             bounded = bounded[:limit]
             seen = {sid for m in bounded for sid in m.subquestion_ids}
             return raw.model_copy(
@@ -477,20 +405,8 @@ class R22Search:
                 },
                 deep=True,
             )
-        local = await asyncio.to_thread(_lexical_lanes, base, plan)
-        # The approved overlay is a separately real lexical observation.
-        # Use only its newly observed non-base matches. Legacy matches have
-        # already been captured above with their actual owner and score.
-        supplemental = [m for m in official.matches if m.evidence.id not in base.records]
-        additions = []
-        if module is not None:
-            additions = list(module.supplemental_matches(kb, plan))
-            if any(m.evidence.id in prior.records for m in additions):
-                issues.append("r22_rejected_supplemental_prior_id")
-                additions = [m for m in additions if m.evidence.id not in prior.records]
-        ranked, rank_issues = rank_candidates(
-            kb, plan, [wide, supplemental, local, additions], limit
-        )
+        local = await asyncio.to_thread(_lexical_lanes, kb, plan)
+        ranked, rank_issues = rank_candidates(kb, plan, [wide, local], limit)
         covered = {sid for m in ranked for sid in m.subquestion_ids}
         return raw.model_copy(
             update={
@@ -500,7 +416,6 @@ class R22Search:
                     dict.fromkeys(
                         [
                             *raw.warnings,
-                            *official.warnings,
                             *issues,
                             *rank_issues,
                             "r22_expanded_recorded_pool",

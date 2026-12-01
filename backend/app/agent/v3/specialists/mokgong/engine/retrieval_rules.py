@@ -680,8 +680,6 @@ def r18_facet_hit(kind, text, body):
 
 def r18_eligible(kb, plan, matches):
     """모든 후보의 실제 identity/인용 가능 상태와 각 귀속의 정책을 확인."""
-    from . import r18_knowledge
-
     valid, issues = validation.canonical_matches(
         SearchResult(matches=list(matches), mode="r18"),
         kb,
@@ -702,7 +700,7 @@ def r18_eligible(kb, plan, matches):
             sub = by_sid.get(sid)
             if sub is None or r18_requirement_scope(sub, masked) is None:
                 continue
-            actual = r18_knowledge.support_for(record, sub, masked)
+            actual = support_for(record, sub, masked)
             if actual not in {"direct", "conditional"}:
                 issues.append("r18_policy_ineligible")
                 continue

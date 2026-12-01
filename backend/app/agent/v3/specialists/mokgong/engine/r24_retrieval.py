@@ -488,6 +488,11 @@ def _support(record, views, *, allow_projection=True):
     return ("conditional", projected) if allowed in _ALLOWED else (None, None)
 
 
+def _base_index(kb):
+    """R18/R22 wrapper는 원본 색인을, base-only 런타임은 자기 자신을 반환."""
+    return getattr(kb, "base", kb)
+
+
 def support_for(kb, plan, sub, evidence_id):
     """감사/재생용: 기존 정책 또는 적법한 요청 절에서 허용된 지원 수준."""
     masked = generation.search_plan(plan)
@@ -498,7 +503,7 @@ def support_for(kb, plan, sub, evidence_id):
     if record is None:
         return None
     return _support(
-        record, scope_views(masked, found), allow_projection=evidence_id in kb.base.records
+        record, scope_views(masked, found), allow_projection=evidence_id in _base_index(kb).records
     )[0]
 
 
@@ -512,6 +517,7 @@ def eligible_matches(kb, plan, batch):
     )
     masked = generation.search_plan(plan)
     views = {s.id: scope_views(masked, s) for s in masked.subquestions}
+    base = _base_index(kb)
     out = []
     for match in canonical:
         eid = match.evidence.id
@@ -521,9 +527,7 @@ def eligible_matches(kb, plan, batch):
             continue
         owners, supports = [], []
         for sid in match.subquestion_ids:
-            actual, _ = _support(
-                record, views.get(sid, ()), allow_projection=eid in kb.base.records
-            )
+            actual, _ = _support(record, views.get(sid, ()), allow_projection=eid in base.records)
             if actual not in _ALLOWED:
                 issues.append("r24_policy_ineligible")
                 continue
@@ -815,7 +819,7 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
 
 def _lexical_lanes(kb, plan):
     """기존 base 색인에서 실제 BM25 결과만, 검색어를 적격성으로 쓰지 않는다."""
-    base = kb.base
+    base = _base_index(kb)
     out = []
     for sub in plan.subquestions:
         views = scope_views(plan, sub)

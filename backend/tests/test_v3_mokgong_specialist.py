@@ -76,7 +76,8 @@ def test_orchestrator_routes_mokgong_to_registered_agent(monkeypatch: pytest.Mon
     assert failed == 0
 
 
-def test_public_part_preserves_source_citation_and_notice() -> None:
+@pytest.mark.parametrize("status", ["complete", "partial"])
+def test_public_part_preserves_source_citation_and_notice(status: str) -> None:
     claim_text = "몰딩 규격은 현장 치수를 확인한 뒤 정해야 합니다."
     evidence_id = "claim:mokgong.prep.base-condition@1:answer:0"
     notice = "습기와 들뜸 여부를 실측 때 확인하세요."
@@ -94,10 +95,11 @@ def test_public_part_preserves_source_citation_and_notice() -> None:
         applicability="목공 바탕 상태",
     )
     output = SimpleNamespace(
-        status="partial",
-        answer=f"{claim_text} [근거 1]\n\n{notice}",
+        status=status,
+        answer=f"{claim_text} [근거 1]",
         claims=[claim],
         sources=[source],
+        notices=[notice, notice],
     )
 
     part = agent._public_part(output)

@@ -376,13 +376,8 @@ def requirement_scope(sub, plan):
 
 def support_for(record, sub, plan, scope):
     """고정된 정책/색인 파일의 기존 심사를 보존하며 요청 목적을 전달."""
-    from . import r18_knowledge, r22_knowledge
-
     if not getattr(plan, "question_frame_projection", False):
-        return r22_knowledge.support_for(record, sub, plan, scope=scope)
-    # 독립 검토된 증분의 권리·원문·적용성 검사는 기존 구현에만 맡긴다.
-    if r22_knowledge._is_r22(record) or r18_knowledge._official(record):
-        return r22_knowledge.support_for(record, sub, plan, scope=scope)
+        return ev.support_for(record, sub, plan, scope=scope)
     if not record.searchable or scope is None:
         return None
     if scope.excluded_topics & set(topics.topics(record.body)):

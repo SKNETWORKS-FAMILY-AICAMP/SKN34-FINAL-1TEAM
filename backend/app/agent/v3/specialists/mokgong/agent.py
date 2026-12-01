@@ -1,4 +1,4 @@
-"""목공 공통 지식 경로와 승인된 R22/R24 상담 경로를 연결한다."""
+"""목공 공통 지식 경로와 승인된 base/R24 상담 경로를 연결한다."""
 
 from __future__ import annotations
 
@@ -21,7 +21,9 @@ from . import source_policy, topics
 logger = logging.getLogger(__name__)
 
 _APPROVED_CACHE_SHA256 = "8956f38ceaae4a65343a39173c878f095c38cac2ae704d689246127dbbc3c2a5"
-_APPROVED_INDEX_FINGERPRINT = "76e5f780577654c6e3a53e2f4c47cf1cee7b1874b7e269770852906c4336a0f5"
+_APPROVED_BASE_INDEX_FINGERPRINT = (
+    "2dd6e635ab93718580fa50a18677eba9206fd9ac46d8fb4f93e8d6a07e532d8b"
+)
 _EXPECTED_EMBEDDING_MODEL = "text-embedding-3-small"
 _EXPECTED_CACHE_COVERAGE = {"total": 2182, "available": 2182}
 _APPROVED_ASSET_HASHES = {
@@ -63,8 +65,7 @@ def _asset_hashes(root: Path) -> dict[str, str]:
 @lru_cache(maxsize=2)
 def _approved_knowledge(embedding_model: str) -> _ApprovedKnowledge:
     """승인된 로컬 색인과 임베딩만 읽는다. 공급자 호출은 하지 않는다."""
-    from app.agent.v3.specialists.mokgong.engine.index import ROOT
-    from app.agent.v3.specialists.mokgong.engine.r22_knowledge import build_index
+    from app.agent.v3.specialists.mokgong.engine.index import ROOT, build_index
     from app.agent.v3.specialists.mokgong.engine.retrieval import EmbeddingCache
 
     if embedding_model != _EXPECTED_EMBEDDING_MODEL:
@@ -80,10 +81,10 @@ def _approved_knowledge(embedding_model: str) -> _ApprovedKnowledge:
         raise RuntimeError("approved_mokgong_embedding_cache_changed")
 
     kb = build_index()
-    if kb.fingerprint != _APPROVED_INDEX_FINGERPRINT:
+    if kb.fingerprint != _APPROVED_BASE_INDEX_FINGERPRINT:
         raise RuntimeError("approved_mokgong_index_fingerprint_changed")
     cache = EmbeddingCache.load(cache_path, model=embedding_model, dimensions=1536)
-    if cache.coverage(kb.base) != _EXPECTED_CACHE_COVERAGE:
+    if cache.coverage(kb) != _EXPECTED_CACHE_COVERAGE:
         raise RuntimeError("approved_mokgong_embedding_cache_coverage_incomplete")
     return _ApprovedKnowledge(kb=kb, cache=cache)
 
@@ -235,7 +236,14 @@ def _public_part(output) -> Part:
 
     if paragraphs[: len(claim_lines)] != claim_lines:
         raise ValueError("wood_public_answer_claim_order_mismatch")
-    notice_lines = paragraphs[len(claim_lines) :]
+    notice_lines = list(
+        dict.fromkeys(
+            [
+                *paragraphs[len(claim_lines) :],
+                *(getattr(output, "notices", ()) or ()),
+            ]
+        )
+    )
     sentences = [*claim_sentences, *(Sentence(text=line) for line in notice_lines)]
     if not sentences:
         part.unknown = ["설명을 만들지 못했어요"]
