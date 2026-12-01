@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
@@ -118,32 +117,14 @@ def _build_runtime() -> _Runtime:
 
 
 def _span_offsets(root_question: str, assigned_question: str) -> list[tuple[int, int, str]]:
-    """배정 문장의 토큰을 원문에서 순서대로 찾아 연속 구간별 원문 offset을 만든다."""
-    root_tokens = list(re.finditer(r"\S+", root_question))
-    assigned_tokens = list(re.finditer(r"\S+", assigned_question))
-    if not root_tokens or not assigned_tokens:
+    """원문에 한 번만 나타나는 정확한 연속 구절만 offset으로 인정한다."""
+    if not root_question or not assigned_question:
         raise ValueError("assigned_wood_request_spans_required")
-
-    spans: list[list[int]] = []
-    cursor = 0
-    previous_index = -2
-    for token in assigned_tokens:
-        wanted = token.group(0)
-        found = next(
-            (i for i in range(cursor, len(root_tokens)) if root_tokens[i].group(0) == wanted),
-            None,
-        )
-        if found is None:
-            raise ValueError("assigned_wood_segment_not_found_in_root_question")
-        source_token = root_tokens[found]
-        if found == previous_index + 1:
-            spans[-1][1] = source_token.end()
-        else:
-            spans.append([source_token.start(), source_token.end()])
-        previous_index = found
-        cursor = found + 1
-
-    return [(start, end, root_question[start:end]) for start, end in spans]
+    start = root_question.find(assigned_question)
+    if start < 0 or root_question.find(assigned_question, start + 1) >= 0:
+        raise ValueError("assigned_wood_request_source_spans_required")
+    end = start + len(assigned_question)
+    return [(start, end, root_question[start:end])]
 
 
 def _request_for_task(task: Task):
@@ -158,11 +139,15 @@ def _request_for_task(task: Task):
         # 슬롯 답변은 기존 Task.search_text 규칙대로 원 질문과 답을 함께 보낸다.
         root_question = task.search_text
         assigned_question = task.search_text
+        spans = _span_offsets(root_question, assigned_question)
+    elif task.source_question is not None and task.source_spans is not None:
+        root_question = task.source_question
+        spans = list(task.source_spans)
+        assigned_question = "\n".join(quote for _, _, quote in spans)
     else:
         root_question = task.asked or task.text
         assigned_question = task.search_text
-
-    spans = _span_offsets(root_question, assigned_question)
+        spans = _span_offsets(root_question, assigned_question)
     raw_context = getattr(task, "wood_context", None)
     if raw_context is None:
         raw_context = getattr(task.ctx, "wood_context", None)

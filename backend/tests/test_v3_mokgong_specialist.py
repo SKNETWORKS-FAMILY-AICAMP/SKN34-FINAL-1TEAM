@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from types import SimpleNamespace
 from uuid import uuid4
@@ -7,7 +8,7 @@ from uuid import uuid4
 import pytest
 from v3_kb import repo_kb
 
-from app.agent.v3 import orchestrator, trade_agent
+from app.agent.v3 import gate, orchestrator, trade_agent
 from app.agent.v3.answer import Part, Task
 from app.agent.v3.schemas import Section, Sentence, TurnContext
 from app.agent.v3.specialists import registered
@@ -15,6 +16,17 @@ from app.agent.v3.specialists.mokgong import agent
 from app.config import settings
 
 QUESTION = "목공 자재를 고를 때 무엇을 확인해야 하나요?"
+MULTI_TRADE_CASES = (
+    (
+        "목공하고 도배도 같이 진행하려고 합니다. 공정 순서를 알려주세요.",
+        "목공하고\n같이 진행하려고 합니다. 공정 순서를 알려주세요.",
+    ),
+    (
+        "몰딩 바꾸고 도배도 새로 하려는데 순서가 어떻게 돼요?",
+        "몰딩 바꾸고\n새로 하려는데 순서가 어떻게 돼요?",
+    ),
+)
+MULTI_TRADE_QUESTIONS = tuple(question for question, _ in MULTI_TRADE_CASES)
 
 
 def _context() -> TurnContext:
@@ -30,6 +42,99 @@ def _task() -> Task:
         ctx=_context(),
         asked=QUESTION,
     )
+
+
+def _multi_trade_tasks(monkeypatch: pytest.MonkeyPatch, question: str) -> list[Task]:
+    monkeypatch.setattr(gate.clf, "probs", lambda _text: {"trade": 0.99})
+    routed = gate.gate(question)
+    assert routed.route == "multi"
+    assert set(routed.trades) == {"mokgong", "dobae"}
+    root = Task(
+        text=question,
+        route=routed.route,
+        trades=routed.trades,
+        policy=routed.policy,
+        ctx=_context(),
+    )
+    return orchestrator.split(root)
+
+
+@pytest.mark.parametrize(("question", "expected_assigned"), MULTI_TRADE_CASES)
+def test_multi_trade_mokgong_request_uses_exact_original_spans(
+    monkeypatch: pytest.MonkeyPatch, question: str, expected_assigned: str
+) -> None:
+    from app.agent.v3.specialists.mokgong.engine import subordinate
+
+    tasks = _multi_trade_tasks(monkeypatch, question)
+    wood = next(task for task in tasks if task.trades == ["mokgong"])
+    dobae = next(task for task in tasks if task.trades == ["dobae"])
+
+    request = agent._request_for_task(wood)
+
+    assert request.root_question == question
+    assert request.assigned_question == expected_assigned
+    assert request.assigned_question == wood.text
+    assert "도배" not in request.assigned_question
+    assert "도 같이" not in request.assigned_question
+    assert "도 새로" not in request.assigned_question
+    assert dobae.source_spans is None
+    assert dobae.text == orchestrator.focus(question, "dobae", ["mokgong", "dobae"])
+    assert len(request.request_spans) == 2
+    for span in request.request_spans:
+        assert request.root_question[span.start_offset : span.end_offset] == span.quote
+    prepared = asyncio.run(subordinate.prepare_assigned_wood(request))
+    assert prepared.request.question == request.assigned_question
+
+
+def test_wood_span_fallback_rejects_reconstructed_noncontiguous_text() -> None:
+    with pytest.raises(ValueError, match="assigned_wood_request_source_spans_required"):
+        agent._span_offsets(
+            "목공하고 도배도 같이 진행하려고 합니다. 공정 순서를 알려주세요.",
+            "목공하고 같이 진행하려고 합니다. 공정 순서를 알려주세요.",
+        )
+
+
+@pytest.mark.parametrize("question", MULTI_TRADE_QUESTIONS)
+def test_live_multi_trade_mokgong_branch_keeps_no_evidence_abstention(
+    monkeypatch: pytest.MonkeyPatch, question: str
+) -> None:
+    from app.agent.v3.specialists.mokgong.engine import subordinate
+
+    tasks = _multi_trade_tasks(monkeypatch, question)
+    wood = next(task for task in tasks if task.trades == ["mokgong"])
+    runtime = SimpleNamespace(kb=object(), model=object(), search=object(), options=object())
+    prepared = object()
+    calls = {}
+    no_evidence = "승인된 근거를 확인하지 못해 답변을 확정하지 못했습니다."
+    monkeypatch.setattr(settings, "llm_live", True)
+    monkeypatch.setattr(agent, "_build_runtime", lambda: runtime)
+
+    async def prepare(request, **_kwargs):
+        calls["request"] = request
+        return prepared
+
+    async def consult(received, **_kwargs):
+        assert received is prepared
+        return SimpleNamespace(
+            status="no_evidence",
+            answer=no_evidence,
+            claims=[],
+            sources=[],
+            notices=[],
+        )
+
+    monkeypatch.setattr(subordinate, "prepare_assigned_wood", prepare)
+    monkeypatch.setattr(subordinate, "consult_assigned_wood", consult)
+
+    part = agent.run(
+        wood,
+        object(),
+        lambda _task, _kb: Part(route="trade", trade="mokgong"),
+    )
+
+    assert calls["request"].assigned_question == wood.text
+    assert part.sections == []
+    assert part.unknown == [no_evidence]
 
 
 def test_orchestrator_routes_mokgong_to_registered_agent(monkeypatch: pytest.MonkeyPatch) -> None:
