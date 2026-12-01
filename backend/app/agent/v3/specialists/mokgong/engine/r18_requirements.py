@@ -14,29 +14,16 @@ from .evidence import requirement_scope
 from .r15_requirements import (
     R15Plan,
     RequirementAtom,
-    build_r15_plan,
     validate_relation_graph,
 )
-from .r16_requirements import build_r16_plan
 from .schemas import ConsultInput, QuestionPlan
 from .state import family
 
 # 요청 목적의 표면형만 해석한다. 조건, 기술 사실, 정책상 적용성은 만들지 않는다.
-_DOCUMENT = re.compile(r"서류|증빙|증명서|인정서|시험성적서|인증서|제출물")
-_MEASURE = re.compile(r"실측|치수|측정|재야|재는|잴\s*지|규격|사이즈")
-_PRICE = re.compile(r"견적|총액|금액|가격|비용|단가|얼마(?!나\s*(?:걸|오래))")
-_DURATION = re.compile(r"기간|며칠|몇\s*일|얼마나\s*걸|언제\s*끝")
 _COMPARE = re.compile(r"비교|차이|장단점|어느\s*쪽|(?:바꿀|유지할|살릴)지|살려도|재사용")
-_SYMPTOM = re.compile(r"결로|누수|곰팡이|물방울|물자국|젖|물기|습기|물이?\s*새")
-_DIAGNOSIS = re.compile(
-    r"원인|왜|어디부터|뭐부터|무엇부터|(?:추가|보수|교체|시공).{0,18}(?:되[는나요]|해도|필요)"
-)
-_PREP = re.compile(r"준비|점검|확인|실측|치수|무엇을\s*정|뭘\s*정")
 _REQUEST = re.compile(
     r"[?？]|(?:알고|확인하고|비교하고)\s*싶|궁금|(?:알려|설명|비교|확인|검토)\s*해?\s*(?:주세요|줘)"
 )
-_OPEN = re.compile(r"^(?:먼저\s*)?(?:뭐|뭘|무엇|어떻게|어디|그럼|그러면)")
-_EXCLUDE_LINK = re.compile(r"말고|제외\s*하고|빼\s*고")
 _UNCONFIRMED = re.compile(r"아마|만약|가정|모르|같(?:아|아요|은데|습니다)|일지도")
 _FOLLOW_UP_CHECK = re.compile(
     r"^(?:(?:먼저|그럼|그러면)\s*){0,2}(?:뭐부터|뭘부터|무엇부터|어디부터|"
@@ -83,7 +70,6 @@ _ALTERNATIVE_MODIFIER = re.compile(
 _COMPARISON_LINK = re.compile(
     r"와|과|이랑|랑|대|vs\.?|또는|혹은|중(?:에서|에)?|비교|차이|대조|장단점"
 )
-_POLICY = req._POLICY_INTENTS
 
 
 def analysis_messages(
@@ -96,74 +82,6 @@ def analysis_messages(
 
 def _request_clauses(text: str) -> list[str]:
     return [text[a:b].strip() for a, b in req._clause_spans(text) if _REQUEST.search(text[a:b])]
-
-
-def _purpose(anchor: str, previous: str, original_intent: str, model_intent: str | None) -> str:
-    # 배경 문장에 있는 견적/시공 명사로 마지막 문의의 목적을 바꾸지 않는다.
-    # 같은 요청에 명시된 정책 목적은 유지하고, 복수 독립 질문은 기존 계획에 맡긴다.
-    clauses = _request_clauses(anchor)
-    tail = clauses[-1] if clauses else anchor
-    # 제외 표현은 목적 분류에서만 제거한다. 실제 원문/제약/정책 범위는
-    # 바꾸지 않는다. 뒤쪽이 명시 요청인 경우에만 제외 앞의 목적을 무시.
-    parts = _EXCLUDE_LINK.split(tail)
-    if len(parts) == 2 and _REQUEST.search(parts[1]):
-        tail = parts[1]
-    if _PRICE.search(tail):
-        return "price"
-    if _DURATION.search(tail):
-        return "period"
-    if original_intent == "safety" or (
-        original_intent == "legal" and "legal" in topics.goals(tail)
-    ):
-        return original_intent
-    if _DOCUMENT.search(tail):
-        return "safety" if stateful.risks(anchor) else "prep"
-    if _SYMPTOM.search(anchor + " " + previous) and _DIAGNOSIS.search(tail):
-        return "defect"
-    if _COMPARE.search(tail):
-        return "choose"
-    if _MEASURE.search(tail):
-        return "prep"
-    if _PREP.search(tail) and model_intent == "prep":
-        return "prep"
-    # 실제 원문에 근거한 목표 후보만 허용한다. 모델의 정책 목적 추가 금지.
-    if model_intent not in _POLICY and model_intent in set(topics.goals(tail)):
-        return model_intent
-    return original_intent
-
-
-def _literal_item(item, request, scope, old):
-    quote = item.request_quote
-    if (
-        not req._literal_anchor(quote, request.question)
-        or not req._restricted_anchor(quote, request.question)
-        or not any(quote in part for part in scope.parts)
-        or any(quote in part for part in scope.cancelled)
-        or quote not in old.request_quote
-        or item.subject not in req._ALLOWED_SUBJECTS
-        or item.intent not in req._ALLOWED_INTENTS
-        or not req._safe_generated(item.text, 600)
-        or not req._grounded_numbers(item.text, old.request_quote)
-        or not req._grounded_scope(item.text, old.request_quote)
-        or not req._preserves_restrictions(item.text, request.question)
-    ):
-        return False
-    # 모델 text는 적용 조건이나 기술 요구 본문으로 복사하지 않는다. 현재
-    # 원문 또는 검증된 진단 이력에 실제로 있는 대상/목적 힌트만 허용한다.
-    allowed = req._specific_families(old.request_quote)
-    allowed.add(family(old.subject))
-    if _OPEN.search(quote) or not req._specific_families(quote):
-        allowed.update(scope.subjects)
-    if family(item.subject) not in allowed:
-        return False
-    if (
-        item.intent in _POLICY
-        and item.intent != old.intent
-        and (item.intent != "safety" or not stateful.risks(old.request_quote))
-    ):
-        # 기존 위험은 안전 분류를 허용하지만 가격/기간/법률 요청을 만들어내지 않는다.
-        return False
-    return bool(_REQUEST.search(quote))
 
 
 def _safe_atom_quote(quote: str, anchor: str) -> bool:
@@ -813,104 +731,3 @@ def _attach_relation_atoms(request: ConsultInput, plan: R15Plan) -> R15Plan:
         )
     updated = plan.model_copy(update=updates, deep=True)
     return updated if validate_relation_graph(updated) else plan
-
-
-def build_plan(
-    request: ConsultInput,
-    scoped: ConsultInput,
-    base: QuestionPlan,
-    analysis: stateful.R14Analysis | None,
-) -> R15Plan:
-    """기존 상태 전이·위험·제약을 유지하고 실제 문의 단위만 검색용 정규화."""
-    checked = stateful._validated(analysis)
-    original = build_r16_plan(request, stateful.build_stateful_plan(request, scoped, base, checked))
-    fallback = build_r16_plan(request, stateful.build_stateful_plan(request, scoped, base, None))
-    scope = stateful._scope(request)
-    if not scope.parts or not fallback.subquestions or checked is None:
-        return original
-
-    # 원래 결정적 요구에 대한 보수적인 투영. 후보가 여러 독립 원문에
-    # 걸치는 경우는 기존 검증 계획을 유지한다. 누락 요구가 생기지 않는다.
-    projected = []
-    used = set()
-    for sub in fallback.subquestions:
-        if not requirement_scope(sub, fallback):
-            return original
-        candidates = [
-            (i, item)
-            for i, item in enumerate(checked.subquestions)
-            if _literal_item(item, request, scope, sub)
-            and sum(item.request_quote in s.request_quote for s in fallback.subquestions) == 1
-        ]
-        if len(candidates) != 1:
-            projected.append(sub)
-            continue
-        i, item = candidates[0]
-        if len(_request_clauses(sub.request_quote)) > 1:
-            # 복수의 실제 독립 요청을 단일 모델 힌트로 덮지 않는다.
-            projected.append(sub)
-            continue
-        text = sub.request_quote
-        prior_context = " ".join(m.text for m in scope.history if m.role == "user")
-        context = f"{text} {prior_context}"
-        if scope.moisture:
-            # 기존 안전한 진단 재서술은 그대로 유지한다.
-            text = sub.text
-        intent = _purpose(sub.request_quote, prior_context, sub.intent, item.intent)
-        subject = item.subject
-        if intent == "defect" and _SYMPTOM.search(context):
-            subject = "condensation"
-        elif subject not in topics.topics(sub.request_quote):
-            # 원문에 해당 대상 표기가 없으면 기존 안전한 주제 유지.
-            subject = sub.subject
-        allowed = req._specific_families(sub.request_quote) | {family(subject)}
-        policies = set(topics.goals(sub.request_quote)) & _POLICY
-        if sub.intent in _POLICY:
-            policies.add(sub.intent)
-        queries = req._query_list(
-            text, item.queries, sub.request_quote, allowed, policies, request.question
-        )
-        # 원문 및 기존의 안전한 진단 질의를 함께 보존한다.
-        queries = req._unique([*queries, *sub.queries])[: req._MAX_QUERIES]
-        projected.append(
-            sub.model_copy(
-                update={"text": text, "subject": subject, "intent": intent, "queries": queries}
-            )
-        )
-        used.add(i)
-
-    # 일부 원문 단위라도 투영 못 하면 기존에 검증된 다른 독립 요구를 잃지 않는다.
-    if not used:
-        return original
-    if any(
-        not any(s.request_quote in p.request_quote for p in projected)
-        for s in original.subquestions
-    ):
-        return original
-    # 같은 문의 원문에 대한 기존 관찰/질문 재서술만 정규화한다.
-    # 기존 위험 플래그를 하나라도 제거하지 않는다.
-    plan = req.RequirementPlan.model_validate(
-        original.model_dump(exclude={"atoms", "validation_revision"})
-    )
-    plan = plan.model_copy(
-        update={
-            "subquestions": projected,
-            "intents": req._unique(s.intent for s in projected),
-            "operation": projected[0].intent if projected else plan.operation,
-            "queries": req._unique(q for s in projected for q in s.queries)[:24],
-            "risk_flags": req._unique([*original.risk_flags, *fallback.risk_flags]),
-            "analysis_fallback": len(used) < len(projected),
-            "analysis_rejected_count": max(0, len(checked.subquestions) - len(used)),
-        }
-    )
-    return build_r15_plan(request, plan)
-
-
-def build_r27_plan(
-    request: ConsultInput,
-    scoped: ConsultInput,
-    base: QuestionPlan,
-    analysis: stateful.R14Analysis | None,
-) -> R15Plan:
-    """Attach relationship metadata only for the R27 workflow."""
-    return _attach_relation_atoms(request, build_plan(request, scoped, base, analysis))

@@ -5,16 +5,13 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from pydantic import ValidationError
-
 from app.agent.v3 import check
 from app.v2 import guard
 
 from ..topics import BY_TOPIC, CONTEXT_TOPICS, GOALS, expansion, goals, topics
-from .generation import messages
 from .schemas import ConsultInput, QuestionPlan, StrictModel, Subquestion
 from .state import family
-from .understanding import deterministic_plan, risks
+from .understanding import deterministic_plan
 
 MAX_REQUIREMENTS = 8
 _MAX_DRAFT_ITEMS = 24
@@ -385,24 +382,6 @@ def _preserves_restrictions(text: str, context: str) -> bool:
     return True
 
 
-def _anchor_families(
-    quote: str, base: QuestionPlan, history: list[str], allowed: set[str]
-) -> set[str]:
-    local = _families(topics(quote))
-    if not local:
-        for sub in base.subquestions:
-            if quote in sub.text or sub.text in quote:
-                local |= _families([sub.subject])
-        for text in history:
-            local |= _specific_families(text)
-    # 코드가 원문에서 특수하게 감지한 대상은 전체 원문 요청 인용에만
-    # 귀속한다. 다른 부위에 대한 짧은 인용에는 덧붙이지 않는다.
-    for sub in base.subquestions:
-        if sub.text in quote:
-            local |= _families([sub.subject])
-    return (local or allowed) & allowed
-
-
 def _content_grams(text: str) -> set[str]:
     return {
         word[i : i + 2]
@@ -460,76 +439,6 @@ def _query_list(
     ):
         queries.append(expanded)
     return _unique(queries)[:_MAX_QUERIES]
-
-
-def _model_subquestions(
-    request: ConsultInput,
-    base: QuestionPlan,
-    draft: RequirementAnalysis | None,
-    history: list[str],
-) -> list[RequirementSubquestion]:
-    if draft is None:
-        return []
-    allowed = _context_families(request, base, history)
-    active = _active_scope(request.question)
-    restriction_context = "\n".join([request.question, *history])
-    result = []
-    seen = set()
-    for item in draft.subquestions[:_MAX_DRAFT_ITEMS]:
-        quote, text = item.request_quote, item.text.strip()
-        if (
-            not _literal_anchor(quote, request.question)
-            or not _restricted_anchor(quote, request.question)
-            or item.subject not in _ALLOWED_SUBJECTS
-            or item.intent not in _ALLOWED_INTENTS
-        ):
-            continue
-        # 다른 독립 요구나 과거 발화의 숫자/공법을 이 요구의 전제로
-        # 옮기지 않는다. 이력은 대상 해석에만 사용한다.
-        if active != request.question and quote not in active:
-            continue
-        if not _request_text(text, quote):
-            continue
-        if not _preserves_restrictions(text, restriction_context):
-            continue
-        local = _anchor_families(quote, base, history, allowed)
-        subject = family(item.subject)
-        if subject not in local:
-            continue
-        found = _specific_families(text)
-        if (found and found.isdisjoint(allowed)) or found & (allowed - local):
-            continue
-        if not _related(text, "\n".join([quote, *history]), local):
-            continue
-        # 금액·공기·법적 문의는 사용자가 실제로 요청한 경우에만 새 분석 항목이 된다.
-        # 안전 확인은 기존 위험이나 원문에 있는 안전 목적에서만 확장한다.
-        anchor_intents = set(goals(quote)) | {
-            s.intent for s in base.subquestions if quote in s.text or s.text in quote
-        }
-        if base.risk_flags or risks(quote):
-            anchor_intents.add("safety")
-        generated_policy = ({item.intent} | set(goals(text))) & _POLICY_INTENTS
-        if generated_policy - anchor_intents:
-            continue
-        if item.intent in _POLICY_INTENTS and item.intent not in goals(text):
-            continue
-        key = (re.sub(r"\s+", "", text), subject, item.intent)
-        if key in seen:
-            continue
-        seen.add(key)
-        result.append(
-            RequirementSubquestion(
-                id="",
-                text=text,
-                subject=item.subject,
-                intent=item.intent,
-                queries=_query_list(
-                    text, item.queries, quote, local, anchor_intents, restriction_context
-                ),
-                request_quote=quote,
-            )
-        )
-    return result
 
 
 def _fallback_sub(request: ConsultInput, sub: Subquestion) -> RequirementSubquestion:
@@ -634,61 +543,6 @@ def _request_terms(text: str) -> set[str]:
     return terms
 
 
-def _replacement_group(
-    base_sub: RequirementSubquestion, candidates: list[RequirementSubquestion]
-) -> list[RequirementSubquestion]:
-    # 원문 인용과 분해 텍스트의 명시 항목 보존을 각각 확인한다.
-    # 정확한 원문 인용만으로 좁은 facet 하나가 전체 요청을 대체하지 않는다.
-    eligible = [
-        c
-        for c in candidates
-        if base_sub.request_quote in c.request_quote
-        and family(base_sub.subject) == family(c.subject)
-    ]
-    main = [c for c in eligible if c.intent == base_sub.intent]
-    if not main:
-        return []
-    for c in main:
-        if c.text == base_sub.text:
-            return [c]
-    # 명시적인 제외·취소·한정은 단순 키워드 충족으로 대체하지 않는다.
-    if _RESTRICTION.search(base_sub.text) or _EXCLUSIVE.search(base_sub.text):
-        return []
-    # 명시 정책 요청은 다른 목적의 facet이 대체하지 않도록 한다.
-    if base_sub.intent in _POLICY_INTENTS:
-        eligible = main
-    terms = _request_terms(base_sub.text)
-    chosen: list[RequirementSubquestion] = []
-    remaining = set(terms)
-    first = max(main, key=lambda c: sum(t in c.text.casefold() for t in terms))
-    chosen.append(first)
-    remaining -= {t for t in remaining if t in first.text.casefold()}
-    while remaining:
-        alternatives = [c for c in eligible if c not in chosen]
-        if not alternatives:
-            return []
-        best = max(alternatives, key=lambda c: sum(t in c.text.casefold() for t in remaining))
-        covered = {t for t in remaining if t in best.text.casefold()}
-        if not covered:
-            return []
-        chosen.append(best)
-        remaining -= covered
-    return chosen
-
-
-def _overflow(request: ConsultInput, subs: list[RequirementSubquestion]) -> RequirementSubquestion:
-    """8개 상한이 초과되면 남은 명시 요구를 단일 원문 범위로 묶는다."""
-    quote = request.question.strip()
-    return RequirementSubquestion(
-        id="",
-        text="\n".join(s.text for s in subs),
-        subject=subs[0].subject,
-        intent=subs[0].intent,
-        queries=_unique(q for s in subs for q in [s.text, *s.queries])[:_MAX_QUERIES],
-        request_quote=quote,
-    )
-
-
 def _literal_conditions(
     request: ConsultInput, base: QuestionPlan, draft: RequirementAnalysis | None
 ) -> list[str]:
@@ -756,95 +610,3 @@ def _unknown_conditions(
             continue
         result.append(text)
     return _unique(result)[:_MAX_CONDITIONS]
-
-
-def analysis_messages(request: ConsultInput, base: QuestionPlan) -> list[tuple[str, str]]:
-    """원문과 과거 사용자 문장은 별도 마스킹된 JSON 데이터로 전달한다."""
-    history = _allowed_history(request, base)
-    return messages(
-        "requirements",
-        {
-            "question": request.question,
-            "prior_user_context": history,
-            "baseline_plan": base.model_dump(exclude={"fact_updates"}),
-            "allowed_subjects": sorted(_ALLOWED_SUBJECTS),
-            "allowed_intents": sorted(_ALLOWED_INTENTS),
-            "max_requirements": MAX_REQUIREMENTS,
-        },
-    )
-
-
-def build_plan(
-    request: ConsultInput, base: QuestionPlan, draft: RequirementAnalysis | None
-) -> RequirementPlan:
-    """현재 요구를 보존하고 검증된 분석으로 세부 검색 계획을 구성한다."""
-    original_draft_size = (
-        len(draft.subquestions)
-        if isinstance(draft, RequirementAnalysis) and isinstance(draft.subquestions, list)
-        else 0
-    )
-    if draft is not None:
-        try:
-            draft = RequirementAnalysis.model_validate(
-                draft.model_dump(warnings=False), strict=True
-            )
-        except (ValidationError, AttributeError, TypeError):
-            draft = None
-    history = _allowed_history(request, base)
-    original = _base_requirements(request, base)
-    candidates = _model_subquestions(request, base, draft, history)
-    chosen: list[RequirementSubquestion] = []
-    if len(original) > MAX_REQUIREMENTS:
-        # 넘치는 명시 요청은 순서대로 보존하되 정책별 목적부터
-        # 독립 슬롯에 배치한다. 나머지는 원문 범위가 있는 묶음이다.
-        policy = []
-        for intent in _unique(s.intent for s in original):
-            if intent in _POLICY_INTENTS:
-                first = next((s for s in original if s.intent == intent), None)
-                if first is not None:
-                    policy.append(first)
-        ordered = [*policy, *(s for s in original if s not in policy)]
-        chosen = [
-            *ordered[: MAX_REQUIREMENTS - 1],
-            _overflow(request, ordered[MAX_REQUIREMENTS - 1 :]),
-        ]
-    else:
-        for i, sub in enumerate(original):
-            group = _replacement_group(sub, candidates)
-            # 남은 원문 요구마다 최소 한 슬롯을 먼저 예약한다.
-            available = MAX_REQUIREMENTS - len(chosen) - (len(original) - i - 1)
-            chosen.extend(group if group and len(group) <= available else [sub])
-    chosen = list({(s.text, s.subject, s.intent, s.request_quote): s for s in chosen}.values())
-    for item in candidates:
-        if len(chosen) >= MAX_REQUIREMENTS:
-            break
-        if any(
-            item.text == old.text
-            and family(item.subject) == family(old.subject)
-            and item.intent == old.intent
-            for old in chosen
-        ):
-            continue
-        chosen.append(item)
-    accepted_model_count = sum(any(s is c for c in candidates) for s in chosen)
-    subs = [s.model_copy(update={"id": f"q{i}"}) for i, s in enumerate(chosen, 1)]
-    data = base.model_dump(exclude={"subquestions"})
-    # 상태 적용 권한은 기존 계획의 값을 그대로 전달한다. 분석 모델에는
-    # FactUpdate나 정책·위험 플래그를 만들거나 삭제할 출력 필드가 없다.
-    data.update(
-        subquestions=subs,
-        requirement_mode=True,
-        analysis_fallback=not bool(accepted_model_count),
-        analysis_rejected_count=max(0, original_draft_size - accepted_model_count),
-        intents=_unique([*base.intents, *(s.intent for s in original), *(s.intent for s in subs)]),
-        queries=_unique(
-            [
-                *(base.queries if _active_scope(request.question) == request.question else []),
-                *(q for s in subs for q in s.queries),
-            ]
-        )[:24],
-        requested_scope=request.question.strip(),
-        explicit_conditions=_literal_conditions(request, base, draft),
-        unknown_conditions=_unknown_conditions(request, base, draft, history),
-    )
-    return RequirementPlan.model_validate(data, strict=True)

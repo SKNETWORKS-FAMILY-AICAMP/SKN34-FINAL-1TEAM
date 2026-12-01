@@ -13,7 +13,6 @@ from . import generation
 from . import requirements as req
 from .schemas import ConsultInput, FactUpdate, HistoryMessage, QuestionPlan, StrictModel
 from .state import family, user_subjects
-from .understanding import deterministic_plan, risks
 
 # 의문·가정의 취소 여부와 실제 취소 결정을 구분한다.
 _CANCEL = re.compile(
@@ -439,7 +438,7 @@ def _diagnostic_base(
     )[:500]
     # 진단 분류는 검색 후보를 좁히는 용도뿐이다. 실제 원문 anchor와 출처 정책은 기존 검증을 거친다.
     # 원문 문의의 확인 목적을 습기 원인 조사로 구체화하되,
-    # 원문 인용은 build_plan에서 현재 발화의 연속 부분으로 검증한다.
+    # 원문 인용은 질문 프레임을 만들 때 현재 발화의 연속 부분으로 검증한다.
     diagnostic = "젖음 원인과 결로·누수 가능성 확인"
     subs = [
         s.model_copy(
@@ -462,117 +461,5 @@ def _diagnostic_base(
             "intents": _unique(s.intent for s in subs),
             "operation": subs[0].intent if subs else base.operation,
             "queries": _unique([scoped.question, query]),
-        }
-    )
-
-
-def build_stateful_plan(
-    original: ConsultInput,
-    scoped: ConsultInput,
-    base: QuestionPlan,
-    analysis: R14Analysis | None,
-) -> req.RequirementPlan:
-    """기존 요구 검증을 실행한 뒤 현재 원문과 상태 분석 경계를 복원한다."""
-    scope = _scope(original)
-    checked = _validated(analysis)
-    updates = checked.fact_updates[:20] if checked is not None else []
-    if not scope.parts:
-        data = base.model_dump(exclude={"subquestions"})
-        data.update(
-            subjects=list(scope.subjects),
-            subquestions=[],
-            queries=[],
-            intents=[],
-            risk_flags=[],
-            requested_scope=original.question.strip(),
-            explicit_conditions=req._literal_conditions(original, base, None),
-            unknown_conditions=[],
-            fact_updates=updates,
-            topic_shift=scope.reset,
-            decision_impact="general",
-            analysis_fallback=checked is None,
-            analysis_rejected_count=len(checked.subquestions) if checked else 0,
-        )
-        return req.RequirementPlan.model_validate(data, strict=True)
-    built = []
-    for part in scope.parts:
-        current = scoped.model_copy(update={"question": part})
-        part_base = base if part == scoped.question else deterministic_plan(current)
-        part_base = _diagnostic_base(original, current, part_base, scope)
-        draft = _project(checked, part, original)
-        built.append(req.build_plan(current, part_base, draft))
-    # 단일 구간도 기존 build_plan을 그대로 통과한다. 여러 구간은 현재 원문 인용을 유지한다.
-    result = built[-1]
-    subs = []
-    seen = set()
-    for p in built:
-        for s in p.subquestions:
-            if (
-                s.request_quote not in original.question
-                or any(s.request_quote in c for c in scope.cancelled)
-                or original.question.count(s.request_quote) != 1
-            ):
-                continue
-            key = (s.text, s.subject, s.intent, s.request_quote)
-            if key in seen:
-                continue
-            seen.add(key)
-            # 이전 작업이 검색어로 되살아나지 않도록 원문 취소 제한도 다시 적용한다.
-            queries = [
-                q
-                for q in s.queries
-                if req._preserves_restrictions(q, original.question)
-                and not any(c in q for c in scope.cancelled)
-            ]
-            subs.append(s.model_copy(update={"queries": _unique(queries)}))
-    # 여러 구간에서는 정책 목적을 우선 보존. 기존 8개 상한 유지.
-    if len(subs) > req.MAX_REQUIREMENTS:
-        priority = [s for s in subs if s.intent in req._POLICY_INTENTS]
-        subs = [*priority, *(s for s in subs if s not in priority)][: req.MAX_REQUIREMENTS]
-    subs = [s.model_copy(update={"id": f"q{i}"}) for i, s in enumerate(subs, 1)]
-    all_risks = _unique(
-        [r for p in built for r in p.risk_flags] + [r for part in scope.parts for r in risks(part)]
-    )
-    conditions = _unique(
-        [
-            *req._literal_conditions(
-                original, base.model_copy(update={"explicit_conditions": []}), None
-            ),
-            *(x for p in built for x in p.explicit_conditions),
-            *scope.cancelled,
-            *(c for c in _clauses(original.question) if scope.moisture and _MOISTURE.search(c)),
-        ]
-    )[: req._MAX_CONDITIONS]
-    # 원문 전체를 그대로 둬 검색 정책이 부정·한정·공통 위험을 확인할 수 있다.
-    # 사용자의 과거 발화는 queries에만 쓰며 requested_scope/anchor에는 넣지 않는다.
-    return result.model_copy(
-        update={
-            "subquestions": subs,
-            "subjects": (list(scope.subjects) or ["general"])
-            if scope.moisture
-            else _unique([*scope.subjects, *(s for p in built for s in p.subjects)]),
-            "intents": _unique([i for p in built for i in p.intents]),
-            "risk_flags": all_risks,
-            "queries": _unique(q for s in subs for q in s.queries)[:24],
-            "requested_scope": original.question.strip(),
-            "explicit_conditions": conditions,
-            "unknown_conditions": _unique(x for p in built for x in p.unknown_conditions)[
-                : req._MAX_CONDITIONS
-            ],
-            "fact_updates": updates,
-            "topic_shift": scope.reset or result.topic_shift,
-            "decision_impact": "risk" if all_risks else "general",
-            "analysis_fallback": all(p.analysis_fallback for p in built),
-            "analysis_rejected_count": max(
-                sum(p.analysis_rejected_count for p in built),
-                (
-                    len(checked.subquestions)
-                    - sum(
-                        len(_project(checked, part, original).subquestions) for part in scope.parts
-                    )
-                )
-                if checked
-                else 0,
-            ),
         }
     )
