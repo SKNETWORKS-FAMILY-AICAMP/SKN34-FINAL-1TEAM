@@ -30,11 +30,11 @@ _DEFINITION_REQUEST = re.compile(
     r"(?:역할|기능|뜻|의미).{0,12}(?:뭐|무엇|어떤|무슨)"
 )
 _DEPENDENT_WORK = re.compile(
-    r"(?:교체|설치|철거|보수|시공|변경|추가|수리|공사|작업)\s*(?:하고|하려고|하려는데|하는데|한\s*뒤)\s*[,，]?$"
+    r"(?:교체|설치|철거|보수|시공|변경|추가|수리|공사|작업|바꾸)"
+    r"(?:고|하고|하려고|하려는데|하는데|한\s*뒤)\s*[,，]?$"
 )
-_ORDER_QUESTION = re.compile(
-    r"^(?:그\s*다음\s*)?(?:순서(?:는|가|를)?|어떤\s*순서로|무슨\s*순서로)\s*"
-)
+_BARE_TRADE_CONNECTOR = re.compile(r"^(?:목공|목수|내장\s*공)\s*(?:하고|과|와|이랑|랑)\s*[,，]?$")
+_ORDER_QUESTION = re.compile(r"(?:순서(?:는|가|를)?|어떤\s*순서로|무슨\s*순서로)")
 _FINISH_WORK = re.compile(r"교체|설치|시공|붙이|붙여|부착|고정|달(?:기|아|면)")
 _PRECHECK_REQUEST = re.compile(
     r"확인|점검|검사|준비|살펴|(?:해|하여|붙여)도\s*(?:되|괜찮|될)|"
@@ -145,16 +145,24 @@ def active_substrate_observations(texts):
 def _dependent_order_root(part):
     """연결어 뒤 순서 문의는 두 개의 독립 요청이 아니다."""
     clauses = [part[a:b].strip() for a, b in req._clause_spans(part) if part[a:b].strip()]
-    if len(clauses) != 2:
+    if len(clauses) < 2:
         return False
-    lead, tail = clauses
+    lead, tail_clauses = clauses[0], clauses[1:]
+    order_clauses = [clause for clause in tail_clauses if _ORDER_QUESTION.search(clause)]
+    if len(order_clauses) != 1 or any(
+        stateful._REQUEST.search(clause) for clause in tail_clauses if clause not in order_clauses
+    ):
+        return False
+    tail = " ".join(tail_clauses)
     labels = relations._clause_topic_labels(lead)
+    dependent_work = (
+        _DEPENDENT_WORK.search(lead) and sum(len(values) for values in labels.values()) == 1
+    )
+    bare_trade = _BARE_TRADE_CONNECTOR.fullmatch(lead)
     return bool(
-        _DEPENDENT_WORK.search(lead)
+        (dependent_work or bare_trade)
         and not stateful._REQUEST.search(lead)
-        and _ORDER_QUESTION.search(tail)
         and stateful._REQUEST.search(tail)
-        and sum(len(values) for values in labels.values()) == 1
         and not (set(topics.topics(tail)) - topics.CONTEXT_TOPICS)
     )
 
@@ -598,17 +606,17 @@ def _fallback_groups(request, scoped, base, scope):
         bases.append((current, part_base))
         requirements = req._base_requirements(current, part_base)
         if _dependent_order_root(part):
-            # 작업 동사만 있는 앞 절을 별도 공법 요청으로 만들지 않는다.
+            # 연결된 대상/작업 조각을 별도 공법 요청으로 만들지 않는다.
             subjects = {family(s.subject) for s in requirements if s.subject != "general"}
             ordered = [s for s in requirements if s.intent == "order"]
-            if len(subjects) == 1 and ordered:
-                chosen = next((s for s in ordered if s.subject != "general"), ordered[0])
+            if len(subjects) <= 1 and len(ordered) == 1:
+                chosen = ordered[0]
                 requirements = [
                     chosen.model_copy(
                         update={
                             "request_quote": part,
                             "text": part,
-                            "subject": next(iter(subjects)),
+                            "subject": next(iter(subjects), chosen.subject),
                             "queries": [part, *chosen.queries],
                         }
                     )
@@ -1040,6 +1048,22 @@ def build_question_frame(
         ]
         fallback_used = True
     subs = [s.model_copy(update={"id": f"q{i}"}) for i, s in enumerate(chosen, 1)]
+    if not scope.cancelled and not deferred and _dependent_order_root(request.question):
+        order_subs = [sub for sub in subs if sub.intent == "order"]
+        subjects = {family(sub.subject) for sub in subs if sub.subject != "general"}
+        if len(order_subs) == 1 and len(subjects) <= 1:
+            order_sub = order_subs[0]
+            subs = [
+                order_sub.model_copy(
+                    update={
+                        "id": "q1",
+                        "text": request.question.strip(),
+                        "request_quote": request.question.strip(),
+                        "subject": next(iter(subjects), order_sub.subject),
+                    }
+                )
+            ]
+            fallback_used = fallback_used or len(chosen) > 1
 
     context_conditions = list(request.context_conditions)
     # Literal observations inform precaution only; they cannot assert a cause.

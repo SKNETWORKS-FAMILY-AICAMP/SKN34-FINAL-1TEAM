@@ -80,6 +80,26 @@ _CONDITION_EXPRESSION = re.compile(
     r"달라|다르|단정.{0,12}(?:않|못|없)|확정.{0,12}(?:않|못|없)|"
     r"보장.{0,12}(?:않|못|없)|제외|금지"
 )
+_ORDER_DURATION_DETAIL = re.compile(
+    r"며칠|몇\s*(?:일|시간|주|개월|년)|얼마나\s*(?:걸|소요)|"
+    r"(?:공사|시공)\s*기간|소요\s*시간|정확한\s*(?:기간|일정|일수)"
+)
+_DURATION_RELEVANT_CLAIM = re.compile(r"기다리|대기|건조|양생|말리|마르|시간|기간|소요")
+_WOOD_BEFORE_FINISH_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"목공.{0,60}(?:도배|마감).{0,25}(?:전(?:에)?|먼저|끝내|마치|완료)",
+        r"목공.{0,45}(?:먼저|선행).{0,35}(?:도배|마감)",
+        r"(?:도배|마감).{0,45}목공.{0,25}(?:준비된|준비한|끝낸|마친|완료된)\s*뒤",
+        r"목공.{0,45}마감.{0,45}(?:바탕|목공).{0,25}(?:준비된|준비한)\s*뒤",
+        r"(?:몰딩|바탕\s*보수|교체).{0,45}도배.{0,25}(?:보다\s*먼저|전(?:에)?|먼저|끝내|마치)",
+    )
+)
+_EXPLICIT_ORDER_SCOPE = re.compile(
+    r"(?P<scope>[^,;.!?。]{1,60}?(?:함께\s*진행할\s*때(?:는|에는)?|함께\s*한다면|"
+    r"함께\s*진행하는\s*경우(?:에는)?|(?:교체|시공|설치|보수)한다면|"
+    r"(?:교체|시공|설치|보수)하는\s*경우(?:에는)?))"
+)
 _CHECK_ACTION = re.compile(
     r"(?:확인|검토|점검|실측|협의|대조)(?:하|해|합|받|이\s*필요|가\s*필요|해야|할)"
 )
@@ -365,6 +385,104 @@ def _condition_expressed(text: str, applicability: str) -> bool:
     return False
 
 
+def _expresses_wood_before_finish(text: str, *, require_wallpaper: bool = False) -> bool:
+    normalized = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text))
+    if require_wallpaper and not any(term in normalized for term in ("도배", "마감")):
+        return False
+    return any(pattern.search(normalized) for pattern in _WOOD_BEFORE_FINISH_PATTERNS)
+
+
+def _single_contextual_wood_dobae_order_id(plan: QuestionPlan) -> str | None:
+    """단일 목공·도배 순서 요청만 verifier 누락 보정 후보로 인정한다."""
+    if len(plan.subquestions) != 1:
+        return None
+    sub = plan.subquestions[0]
+    if sub.intent != "order" or sub.subject not in {"general", "molding"}:
+        return None
+    if "함께 언급된 공종 문맥: 도배" not in plan.explicit_conditions:
+        return None
+    quote = sub.request_quote or sub.text
+    if _ORDER_DURATION_DETAIL.search(quote):
+        return None
+    atoms = list(getattr(plan, "atoms", ()))
+    requests = [
+        atom
+        for atom in atoms
+        if atom.subquestion_id == sub.id and atom.kind == "request" and atom.relation == "root"
+    ]
+    facets = [
+        atom
+        for atom in atoms
+        if atom.subquestion_id == sub.id and atom.kind == "facet" and atom.relation == "requires"
+    ]
+    if (
+        len(atoms) != 2
+        or len(requests) != 1
+        or len(facets) != 1
+        or requests[0].request_quote != quote
+        or facets[0].request_quote != quote
+    ):
+        return None
+    return sub.id
+
+
+def _expressed_order_applicability(text: str) -> str:
+    match = _EXPLICIT_ORDER_SCOPE.search(text)
+    return match.group("scope").strip() if match is not None else ""
+
+
+def _normalise_single_order_applicability(
+    draft: GenerationDraft, plan: QuestionPlan
+) -> GenerationDraft:
+    """단일 목공·도배 순서 claim의 빈 적용 범위만 본문에서 그대로 채운다."""
+    subquestion_id = _single_contextual_wood_dobae_order_id(plan)
+    if subquestion_id is None:
+        return draft
+    claims = []
+    changed = False
+    for claim in draft.claims:
+        if (
+            claim.subquestion_id == subquestion_id
+            and claim.status == "conditional"
+            and not claim.applicability.strip()
+            and _expresses_wood_before_finish(claim.text, require_wallpaper=True)
+        ):
+            applicability = _expressed_order_applicability(claim.text)
+            if applicability:
+                claim = claim.model_copy(update={"applicability": applicability})
+                changed = True
+        claims.append(claim)
+    return draft.model_copy(update={"claims": claims}) if changed else draft
+
+
+def _supported_single_wood_dobae_order(
+    draft: GenerationDraft,
+    plan: QuestionPlan,
+    matches: dict[str, EvidenceMatch],
+    accepted_indices: list[int],
+) -> str | None:
+    """승인된 주장과 인용 근거가 같은 단일 목공·도배 순서를 직접 표현할 때만 반환."""
+    subquestion_id = _single_contextual_wood_dobae_order_id(plan)
+    if subquestion_id is None:
+        return None
+    for index in accepted_indices:
+        claim = draft.claims[index]
+        if claim.subquestion_id != subquestion_id or not _expresses_wood_before_finish(
+            claim.text, require_wallpaper=True
+        ):
+            continue
+        for evidence_id in claim.evidence_ids:
+            match = matches.get(evidence_id)
+            if (
+                match is not None
+                and match.support in {"direct", "conditional"}
+                and _usable_evidence(match.evidence)
+                and _expresses_wood_before_finish(evidence_text(match.evidence))
+            ):
+                return subquestion_id
+    return None
+
+
 def _readonly_text(state: ConsultationState, subject: str) -> str:
     return "\n".join(
         f"{f.key}: {f.value}"
@@ -586,6 +704,13 @@ def _claim_issue(
         or guard.BANNED.search(text)
     ):
         return "invalid_claim_text"
+    if (
+        sub.intent in {"order", "period"}
+        and sub.subject in {"general", "molding"}
+        and _ORDER_DURATION_DETAIL.search(sub.text + " " + (sub.request_quote or ""))
+        and not _DURATION_RELEVANT_CLAIM.search(text)
+    ):
+        return "claim_not_answering_requested_duration"
     if not claim.evidence_ids or len(claim.evidence_ids) > 6:
         return "missing_claim_citation"
     chosen: list[EvidenceMatch] = []
@@ -680,6 +805,7 @@ def validate(
     report: VerificationReport | None = None,
     require_review: bool = False,
 ) -> Validated:
+    draft = _normalise_single_order_applicability(draft, plan)
     by_id = {m.evidence.id: m for m in matches}
     issues: list[str] = []
     claims: list[Claim] = []
@@ -735,8 +861,14 @@ def validate(
     requested = {s.id for s in plan.subquestions}
     missing = requested - covered
     if require_review and report is not None:
-        # 유효한 부분 주장은 유지하되 검토가 발견한 질문 누락은 별도로 남긴다.
-        missing |= set(report.missing_subquestion_ids) & requested
+        # 검토 모델의 누락 표시는 유지한다. 단일 목공·도배 순서가
+        # 승인된 주장과 인용 근거 양쪽에서 확인된 경우만 오판을 보정한다.
+        report_missing = set(report.missing_subquestion_ids) & requested
+        supported_order_id = _supported_single_wood_dobae_order(draft, plan, by_id, accepted)
+        if supported_order_id in report_missing:
+            report_missing.discard(supported_order_id)
+            issues.append("verifier_missing_overridden_by_supported_order_relation")
+        missing |= report_missing
     if missing:
         issues.append("missing_subquestions")
     return Validated(claims, accepted, missing, issues)

@@ -92,6 +92,11 @@ class _Run:
         return matches, missing
 
 
+def _final_missing(requested: set[str], covered: set[str], verifier_missing: set[str]) -> set[str]:
+    """Keep verifier-declared partial requirements unresolved when another claim survives."""
+    return (requested - covered) | (verifier_missing & requested)
+
+
 async def consult(
     request: ConsultInput,
     *,
@@ -175,8 +180,7 @@ async def consult(
         trace.warnings.append("no_approved_evidence")
 
     covered = {claim.subquestion_id for claim in claims}
-    missing.update(requested - covered)
-    missing.difference_update(covered)
+    missing = _final_missing(requested, covered, missing)
     state = state.model_copy(
         update={
             "active_subquestions": sorted(requested),

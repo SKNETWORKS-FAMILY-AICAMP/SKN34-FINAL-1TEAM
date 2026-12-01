@@ -54,6 +54,10 @@ _INTENTS = {
 }
 _RISK_GOALS = frozenset({"safety", "legal", "defect", "price", "period"})
 _HIGH_RISK_GOALS = frozenset({"safety", "legal", "defect"})
+_EXPLICIT_ORDER_CONTEXTS = frozenset({"electrical"})
+_GENERIC_WOOD_FINISH_ORDER = re.compile(
+    r"(?:마감|도배).{0,35}목공.{0,15}바탕|목공.{0,15}바탕.{0,35}(?:마감|도배)"
+)
 _LOW_AUTHORITY = frozenset({"blog", "community", "platform", "experience", "news", "book"})
 _CARD_GENERAL_SCOPES = frozenset(
     {
@@ -188,6 +192,22 @@ def _topic_fit(record: Record, sub: Subquestion, plan: QuestionPlan) -> bool:
     offered = record.subjects - topics.CONTEXT_TOPICS
     if wanted and offered and not wanted & offered:
         return False
+    if not wanted and "order" in goal_set(sub):
+        # Electrical fixtures remain explicit subjects even though electrical
+        # is also a cross-trade context topic. Generic wood/finish order queries
+        # must not pull unrelated door, floor or baseboard records.
+        explicit_contexts = set(topics.topics(sub.text)) & _EXPLICIT_ORDER_CONTEXTS
+        if explicit_contexts:
+            if not explicit_contexts & record.subjects or not explicit_contexts & set(
+                topics.topics(record.body)
+            ):
+                return False
+        elif (
+            getattr(record, "card_id", "") != "mokgong.order.mokgong-timing"
+            or offered
+            or not _GENERIC_WOOD_FINISH_ORDER.search(record.body)
+        ):
+            return False
     # 가구와 건축 출입문은 단어가 겹쳐도 적용 범위가 다르다.
     door_topics = {
         "door",

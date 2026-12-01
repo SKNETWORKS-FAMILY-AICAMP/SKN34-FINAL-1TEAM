@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 _APPROVED_CACHE_SHA256 = "8956f38ceaae4a65343a39173c878f095c38cac2ae704d689246127dbbc3c2a5"
 _APPROVED_BASE_INDEX_FINGERPRINT = (
-    "2dd6e635ab93718580fa50a18677eba9206fd9ac46d8fb4f93e8d6a07e532d8b"
+    "529e9e315ff8ce9b60cea2e793544735ca823ceb82ca573cdfd43966edb92963"
 )
 _EXPECTED_EMBEDDING_MODEL = "text-embedding-3-small"
 _EXPECTED_CACHE_COVERAGE = {"total": 2182, "available": 2182}
@@ -129,11 +129,15 @@ def _span_offsets(root_question: str, assigned_question: str) -> list[tuple[int,
 
 def _request_for_task(task: Task):
     from app.agent.v3.specialists.mokgong.engine.schemas import ConsultationState
+    from app.agent.v3.specialists.mokgong.engine.stateful_requirements import (
+        valid_context_conditions,
+    )
     from app.agent.v3.specialists.mokgong.engine.subordinate import (
         WoodAssignedRequest,
         WoodContext,
         WoodRequestSpan,
     )
+    from app.agent.v3.trades import BY_CODE, mention_spans, trades_in
 
     if task.slot and task.value:
         # 슬롯 답변은 기존 Task.search_text 규칙대로 원 질문과 답을 함께 보낸다.
@@ -157,6 +161,24 @@ def _request_for_task(task: Task):
         context = raw_context.model_copy(deep=True)
     else:
         context = WoodContext.model_validate(raw_context)
+
+    # Multi-trade routing keeps only the wood request spans. Retain the other
+    # mentioned trade as context for a sequence question without assigning it
+    # as a second wood request.
+    if "order" in topics.goals(root_question):
+        other_codes = [code for code in trades_in(root_question) if code != "mokgong"]
+        assigned_ranges = [(start, end) for start, end, _ in spans]
+        contextual_trades = [
+            BY_CODE[code].ko
+            for start, end, code in mention_spans(root_question, other_codes)
+            if not any(a <= start and end <= b for a, b in assigned_ranges)
+        ]
+        if contextual_trades:
+            condition = f"함께 언급된 공종 문맥: {', '.join(contextual_trades)}"
+            if valid_context_conditions([condition]):
+                context.context_conditions = list(
+                    dict.fromkeys([*context.context_conditions, condition])
+                )
 
     raw_state = getattr(task, "wood_state", None)
     if raw_state is None:
