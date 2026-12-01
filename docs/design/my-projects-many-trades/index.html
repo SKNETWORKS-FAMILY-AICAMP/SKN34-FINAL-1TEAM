@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>내 공사 목록 · 공정이 많아질 때 방향 5개 (12/1)</title>
+<style>
+:root{--g50:#f8f9fb;--g100:#f1f3f6;--g200:#e3e6eb;--g300:#ced3da;--g400:#acb3be;--g500:#7f8a99;--g600:#616c7b;--g700:#495563;--g900:#1b222c;--b50:#ebf2fe;--b100:#cfe1fe;--b300:#75a8f6;--b600:#1b66d8;--b700:#1856b4;--ok:#038046;--okw:#ecf9f3;--wa:#984c00;--waw:#fff4ea;--or:#e8710a}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard Variable","Pretendard","Malgun Gothic",sans-serif;color:var(--g900);background:var(--g50);font-size:14px;line-height:1.5}
+.page{max-width:1240px;margin:0 auto;padding:30px 24px 60px}
+h1{font-size:25px;margin:0 0 4px}.lead{color:var(--g600);margin:0 0 12px}
+.prob{background:#fff;border:1px solid var(--g200);border-radius:14px;padding:12px 16px;display:flex;gap:20px;align-items:center}
+.prob .now{width:300px;flex:none}
+h2{font-size:18px;margin:30px 0 4px;display:flex;align-items:center;gap:8px}
+h2 .no{background:var(--g900);color:#fff;border-radius:8px;padding:1px 9px;font-size:14px}
+h2 .rec{background:var(--b600);color:#fff;border-radius:6px;padding:1px 8px;font-size:12px}
+.why{color:var(--g700);margin:0 0 10px;font-size:13.5px}.why a{color:var(--b600);font-size:12px}
+.row{display:grid;grid-template-columns:330px 330px 1fr;gap:16px;align-items:start}
+.lbl{font-size:12px;color:var(--g500);margin-bottom:4px}
+.pc{background:#fff;border:1px solid var(--g200);border-radius:16px;padding:14px 16px;height:212px;display:flex;flex-direction:column;overflow:hidden}
+.pc .h b{font-size:16px;display:block}.pc .h span{font-size:12.5px;color:var(--g600)}
+.go{margin-top:auto;color:var(--b600);font-weight:700;font-size:13.5px;display:flex;justify-content:space-between}
+.go em{font-style:normal;color:var(--or);font-weight:700}
+.pros{font-size:13px;color:var(--g700);background:#fff;border:1px solid var(--g200);border-radius:12px;padding:10px 12px}
+.pros b{display:block;margin-bottom:2px}.pros ul{margin:0 0 6px;padding-left:16px}
+/* A */
+.stack{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:12px 0 6px;gap:2px}.stack i{display:block}
+.c-done{background:var(--b600)}.c-run{background:var(--b300)}.c-wait{background:var(--g200)}.c-todo{background:var(--or)}
+.leg{display:flex;gap:10px;font-size:12px;color:var(--g600);flex-wrap:wrap}.leg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:var(--c)}
+/* B */
+.tr{display:grid;grid-template-columns:34px 1fr 74px;gap:6px;align-items:center;font-size:12.5px;margin-top:6px}
+.tr b{font-size:13px}.bar{display:flex;gap:2px}.bar i{flex:1;height:5px;border-radius:3px;background:var(--g200)}.bar i.d{background:var(--b600)}
+.tr em{font-style:normal;text-align:right;color:var(--g600)}.tr em.t{color:var(--or);font-weight:700}
+.rest{font-size:12.5px;color:var(--g600);margin-top:8px;background:var(--g50);border-radius:8px;padding:5px 8px;display:flex;justify-content:space-between}
+/* C */
+.grp{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px}
+.grp div{border-radius:10px;background:var(--g100);padding:6px 6px;text-align:center;font-size:11.5px;color:var(--g600)}
+.grp div b{display:block;font-size:18px;color:var(--g900)}.grp div.on{background:var(--b50);color:var(--b700)}.grp div.on b{color:var(--b700)}.grp div.ok{background:var(--okw);color:var(--ok)}.grp div.ok b{color:var(--ok)}
+.names{font-size:11.5px;color:var(--g600);margin-top:6px}
+/* D */
+.gantt{position:relative;margin-top:8px;font-size:11px}
+.gr{display:grid;grid-template-columns:30px 1fr;gap:4px;align-items:center;height:13px}
+.gr b{font-weight:700;color:var(--g700)}.gl{position:relative;height:7px;background:var(--g100);border-radius:3px}.gl i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--b600)}.gl i.p{background:var(--b100)}
+.today{position:absolute;top:-2px;bottom:-2px;width:1.5px;background:var(--or)}
+/* E */
+.ringw{display:flex;gap:12px;align-items:center;margin-top:10px}
+.ring{width:72px;height:72px;border-radius:50%;background:conic-gradient(var(--b600) 0 37%,var(--g200) 37% 100%);display:grid;place-items:center;flex:none}
+.ring div{width:56px;height:56px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;font-size:16px}
+.nx{font-size:13px}.nx b{display:block;color:var(--or)}
+.tog{display:inline-flex;border:1px solid var(--g300);border-radius:8px;overflow:hidden;font-size:12px}.tog span{padding:3px 10px}.tog span.on{background:var(--g900);color:#fff}
+.src{font-size:12px;color:var(--g600);margin-top:28px}.src a{color:var(--b600)}
+.verdict{background:var(--b50);border:1px solid var(--b100);border-radius:14px;padding:12px 16px;margin-top:26px;font-size:14px}
+</style>
+</head>
+<body><div class="page">
+<h1>내 공사 목록 — 공정이 많아질 때 방향 5개</h1>
+<p class="lead">문제: 지금 카드는 공정마다 진행 막대 한 줄. 공정이 8개(철거 · 목공 · 전기 · 타일 · 욕실 · 도배 · 마루 · 필름)면 카드가 길어지고 카드 높이가 제각각이 됨(멘토 피드백 #6 · #7). 모든 방향은 <b>카드 높이 고정(212px)</b>, 공정 2개 · 8개를 나란히 그려 비교.</p>
+<div class="prob"><div class="now"><div class="lbl">지금 방식 · 8개면</div><div class="pc" style="height:auto"><div class="h"><b>래미안대치 112동</b><span>32평 · 공정 8개</span></div>
+<div class="tr"><b>철거</b><div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div><em>끝남</em></div>
+<div class="tr"><b>목공</b><div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i></div><em>업체 확정</em></div>
+<div class="tr"><b>전기</b><div class="bar"><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>실측 날짜</em></div>
+<div class="tr"><b>타일</b><div class="bar"><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>답 기다림</em></div>
+<div class="tr"><b>욕실</b><div class="bar"><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em class="t">● 날짜 수락</em></div>
+<div class="tr"><b>도배</b><div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>업체 고르기</em></div>
+<div class="tr"><b>마루</b><div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>업체 고르기</em></div>
+<div class="tr"><b>필름</b><div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>업체 고르기</em></div>
+<div class="go" style="margin-top:10px">채팅하러 가기 ›</div></div></div>
+<div class="why" style="margin:0">카드 높이가 2개짜리의 두 배를 넘고, <b>정할 것(욕실 날짜 수락)</b>이 다섯째 줄에 묻힘. 목록에서 알고 싶은 건 "지금 어디쯤 · 내가 할 일이 있나" 두 가지.</div></div>
+
+<h2><span class="no">A</span>묶음 막대 하나 + 상태 수</h2>
+<p class="why">공정마다 줄 대신 막대 한 줄을 공정 수만큼 나눠 상태 색으로 칠함. 하위 작업 진행을 카드에 얹는 방식. <a href="https://jira-helper.github.io/jira-helper/docs/features/sub-tasks-progress">Jira 하위 작업 진행 막대</a> · <a href="https://fancy.siteimprove.com/lab/components/Data%20visualization/Multi%20segment%20progress%20bar/">Siteimprove 다중 구간 막대</a></p>
+<div class="row">
+ <div><div class="lbl">공정 2개</div><div class="pc"><div class="h"><b>도곡렉슬 305동</b><span>24평 · 도배 · 마루</span></div><div class="stack"><i class="c-done" style="flex:1"></i><i class="c-run" style="flex:1"></i></div><div class="leg"><span style="--c:var(--b600)">끝 1</span><span style="--c:var(--b300)">진행 1</span></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div><div class="lbl">공정 8개</div><div class="pc"><div class="h"><b>래미안대치 112동</b><span>32평 · 공정 8개 · 업체 확인 9곳</span></div><div class="stack"><i class="c-done" style="flex:1"></i><i class="c-run" style="flex:1"></i><i class="c-run" style="flex:1"></i><i class="c-run" style="flex:1"></i><i class="c-todo" style="flex:1"></i><i class="c-wait" style="flex:1"></i><i class="c-wait" style="flex:1"></i><i class="c-wait" style="flex:1"></i></div><div class="leg"><span style="--c:var(--b600)">끝 1</span><span style="--c:var(--b300)">진행 3</span><span style="--c:var(--or)">정할 것 1</span><span style="--c:var(--g200)">시작 전 3</span></div><div class="go">채팅하러 가기 › <em>● 욕실 날짜 수락</em></div></div></div>
+ <div class="pros"><b>좋은 점</b><ul><li>공정 16개여도 높이 같음</li><li>한눈에 전체 진행 감</li></ul><b>아쉬운 점</b><ul><li>어느 공정이 어디인지는 안 보임(색만)</li><li>색 구분 4개 이상은 읽기 어려움</li></ul></div>
+</div>
+
+<h2><span class="no">B</span>정할 것 먼저 2줄 + 나머지 접기 <span class="rec">추천</span></h2>
+<p class="why">사람이 할 일이 있는 공정을 맨 위에, 2줄까지만 보이고 나머지는 '+n개'로 한 번만 펼침. 여러 소포 주문에서 문제 소포를 '!'로 먼저 띄우는 방식 + 펼침은 한 단계까지. <a href="https://support.shippit.com/en/articles/8942117-orders-with-multiple-parcels">Shippit 여러 소포 주문</a> · <a href="https://www.shopify.com/partners/blog/progressive-disclosure">Shopify 점진적 공개</a> · <a href="https://blog.logrocket.com/ux-design/progressive-disclosure-ux-types-use-cases">LogRocket</a></p>
+<div class="row">
+ <div><div class="lbl">공정 2개</div><div class="pc"><div class="h"><b>도곡렉슬 305동</b><span>24평 · 업체 확인 3곳</span></div><div class="tr"><b>도배</b><div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div><em>끝남</em></div><div class="tr"><b>마루</b><div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i></div><em>공사 중</em></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div><div class="lbl">공정 8개</div><div class="pc"><div class="h"><b>래미안대치 112동</b><span>32평 · 공정 8개 · 업체 확인 9곳</span></div><div class="tr"><b>욕실</b><div class="bar"><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em class="t">● 날짜 수락</em></div><div class="tr"><b>목공</b><div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i></div><em>업체 확정</em></div><div class="rest"><span>+6개 공정 · 끝 1 · 진행 2 · 시작 전 3</span><b style="color:var(--b600)">펼치기 ▾</b></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div class="pros"><b>좋은 점</b><ul><li>할 일이 늘 첫 줄 → 목록에서 바로 앎</li><li>지금 카드 모양(공정 줄)을 그대로 씀 · 개발 적음</li><li>높이 고정(2줄 + 요약 1줄)</li></ul><b>아쉬운 점</b><ul><li>나머지 공정 상태는 펼쳐야 보임</li><li>2줄 고르는 규칙 필요: 정할 것 → 진행 중 → 시작 전</li></ul></div>
+</div>
+
+<h2><span class="no">C</span>단계별로 묶은 숫자</h2>
+<p class="why">공정을 단계(업체 · 일정 · 공사 중 · 끝)로 묶어 개수만. 주문 추적을 '발송 · 배송 중 · 도착' 단계로 묶어 보여 주는 방식. <a href="https://www.shoplazza.com/blog/practices-for-order-tracking-optimization">Shoplazza 주문 추적</a></p>
+<div class="row">
+ <div><div class="lbl">공정 2개</div><div class="pc"><div class="h"><b>도곡렉슬 305동</b><span>24평</span></div><div class="grp"><div>업체<b>0</b></div><div>일정<b>0</b></div><div class="on">공사 중<b>1</b></div><div class="ok">끝<b>1</b></div></div><div class="names">공사 중 · 마루</div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div><div class="lbl">공정 8개</div><div class="pc"><div class="h"><b>래미안대치 112동</b><span>32평 · 공정 8개</span></div><div class="grp"><div class="on">업체<b>3</b></div><div class="on">일정<b>3</b></div><div>공사 중<b>1</b></div><div class="ok">끝<b>1</b></div></div><div class="names">일정 · 전기 · 타일 · <b style="color:var(--or)">욕실 ●</b></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div class="pros"><b>좋은 점</b><ul><li>공정 수와 상관없이 4칸 고정</li><li>B안(업체 먼저 다 고르기)과 단계가 맞음</li></ul><b>아쉬운 점</b><ul><li>공정별 세부 진행(8단계)이 사라짐</li><li>숫자만 보면 무엇이 할 일인지 약함 → 아래 이름 줄 필요</li></ul></div>
+</div>
+
+<h2><span class="no">D</span>미니 공정표(작은 간트)</h2>
+<p class="why">공정을 날짜 막대로 겹쳐 그리고 오늘 선을 표시. 여러 공정 일정 조율에 쓰는 간트 방식. <a href="https://clickup.com/p/how-to-use-clickup-for-home-renovation-planning">ClickUp 리모델링 간트</a> · <a href="https://www.teamgantt.com/residential-remodeler">TeamGantt 주택 리모델링</a></p>
+<div class="row">
+ <div><div class="lbl">공정 2개</div><div class="pc"><div class="h"><b>도곡렉슬 305동</b><span>24평 · 11/20 ~ 11/28</span></div><div class="gantt"><div class="gr"><b>도배</b><div class="gl"><i style="left:5%;width:30%"></i></div></div><div class="gr"><b>마루</b><div class="gl"><i style="left:40%;width:35%"></i></div></div><span class="today" style="left:calc(34px + 60%)"></span></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div><div class="lbl">공정 8개</div><div class="pc"><div class="h"><b>래미안대치 112동</b><span>32평 · 12/7 ~ 12/30</span></div><div class="gantt">
+ <div class="gr"><b>철거</b><div class="gl"><i style="left:0%;width:8%"></i></div></div><div class="gr"><b>목공</b><div class="gl"><i style="left:9%;width:14%"></i></div></div><div class="gr"><b>전기</b><div class="gl"><i class="p" style="left:12%;width:8%"></i></div></div><div class="gr"><b>타일</b><div class="gl"><i class="p" style="left:24%;width:12%"></i></div></div><div class="gr"><b>욕실</b><div class="gl"><i class="p" style="left:30%;width:14%"></i></div></div><div class="gr"><b>도배</b><div class="gl"><i class="p" style="left:46%;width:10%"></i></div></div><div class="gr"><b>마루</b><div class="gl"><i class="p" style="left:58%;width:10%"></i></div></div><div class="gr"><b>필름</b><div class="gl"><i class="p" style="left:70%;width:8%"></i></div></div><span class="today" style="left:calc(34px + 14%)"></span></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div class="pros"><b>좋은 점</b><ul><li>일정이 잡힌 뒤엔 가장 정보가 많음 · 겹침이 보임</li></ul><b>아쉬운 점</b><ul><li>날짜 잡기 전(업체 고르기 단계)엔 빈 그림</li><li>8개면 줄이 13px로 작아짐 · 폰에선 읽기 어려움</li></ul></div>
+</div>
+
+<h2><span class="no">E</span>진행률 링 + 지금 할 일 한 줄 (카드 · 목록 전환)</h2>
+<p class="why">전체 진행 % 하나와 다음 할 일만. 카드 보기와 목록 보기를 바꿔 볼 수 있게. <a href="https://www.designrush.com/best-designs/apps/welcome-renovation-app-design">Welcome Renovation 앱</a> · <a href="https://www.houzz.co.uk/magazine/how-the-houzz-pro-client-dashboard-works-for-you-stsetivw-vs~181545493">Houzz Pro 고객 대시보드</a></p>
+<div class="row">
+ <div><div class="lbl">공정 2개</div><div class="pc"><div class="h"><b>도곡렉슬 305동</b><span>24평 · 공정 2개</span></div><div class="ringw"><div class="ring" style="background:conic-gradient(var(--b600) 0 81%,var(--g200) 81% 100%)"><div>81%</div></div><div class="nx">다음<b style="color:var(--g700)">마루 공사 11/28 끝</b></div></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div><div class="lbl">공정 8개</div><div class="pc"><div class="h" style="display:flex;justify-content:space-between"><div><b>래미안대치 112동</b><span>32평 · 공정 8개</span></div><div class="tog"><span class="on">카드</span><span>목록</span></div></div><div class="ringw"><div class="ring"><div>37%</div></div><div class="nx">지금 할 일<b>● 욕실 실측 날짜 수락</b>그다음 · 도배 · 마루 · 필름 업체 고르기</div></div><div class="go">채팅하러 가기 ›</div></div></div>
+ <div class="pros"><b>좋은 점</b><ul><li>가장 단순 · 폰에서 잘 읽힘</li><li>할 일이 가장 크게 보임</li></ul><b>아쉬운 점</b><ul><li>%는 공정 무게가 달라 오해 소지(철거 1일 = 욕실 5일?)</li><li>공정별 상태는 안 보임</li></ul></div>
+</div>
+
+<div class="verdict"><b>추천: B(정할 것 먼저 2줄 + 접기)에 A의 묶음 막대를 요약 줄로.</b> 공정 3개까지는 지금처럼 줄 3개, 4개부터 '정할 것 → 진행 중' 2줄 + 묶음 막대 요약 1줄. 카드 높이 고정 · 할 일이 첫 줄 · 지금 카드 모양을 그대로 써서 개발이 적음. 일정이 다 잡힌 뒤에는 D(미니 공정표)를 공사 화면 안 플랜에서 보여 주는 게 맞음(목록 카드엔 과함).</div>
+
+<div class="src"><b>참고</b> · <a href="https://jira-helper.github.io/jira-helper/docs/features/sub-tasks-progress">Jira helper 하위 작업 진행</a> · <a href="https://fancy.siteimprove.com/lab/components/Data%20visualization/Multi%20segment%20progress%20bar/">Siteimprove 다중 구간 막대</a> · <a href="https://preline.co/blocks/data-display/progress-cards/">Preline 진행 카드</a> · <a href="https://support.shippit.com/en/articles/8942117-orders-with-multiple-parcels">Shippit 여러 소포</a> · <a href="https://www.shopify.com/partners/blog/progressive-disclosure">Shopify 점진적 공개</a> · <a href="https://blog.logrocket.com/ux-design/progressive-disclosure-ux-types-use-cases">LogRocket 점진적 공개</a> · <a href="https://www.shoplazza.com/blog/practices-for-order-tracking-optimization">Shoplazza 주문 추적</a> · <a href="https://clickup.com/p/how-to-use-clickup-for-home-renovation-planning">ClickUp 리모델링</a> · <a href="https://www.teamgantt.com/residential-remodeler">TeamGantt</a> · <a href="https://www.designrush.com/best-designs/apps/welcome-renovation-app-design">Welcome Renovation</a> · <a href="https://www.houzz.co.uk/magazine/how-the-houzz-pro-client-dashboard-works-for-you-stsetivw-vs~181545493">Houzz Pro 대시보드</a></div>
+</div></body></html>
