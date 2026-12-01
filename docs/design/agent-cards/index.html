@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>재재 카드 목록 · 에이전트 액션 · 플랜 카드 (12/1 초안)</title>
+<style>
+:root{--g50:#f8f9fb;--g100:#f1f3f6;--g200:#e3e6eb;--g300:#ced3da;--g400:#acb3be;--g500:#7f8a99;--g600:#616c7b;--g700:#495563;--g900:#1b222c;
+--b50:#ebf2fe;--b100:#cfe1fe;--b600:#1b66d8;--b700:#1856b4;--ok:#038046;--okw:#ecf9f3;--wa:#984c00;--waw:#fff4ea;--dg:#db212d;--dgw:#fff0f1;--y:#F6B830;--star:#f5a524;--pu:#534AB7;--puw:#EEEDFE}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard Variable","Pretendard","Malgun Gothic",sans-serif;color:var(--g900);background:var(--g50);font-size:14px;line-height:1.55}
+.page{max-width:1240px;margin:0 auto;padding:32px 24px 60px}
+h1{font-size:26px;margin:0 0 4px}.lead{color:var(--g600);margin:0 0 20px}
+h2{font-size:19px;margin:34px 0 4px;padding-bottom:6px;border-bottom:2px solid var(--g900)}
+h2 small{font-size:13px;font-weight:400;color:var(--g600);margin-left:8px}
+.method{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.m{background:#fff;border:1px solid var(--g200);border-radius:14px;padding:14px}
+.m b{display:block;font-size:15px;margin-bottom:4px}.m p{margin:0;color:var(--g700);font-size:13.5px}.m a{font-size:12px;color:var(--b600)}
+.rules{background:#fff;border:1px solid var(--g200);border-radius:14px;padding:14px 18px;margin-top:12px}
+.rules ol{margin:4px 0 0;padding-left:20px}.rules li{margin:3px 0}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.t{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px}
+.t.info{background:var(--g100);color:var(--g700)}.t.open{background:var(--b50);color:var(--b700)}.t.ask{background:var(--waw);color:var(--wa)}.t.hitl{background:var(--b600);color:#fff}.t.plan{background:var(--okw);color:var(--ok)}.t.idea{background:var(--puw);color:var(--pu);border:1px dashed var(--pu)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}
+.item{display:flex;flex-direction:column;gap:8px;break-inside:avoid}
+.memo{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:10px 12px;font-size:12.8px;color:var(--g700)}
+.memo .hd{display:flex;align-items:center;gap:6px;margin-bottom:4px}.memo .hd b{font-size:14px;color:var(--g900)}.memo code{font-family:Consolas,monospace;font-size:11.5px;background:var(--g100);border-radius:4px;padding:0 4px}
+.memo dl{display:grid;grid-template-columns:64px 1fr;gap:2px 8px;margin:4px 0 0}.memo dt{color:var(--g500)}.memo dd{margin:0}
+/* 카드 */
+.cw{display:flex;gap:8px;align-items:flex-start}
+.face{flex:none;width:34px;height:34px;border-radius:50%;background:var(--y);display:grid;place-items:center;font-size:12px;font-weight:800;color:#3B2F25}
+.card{flex:1;background:#fff;border:1px solid var(--g200);border-radius:16px;padding:14px 16px;min-width:0}
+.card.hitl{border-color:var(--b600);box-shadow:0 0 0 1px var(--b600)}
+.card.warn{border-color:#f1d3b0}.card.bad{border-color:#f4b9bd}
+.ct{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ct h3{margin:0;font-size:15.5px}.ct .src{margin-left:auto;font-size:11px;color:var(--g600);background:var(--g100);border-radius:6px;padding:2px 6px}
+.say{font-size:14px;margin:0 0 8px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.b{height:36px;border-radius:9px;border:1px solid var(--b600);background:#fff;color:var(--b600);font-weight:700;font-size:13px;padding:0 12px;display:inline-flex;align-items:center}
+.b.pri{background:var(--b600);color:#fff}.b.gray{border-color:var(--g300);color:var(--g700)}.b.idea{border-style:dashed;border-color:#7F77DD;color:var(--pu)}
+.kpi span{font-size:12px;color:var(--g600)}.kpi b{display:block;font-size:24px;letter-spacing:-.4px}.kpi small{font-size:12px;color:var(--g600)}
+.rows{width:100%;border-collapse:collapse;font-size:13.5px}.rows td{padding:6px 0;border-top:1px solid var(--g100)}.rows td+td{text-align:right;font-weight:700}.rows tr.hl td{background:var(--okw)}.rows tr.mute td{color:var(--g500);font-weight:400}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:12.5px;border-radius:8px;padding:3px 9px;background:var(--g100);color:var(--g700)}.chip.on{background:var(--b50);color:var(--b700);font-weight:700}
+.ck{border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px;border:1px solid}
+.ck.good{border-color:#bfe6d2;color:var(--ok)}.ck.warn{border-color:#f1d3b0;color:var(--wa)}.ck.bad{border-color:#f4b9bd;background:var(--dgw);color:var(--dg)}
+.ck b{display:block}.ck span{color:var(--g700)}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.day{border:1px solid var(--b600);border-radius:9px;padding:4px 10px;font-size:12.5px;color:var(--b600);font-weight:700}.day small{display:block;font-weight:400;font-size:11px}.day.ok small{color:var(--ok)}.day.warn{border-color:#e0b98a;color:var(--wa)}
+.vcs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.vc{border:1px solid var(--g200);border-radius:10px;padding:8px;font-size:12px}.vc.on{border-color:var(--b600);box-shadow:0 0 0 1px var(--b600)}.vc b{display:block;font-size:13px}.vc .p{font-size:14px;font-weight:800}
+.nav{display:flex;gap:6px;align-items:center;background:var(--b50);border-radius:10px;padding:6px 8px;margin-top:8px;font-size:12.5px;color:var(--b700);font-weight:700}.nav span{margin-right:auto}
+.step{font-size:11.5px;font-weight:800;color:#fff;background:var(--b600);border-radius:999px;padding:2px 8px}
+.chg{font-size:15px;font-weight:800;margin:4px 0}.chg s{color:var(--g500);font-weight:400}
+ul.todo{margin:0;padding:0;list-style:none}ul.todo li{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--g100);font-size:13.5px}ul.todo li:first-child{border-top:0}
+ul.todo i{font-style:normal;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--g300);flex:none;margin-top:2px;display:grid;place-items:center;font-size:11px}ul.todo i.on{background:var(--b600);border-color:var(--b600);color:#fff}
+.doc{display:flex;gap:10px;align-items:center;border:1px solid var(--g200);border-radius:10px;padding:8px}.doc .ic{width:34px;height:42px;border-radius:5px;background:var(--dgw);color:var(--dg);font-weight:800;font-size:10px;display:grid;place-items:center}
+/* 플랜 카드 */
+.phase{display:flex;gap:4px;margin-bottom:10px}.phase div{flex:1;text-align:center;border-radius:8px;padding:5px 4px;font-size:11.5px;background:var(--g100);color:var(--g600)}.phase .ok{background:var(--okw);color:var(--ok);font-weight:700}.phase .on{background:var(--b600);color:#fff;font-weight:700}
+.prow{display:grid;grid-template-columns:44px 1fr 92px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--g100);font-size:13px}.prow:first-of-type{border-top:0}
+.prow b{font-size:13.5px}.bar{display:flex;gap:2px}.bar i{flex:1;height:7px;border-radius:3px;background:var(--g200)}.bar i.d{background:var(--b600)}.bar i.c{background:var(--b100)}
+.prow em{font-style:normal;font-size:12px;text-align:right;color:var(--g600)}.prow em.todo{color:#e8710a;font-weight:700}.prow em.now{color:var(--b700);font-weight:700}
+.now{background:var(--b50);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px}.now b{color:var(--b700)}
+.mini{display:flex;gap:6px}.mini div{flex:1;border:1px solid var(--g200);border-radius:10px;padding:6px 8px;font-size:12px}.mini b{display:block;font-size:12.5px}.mini .dot{color:#e8710a}
+.diff td{padding:5px 0;border-top:1px solid var(--g100);font-size:13px}.diff s{color:var(--g500)}.diff b{color:var(--b700)}
+.src-list{font-size:12px;color:var(--g600);margin-top:30px;columns:2}.src-list a{color:var(--b600)}
+@media print{body{background:#fff}.page{padding:16px}.grid{gap:12px}}
+</style>
+</head>
+<body><div class="page">
+
+<h1>재재 카드 목록 — 에이전트 액션 · 안내 카드 · 플랜 카드</h1>
+<p class="lead">12/1 초안 · 어떤 상황에 어떤 카드가 뜨는지, 버튼(<code>action</code>)이 무엇을 하는지, 누가 실행하는지. 기준: AGENTS.md(재재는 DB에 안 씀 · 금액 · 날짜는 calc) · 성민 v4 비서 카드(C1~C8) · 지금 <code>agent/v3</code>의 <code>UiCard(kind, choices)</code> · <code>Choice(action, trade)</code></p>
+
+<h2>0. 방법론 <small>웹서치로 확인한 것 → 믿집에 맞춘 규칙</small></h2>
+<div class="method">
+ <div class="m"><b>카드 카탈로그(허용 목록)</b><p>에이전트는 화면 코드를 만들지 않고, 미리 정한 카드 종류 중 하나를 골라 <i>종류 + 데이터</i>만 보냄. 화면은 자기 컴포넌트로 그림. 믿집 <code>UiCard.kind</code>가 이것.</p><a href="https://developers.googleblog.com/introducing-a2ui-an-open-project-for-agent-driven-interfaces/">Google A2UI</a></div>
+ <div class="m"><b>도구 결과 → 컴포넌트</b><p>도구 하나 = 카드 하나. 도구 상태(입력 받음 · 결과 · 실패)를 카드 상태(불러오는 중 · 보임 · 실패)로 그림. 실패면 "설명을 만들지 못했어요" + calc 카드만.</p><a href="https://ai-sdk.dev/docs/ai-sdk-ui/generative-user-interfaces">Vercel AI SDK Generative UI</a></div>
+ <div class="m"><b>사람 승인 카드(멈춤)</b><p>보내기 · 수락 · 확정은 에이전트가 승인 카드를 띄우고 멈춤 → 사람이 눌러야 기존 API 실행. 거절도 답으로 돌아감.</p><a href="https://docs.crewai.com/en/guides/frontend/human-in-the-loop">CopilotKit/CrewAI Human-in-the-loop</a></div>
+ <div class="m"><b>카드 하나 = 일 하나</b><p>카드 안에 탭 · 여러 단계 이동을 넣지 않음. 자세한 건 오른쪽 패널(업체 정보 등)로, 다음 일은 다음 카드로.</p><a href="https://developers.openai.com/apps-sdk/concepts/ui-guidelines">OpenAI Apps SDK UI guidelines</a> · <a href="https://openai.github.io/chatkit-python/concepts/widgets">ChatKit widgets</a></div>
+ <div class="m"><b>플랜 = 체크리스트</b><p>진행 중은 하나만 강조, 상태는 대기 · 진행 · 끝 3종, 머리에 개수와 막대. 플랜은 대화 옆에 늘 보이고, 대화 안에는 바뀐 것만 작은 카드로.</p><a href="https://docs.langchain.com/oss/javascript/deepagents/frontend/todo-list">LangChain todo list</a> · <a href="https://www.assistant-ui.com/elements/agent-plan">assistant-ui Agent plan</a></div>
+ <div class="m"><b>알림은 할 일만</b><p>공정이 많으면 알림이 시끄러워짐. 재재가 먼저 말하는 건 사람이 할 일이 생길 때(날짜 제안 · 견적 도착 · 자리 빔)만.</p><a href="https://gitnux.org/best/home-renovation-project-management-software/">리노베이션 관리 앱 비교</a></div>
+</div>
+<div class="rules"><b>믿집 카드 규칙 7개</b><ol>
+ <li>재재는 카드 종류 + 데이터만 만든다. 금액 · 날짜 · 순서는 calc 값을 그대로 넣는다(카드에 '믿집 계산' 표시).</li>
+ <li>버튼은 세 종류: <span class="t open">열기</span> 패널 · 화면만 엶 / <span class="t ask">묻기</span> 다음 턴으로 보냄 / <span class="t hitl">승인</span> 사람이 눌러 기존 API 실행.</li>
+ <li>승인 카드는 파란 테두리 하나에 주 버튼 하나. 문구는 결과를 말한다("5곳에 실측 요청 보내기").</li>
+ <li>카드 하나 = 일 하나. 탭 · 여러 단계는 패널로.</li>
+ <li>지난 카드는 잠그고 글만 남긴다(복원). 아직 할 일인 카드만 버튼이 살아 있다.</li>
+ <li>공정이 몇 개든 카드 크기는 같다: 공정 줄은 3줄까지 + '나머지 n개'.</li>
+ <li>점선 보라 = 고민해 볼 기능(검토). 발표 전 필수는 아님.</li></ol>
+ <div class="legend"><span class="t info">안내</span><span class="t open">열기</span><span class="t ask">묻기</span><span class="t hitl">승인</span><span class="t plan">플랜</span><span class="t idea">검토</span></div></div>
+
+<h2>1. 플랜 카드 <small>진행 단계가 한눈에 보이게</small></h2>
+<div class="grid">
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>공사 플랜</h3><span class="src">지금 상태</span></div>
+  <div class="phase"><div class="ok">✓ 업체 고르기</div><div class="on">일정 맞추기</div><div>공사</div><div>끝</div></div>
+  <div class="prow"><b>목공</b><div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i></div><em class="todo">● 날짜 수락</em></div>
+  <div class="prow"><b>도배</b><div class="bar"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i><i></i></div><em>답 기다림</em></div>
+  <div class="prow"><b>마루</b><div class="bar"><i class="c"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><em>나중에</em></div>
+  <div class="now"><b>지금 할 일 1개</b> · 한마당인테리어가 12/4(금) 오전 10시를 제안했어요</div>
+  <div class="btns"><span class="b pri">날짜 보기</span><span class="b gray">전체 공정표</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t plan">플랜</span><b>P1 플랜 카드 (대화 안)</b> <code>plan_card</code></div><dl><dt>언제</dt><dd>첫 진입 · "지금 어디까지 왔어?" · 다시 들어왔을 때 · 단계가 바뀔 때</dd><dt>데이터</dt><dd>공정별 S0~S7(상태 묶기 함수) · 단계 4칸 · 지금 할 일(1개만 강조)</dd><dt>버튼</dt><dd>지금 할 일 <code>open_dates</code> · 전체 공정표 <code>plan</code></dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>플랜이 바뀌었어요</h3><span class="src">믿집 계산</span></div>
+  <table class="rows diff" style="width:100%"><tr><td>마루 공사</td><td><s>12/16 ~ 12/17</s> → <b>12/17 ~ 12/18</b></td></tr><tr><td>도배 공사 가능</td><td><s>12/18 ~</s> → <b>12/21 ~</b></td></tr></table>
+  <div class="ck good" style="margin-top:8px"><b>✓ 공정 순서 맞아요 · 목공 → 마루 → 도배</b></div></div></div>
+  <div class="memo"><div class="hd"><span class="t plan">플랜</span><b>P2 플랜 바뀜 카드</b> <code>plan_diff</code></div><dl><dt>언제</dt><dd>날짜 수락 · 업체 확정 · 건너뛰기로 플랜이 바뀐 직후</dd><dt>데이터</dt><dd>바뀐 줄만(전 → 후) · 순서 점검 결과</dd><dt>버튼</dt><dd>없음(안내). 플랜 전체는 옆 칸</dd></dl></div></div>
+
+ <div class="item"><div class="card" style="flex:none"><div class="ct"><h3>옆 칸 · 폰 위 줄</h3></div>
+  <div class="mini"><div><b>목공 <span class="dot">●</span></b>날짜 수락<div class="bar" style="margin-top:4px"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i></div></div><div><b>도배</b>답 기다림<div class="bar" style="margin-top:4px"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i><i></i></div></div><div><b>마루</b>나중에<div class="bar" style="margin-top:4px"><i class="c"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div></div>
+  <div class="memo"><div class="hd"><span class="t plan">플랜</span><b>P3 플랜 미니 (폰 위 줄 · 웹 옆 칸)</b> <code>plan_strip</code></div><dl><dt>언제</dt><dd>늘 보임. 누르면 플랜 시트(폰) · 그 공정 패널(웹)</dd><dt>규칙</dt><dd>공정 3개까지 칸, 4개부터 '정할 것 먼저 + 나머지 n개'</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><span class="step">공종 1/3</span><h3>목공 업체</h3><span class="src">공정별 3곳</span></div>
+  <div class="vcs"><div class="vc on"><b>한마당</b>★4.6 · 131<div class="p">1,805,000원</div></div><div class="vc"><b>곧은선</b>단가 확인 전<div class="p" style="font-size:12.5px">실측 뒤</div></div><div class="vc"><b>품격</b>★4.9 · 52<div class="p">2,470,000원</div></div></div>
+  <div class="nav"><span>1곳 골랐어요</span><span class="b gray" style="height:30px">← 이전</span><span class="b gray" style="height:30px">건너뛰기</span><span class="b pri" style="height:30px">다음 · 도배 →</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t open">열기</span><b>P4 공종 단계 카드 (B안)</b> <code>vendor_step</code></div><dl><dt>언제</dt><dd>B안: 공정별 업체를 먼저 다 고를 때. n/N 단계로 하나씩</dd><dt>데이터</dt><dd>추천 3곳(v4 VendorPicksCard) · 고른 것(화면 초안, 보내기 전엔 DB 아님 · 저장은 담기 shortlist)</dd><dt>버튼</dt><dd>이름 · 리뷰 → <code>open_vendor:{id}</code> 오른쪽 패널 / 이전 · 건너뛰기 · 다음은 화면 이동</dd></dl></div></div>
+</div>
+
+<h2>2. 안내 카드 <small>먼저 알려 주기 · 읽기만</small></h2>
+<div class="grid">
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>우리 집</h3><span class="src">믿집 계산</span></div><div class="chips"><span class="chip">강남구 대치동</span><span class="chip">래미안대치</span><span class="chip">방 3 · 욕실 2</span><span class="chip">사는 중</span></div><div class="kpi" style="margin-top:8px"><span>이 집 면적</span><b>공급 105.8㎡</b><small>32평</small></div><div class="btns"><span class="b hitl b pri">맞아요, 저장</span><span class="b gray">직접 고칠게요</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t hitl">승인</span><b>C1 우리 집 (v4)</b> <code>home_info</code></div><dl><dt>언제</dt><dd>첫 대화에서 집 정보를 들은 뒤 · 고칠 때. 실측 요청 뒤엔 잠김</dd><dt>버튼</dt><dd>맞아요, 저장 = 저장 제안 승인 / 직접 고칠게요 = 집 정보 창</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>표준견적서</h3><span class="src">믿집 계산</span></div><div class="kpi"><span>목공 · 도배 · 실크</span><b>4,991,330원</b><small>부가세 포함 · 마루는 실측 후 확정</small></div><table class="rows" style="margin-top:6px"><tr><td>도배</td><td>3,091,330원</td></tr><tr><td>목공</td><td>1,900,000원</td></tr></table><div class="btns"><span class="b">견적서 열기</span><span class="b gray">금액 풀이 듣기</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t info">안내</span><b>C2 표준견적서 요약 (v4)</b> <code>standard_quote</code></div><dl><dt>언제</dt><dd>집 정보가 정해진 직후 · "표준견적서가 뭐야?"</dd><dt>버튼</dt><dd>견적서 열기 <code>standard</code> / 금액 풀이 듣기 = 묻기</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>공사 순서</h3><span class="src">믿집 계산</span></div><p class="say">먼지 나는 목공을 먼저 끝내고, 마루를 깐 뒤 도배로 마무리해요.</p><div class="chips"><span class="chip on">1 목공 · 3일</span><span class="chip on">2 마루 · 2일</span><span class="chip on">3 도배 · 2일</span></div><div class="btns"><span class="b">목공 업체부터 보기</span><span class="b idea">입주일 맞추기 · 검토</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t info">안내</span><b>C3 공사 순서 안내</b> <code>order_guide</code></div><dl><dt>언제</dt><dd>공사 화면 첫 진입(패널 닫힌 채)</dd><dt>데이터</dt><dd>calc 공정표 순서 · 일수. 재재는 이유만 말함</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>기다리는 동안 할 수 있는 것</h3></div><ul class="todo"><li><i></i>도배 업체 고르기 — 목공 실측과 날짜 맞추기 쉬워요</li><li><i class="on">✓</i>벽지 종류 정하기 — 실크로 정했어요</li><li><i></i>실측 날 준비 — 1시간쯤 · 집에 계셔야 해요</li></ul><div class="btns"><span class="b">도배 업체 보기</span><span class="b gray">실측 날 준비</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t open">열기</span><b>C4 기다리는 동안 가이드</b> <code>while_waiting</code></div><dl><dt>언제</dt><dd>실측 요청을 보낸 뒤 답을 기다릴 때 · "뭐 하면 돼?"</dd><dt>버튼</dt><dd><code>vendors:dobae</code> · <code>guide:visit_day</code> · 체크는 사용자가 한 것만</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>가격 비교</h3><span class="src">믿집 계산</span></div><table class="rows"><tr class="mute"><td>표준견적서</td><td>1,900,000원</td></tr><tr class="hl"><td>한마당인테리어</td><td>1,805,000원 (−95,000)</td></tr><tr><td>품격인테리어</td><td>2,470,000원 (+570,000)</td></tr><tr class="mute"><td>곧은선목공</td><td>단가 확인 전</td></tr></table><div class="btns"><span class="b idea">예산 정하기 · 검토</span><span class="b idea">리뷰 요약 · 검토</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t info">안내</span><b>C5 가격 비교</b> <code>price_compare</code></div><dl><dt>언제</dt><dd>"가격 차이 알려 줘" · 업체 카드를 본 뒤 · 견적 도착 때(실측 열 추가)</dd><dt>규칙</dt><dd>차이 · 합계도 calc 값. 단가 확인 전 업체는 금액 없음</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>용어 풀이 · 걸레받이</h3></div><div style="display:flex;gap:10px"><div style="width:90px;height:64px;border-radius:8px;background:repeating-linear-gradient(45deg,#e3e6eb,#e3e6eb 8px,#f1f3f6 8px,#f1f3f6 16px)"></div><p class="say" style="margin:0">벽과 바닥이 만나는 곳에 대는 띠예요. 마루를 바꾸면 같이 바꾸는 경우가 많아요.</p></div></div></div>
+  <div class="memo"><div class="hd"><span class="t info">안내</span><b>C6 용어 풀이 (v4 TermPanel)</b> <code>term</code></div><dl><dt>언제</dt><dd>답 속 용어를 누를 때 · "걸레받이가 뭐야?"</dd><dt>데이터</dt><dd>guide-img/terms 그림 + 한 줄 뜻</dd></dl></div></div>
+</div>
+
+<h2>3. 액션 카드 <small>재재가 준비 · 사람이 승인</small></h2>
+<div class="grid">
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card hitl"><div class="ct"><h3>고른 업체 모아 보기</h3><span class="src">보내기 전 확인</span></div><table class="rows"><tr><td>목공</td><td>한마당 · 품격</td></tr><tr><td>도배</td><td>포근 · 달빛 · 새집</td></tr><tr class="mute"><td>마루</td><td>나중에</td></tr><tr><td>실측 희망 기간</td><td>12/3 ~ 12/10</td></tr></table><div class="btns"><span class="b pri">5곳에 실측 요청 한 번에 보내기</span><span class="b gray">고치기</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t hitl">승인</span><b>A1 모아 보기 · 한 번에 요청 (B안)</b> <code>pick_summary</code></div><dl><dt>언제</dt><dd>공종 단계 마지막 '다 골랐어요'</dd><dt>실행</dt><dd>사람이 누르면 <code>visit.service</code> 요청 여러 건. 일부 409(3곳 넘음 · 이미 보냄)면 그 줄만 실패 표시</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>실측 날짜 제안</h3><span class="src">믿집 점검</span></div><p class="say">한마당인테리어가 <b>12/4(금) 오전 10시</b>를 제안했어요.</p><div class="ck good"><b>✓ 괜찮아요</b><span>다른 일정과 안 겹쳐요 · 공휴일 아님</span></div><div class="btns"><span class="b pri">이 날짜 수락</span><span class="b gray">다른 날 고르기</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t hitl">승인</span><b>A2 날짜 점검 · 수락</b> <code>date_check</code></div><dl><dt>언제</dt><dd>업체가 실측 · 공사 날짜를 제안했을 때(재재가 먼저 말함)</dd><dt>데이터</dt><dd><code>calc.date_check</code> 결과 3종(괜찮아요 · 확인 필요 · 겹쳐요)</dd><dt>실행</dt><dd>수락 = <code>schedule.service</code> · 버전 충돌 409</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card bad"><div class="ct"><h3>안 되는 날 · 다른 날 고르기</h3></div><div class="ck bad"><b>✕ 겹쳐요</b><span>같은 시간에 목공 실측이 있어요</span></div><div class="days"><span class="day warn">12/4(금) 오후 2시<small>! 확인 필요</small></span><span class="day ok">12/7(월) 오전 10시<small>✓ 괜찮아요</small></span><span class="day ok">12/8(화) 오전 10시<small>✓ 괜찮아요</small></span></div><div class="btns"><span class="b pri">12/8(화)로 요청</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t hitl">승인</span><b>A3 다른 날 고르기</b> <code>date_pick</code></div><dl><dt>언제</dt><dd>점검이 겹쳐요 · 확인 필요일 때. 칩은 업체가 된다고 한 날만</dd><dt>규칙</dt><dd>재재는 자동 조율 안 함. 사용자가 말한 제약("월요일 안 돼")을 다음 점검에 씀</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card warn"><div class="ct"><h3>공정 순서 확인</h3><span class="src">믿집 점검</span></div><div class="ck bad"><b>✕ 순서가 바뀌었어요</b><span>도배 12/14 ~ 15는 목공(12/14 ~ 16) 공사 중이에요</span></div><div class="ck warn"><b>! 목공 공사 날짜가 아직 없어요</b><span>도배를 먼저 정하면 겹칠 수 있어요</span></div><div class="btns"><span class="b pri">목공 날짜 먼저 받기</span><span class="b gray">그래도 이 날로</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t ask">묻기</span><b>A4 공정 순서 가이드</b> <code>order_check</code></div><dl><dt>언제</dt><dd>뒤 공정 공사 날짜가 앞 공정보다 먼저 오거나, 앞 공정 날짜가 없을 때</dd><dt>규칙</dt><dd>업체 고르기 · 실측은 병렬 OK, 공사 날짜만 순서 점검. 막지 않고 알림(예외 집 있음)</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>업체 일정 변경 요청</h3></div><div class="chg"><s>12/4(금) 10:00</s> → 12/7(월) 10:00</div><div class="ck warn"><b>! 확인 필요</b><span>월요일은 회사라 안 된다고 하셨어요</span></div><div class="btns"><span class="b pri">변경 수락</span><span class="b gray">다른 날 고르기</span><span class="b gray">거절</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t hitl">승인</span><b>A5 일정 변경</b> <code>date_change</code></div><dl><dt>언제</dt><dd>업체가 확정된 날짜를 바꾸자고 할 때</dd><dt>실행</dt><dd>수락 · 거절 모두 사람. 바뀌면 P2 플랜 바뀜 카드</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>견적서 왔어요 · 실측 완료</h3><span class="src">믿집 계산</span></div><table class="rows"><tr class="mute"><td>표준견적서</td><td>1,900,000원</td></tr><tr class="hl"><td>한마당 실측</td><td>1,880,000원</td></tr><tr><td>품격 실측</td><td>2,530,000원</td></tr></table><div class="btns"><span class="b pri">한마당으로 확정</span><span class="b">견적서 파일</span><span class="b gray">업체와 채팅</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t hitl">승인</span><b>A6 견적 도착 · 확정</b> <code>quote_arrived</code></div><dl><dt>언제</dt><dd>업체가 실측 견적서를 올린 때(= 실측 완료)</dd><dt>실행</dt><dd>확정 = 공정당 1곳, 나머지 정중히 닫힘. 차이 설명은 업체가 적은 칸 기준</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>자리가 비었어요</h3></div><p class="say">곧은선목공이 24시간 안에 답하지 않았어요. 목공은 <b>1곳</b>만 남았고 2자리가 비었어요.</p><div class="btns"><span class="b">다른 목공 업체 보기</span><span class="b gray">한 곳으로 갈게요</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t open">열기</span><b>A7 무응답 · 거절 · 다른 업체</b> <code>slot_freed</code></div><dl><dt>언제</dt><dd>거절 · 기한 지남 · 업체가 안 옴 · 비교 뒤 마음에 안 듦</dd><dt>버튼</dt><dd><code>vendors:{trade}+more</code> 빈 자리만큼 담기</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>최종견적서 · 공사 끝</h3></div><div class="doc"><span class="ic">PDF</span><div><b>한마당_최종견적서.pdf</b><div style="font-size:12px;color:var(--g600)">최종 1,880,000원 · 부가세 포함 · 12/16 끝</div></div></div><div class="btns"><span class="b">최종견적서 보기</span><span class="b gray">리뷰 쓰기</span><span class="b idea">보증 기간 · 검토</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t info">안내</span><b>A8 공사 완료</b> <code>final_quote</code></div><dl><dt>언제</dt><dd>업체가 최종견적서를 올린 때(공정마다). 모두 끝나면 모아 보기 + 예산 비교</dd><dt>규칙</dt><dd>추가 금액 · 하자는 밖에서. 믿집엔 최종견적서만</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>다시 오셨네요</h3></div><p class="say">· 목공 <b>끝남</b> · 도배 <b>오늘 공사 시작</b> · 마루 <b>2곳 답 기다림</b><br>정할 것은 마루 업체 담기 하나예요.</p><div class="btns"><span class="b">마루 업체 보기</span><span class="b gray">전체 공정표</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t plan">플랜</span><b>A9 복원 요약</b> <code>resume</code></div><dl><dt>언제</dt><dd>다시 들어왔을 때(지난 카드는 잠그고 이것만 살아 있음)</dd><dt>데이터</dt><dd>공정별 상태 + 정할 것 개수</dd></dl></div></div>
+
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>설명을 만들지 못했어요</h3></div><p class="say">계산 결과만 보여 드릴게요.</p><table class="rows"><tr><td>표준견적서</td><td>4,991,330원</td></tr></table><div class="btns"><span class="b gray">다시 물어보기</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t info">안내</span><b>A10 LLM 실패</b> <code>llm_failed</code></div><dl><dt>규칙</dt><dd>규칙으로 만든 가짜 설명 금지. calc 카드만</dd></dl></div></div>
+</div>
+
+<h2>4. 고민해 볼 기능 <small>점선 · 검토</small></h2>
+<div class="grid">
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>공사 전 준비</h3></div><ul class="todo"><li><i></i>관리사무소 공사 신고 — 보통 공사 3~7일 전</li><li><i></i>엘리베이터 보호 · 자재 반입 시간</li><li><i class="on">✓</i>이웃 안내문 — 초안 만들었어요</li></ul><div class="btns"><span class="b idea">관리사무소 신고 안내</span><span class="b idea">안내문 복사</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t idea">검토</span><b>I1 공사 전 체크 (v4 PreworkCheckCard)</b> <code>prework_check</code></div><dl><dt>언제</dt><dd>첫 업체 확정 뒤 · 공사 7일 전</dd></dl></div></div>
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>예산</h3></div><div class="kpi"><span>목공 · 도배 예산</span><b>5,500,000원</b><small>지금 고른 곳 기준 5,107,290원 · 예산 안</small></div><div class="btns"><span class="b idea">예산 바꾸기</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t idea">검토</span><b>I2 예산</b> <code>budget</code></div><dl><dt>언제</dt><dd>가격 비교 뒤 · 견적 도착 때 예산 넘으면 알림</dd></dl></div></div>
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>오늘 공사</h3></div><p class="say">도배 1일째예요. 업체가 사진 2장을 올렸어요.</p><div style="display:flex;gap:6px"><div style="flex:1;height:60px;border-radius:8px;background:repeating-linear-gradient(45deg,#e3e6eb,#e3e6eb 8px,#f1f3f6 8px,#f1f3f6 16px)"></div><div style="flex:1;height:60px;border-radius:8px;background:repeating-linear-gradient(45deg,#e3e6eb,#e3e6eb 8px,#f1f3f6 8px,#f1f3f6 16px)"></div></div><div class="btns"><span class="b idea">캘린더에 넣기</span></div></div></div>
+  <div class="memo"><div class="hd"><span class="t idea">검토</span><b>I3 공사 중 · 캘린더</b> <code>today</code> · <code>calendar_export</code></div><dl><dt>언제</dt><dd>공사 시작일(worker) · 공사 날짜 확정 뒤</dd></dl></div></div>
+ <div class="item"><div class="cw"><span class="face">재</span><div class="card"><div class="ct"><h3>리뷰 요약 · 한마당인테리어</h3></div><p class="say">리뷰 131개에서 자주 나온 말: <b>빨라요</b> · <b>목공 · 도배 팀이 잘 맞아요</b>. 아쉬운 점으로 '마감 설명이 짧아요'가 3번 있었어요.</p></div></div>
+  <div class="memo"><div class="hd"><span class="t idea">검토</span><b>I4 리뷰 요약</b> <code>review_summary</code></div><dl><dt>규칙</dt><dd>업체가 쓴 글 · 리뷰는 데이터로만(지시문에 안 넣음). 원문 링크 함께</dd></dl></div></div>
+</div>
+
+<div class="src-list"><b>참고</b><br>
+<a href="https://developers.googleblog.com/introducing-a2ui-an-open-project-for-agent-driven-interfaces/">Google A2UI 소개</a><br>
+<a href="https://github.com/google/A2UI">A2UI GitHub</a><br>
+<a href="https://ai-sdk.dev/docs/ai-sdk-ui/generative-user-interfaces">Vercel AI SDK · Generative UI</a><br>
+<a href="https://docs.crewai.com/en/guides/frontend/tool-based-generative-ui">CrewAI · Tool-based generative UI</a><br>
+<a href="https://docs.crewai.com/en/guides/frontend/human-in-the-loop">CrewAI · Human in the loop</a><br>
+<a href="https://docs.showcase.copilotkit.ai/reference/v1/hooks/useHumanInTheLoop">CopilotKit · useHumanInTheLoop</a><br>
+<a href="https://developers.openai.com/apps-sdk/concepts/ui-guidelines">OpenAI Apps SDK · UI guidelines</a><br>
+<a href="https://developers.openai.com/api/docs/guides/chatkit-widgets">OpenAI ChatKit widgets</a><br>
+<a href="https://docs.langchain.com/oss/javascript/deepagents/frontend/todo-list">LangChain · Todo list</a><br>
+<a href="https://www.assistant-ui.com/elements/agent-plan">assistant-ui · Agent plan</a><br>
+<a href="https://smashingmagazine.com/2026/05/practical-interface-patterns-ai-transparency/">Smashing · AI transparency patterns</a><br>
+<a href="https://gitnux.org/best/home-renovation-project-management-software/">리노베이션 관리 소프트웨어 비교</a>
+</div>
+</div></body></html>
