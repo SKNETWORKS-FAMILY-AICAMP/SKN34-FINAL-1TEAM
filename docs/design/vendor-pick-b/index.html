@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B안 · 업체 먼저 다 고르기 (12/1 초안)</title>
+<style>
+:root{--g50:#f8f9fb;--g100:#f1f3f6;--g200:#e3e6eb;--g300:#ced3da;--g400:#acb3be;--g500:#7f8a99;--g600:#616c7b;--g700:#495563;--g900:#1b222c;
+--b50:#ebf2fe;--b100:#cfe1fe;--b600:#1b66d8;--b700:#1856b4;--ok:#038046;--okw:#ecf9f3;--wa:#984c00;--waw:#fff4ea;--dg:#db212d;--dgw:#fff0f1;--y:#F6B830;--star:#f5a524}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Pretendard Variable","Pretendard","Malgun Gothic",sans-serif;color:var(--g900);background:var(--g50)}
+body{width:1440px;height:900px;overflow:hidden;position:relative}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+/* 머리 */
+.top{height:60px;background:#fff;border-bottom:1px solid var(--g200)}
+.top .wrap{height:100%;display:flex;align-items:center;gap:14px}
+.logo{font-weight:800;font-size:20px;color:var(--b600)}
+.ptitle{font-size:15px;font-weight:700}.ptitle small{font-weight:400;color:var(--g600);margin-left:6px}
+.phase{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--g500)}
+.phase span{padding:4px 10px;border-radius:999px;background:var(--g100)}
+.phase span.on{background:var(--b600);color:#fff;font-weight:700}.phase span.ok{background:var(--okw);color:var(--ok);font-weight:700}
+.phase i{font-style:normal;color:var(--g400)}
+/* 몸 */
+.body{position:absolute;top:60px;bottom:56px;left:0;right:0}
+.body .wrap{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;padding-top:16px;padding-bottom:12px}
+.chat{background:#fff;border:1px solid var(--g200);border-radius:20px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.msgs{flex:1;overflow:hidden;position:relative}
+.inner{position:absolute;left:24px;right:24px;bottom:8px}
+.time{text-align:center;font-size:12px;color:var(--g500);margin:12px 0 6px}
+.bot{display:flex;gap:10px;margin:8px 0;align-items:flex-start;animation:in .35s ease}
+.face{flex:none;width:40px}
+.bw{flex:1;min-width:0}
+.bubble{background:var(--g100);border-radius:4px 18px 18px 18px;padding:10px 14px;font-size:15px;line-height:1.6;display:inline-block;max-width:640px}
+.me{display:flex;justify-content:flex-end;margin:10px 0;animation:in .3s ease}
+.me span{background:var(--b600);color:#fff;border-radius:18px 4px 18px 18px;padding:9px 15px;font-size:15px;max-width:480px}
+.sys{text-align:center;margin:10px 0;animation:in .3s ease}
+.sys span{display:inline-block;font-size:13px;color:var(--b700);background:var(--b50);border:1px solid var(--b100);border-radius:999px;padding:4px 12px}
+.typing{display:inline-flex;gap:4px;padding:4px 2px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--g400);animation:bl 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.inp{margin:0 20px 14px;border:1px solid var(--g300);border-radius:14px;height:52px;display:flex;align-items:center;padding:0 8px 0 16px;font-size:15px}
+.inp .tx{flex:1}.inp .tx:empty::before{content:"재재에게 물어보기";color:var(--g500)}
+.send{width:40px;height:40px;border-radius:10px;border:0;background:var(--b600);color:#fff;font-size:18px}
+/* v4 카드 공통 */
+.card{background:#fff;border:1px solid var(--g200);border-radius:16px;padding:14px 16px;margin-top:8px;animation:in .35s;max-width:860px}
+.card.done{opacity:.72}
+.ctop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.ctop h3{margin:0;font-size:16px}
+.src{margin-left:auto;font-size:11px;color:var(--g600);background:var(--g100);border-radius:6px;padding:2px 6px}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0;list-style:none}.facts li{font-size:13px;background:var(--g100);border-radius:8px;padding:3px 9px;color:var(--g700)}
+.area{display:flex;align-items:baseline;gap:10px;background:var(--g50);border-radius:12px;padding:10px 12px}.area span{font-size:13px;color:var(--g600)}.area b{font-size:20px}
+.kpi span{font-size:13px;color:var(--g600)}.kpi b{display:block;font-size:26px;letter-spacing:-.5px}.kpi small{font-size:12.5px;color:var(--g600)}
+.lines{list-style:none;padding:0;margin:8px 0 0;font-size:14px}.lines li{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--g100)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:860px}
+.two .card{margin-top:8px}
+/* 단계 머리 */
+.stephd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.stepno{font-size:12.5px;font-weight:800;color:#fff;background:var(--b600);border-radius:999px;padding:3px 10px}
+.stephd h3{margin:0;font-size:17px}
+.sdots{display:flex;gap:4px;margin-left:auto}.sdots i{width:22px;height:6px;border-radius:3px;background:var(--g200)}.sdots i.on{background:var(--b600)}.sdots i.ok{background:var(--b100)}.sdots i.skip{background:repeating-linear-gradient(90deg,var(--g300) 0 3px,transparent 3px 6px)}
+.tip{font-size:13.5px;color:var(--g700);background:var(--waw);border-radius:10px;padding:7px 11px;margin-bottom:10px}
+/* 추천 업체 3곳 (v4 VendorPicksCard) */
+.reco{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.vc{position:relative;border:1px solid var(--g200);border-radius:14px;overflow:hidden;background:#fff;display:flex;flex-direction:column;transition:border-color .2s,box-shadow .2s}
+.vc.on{border-color:var(--b600);box-shadow:0 0 0 1px var(--b600)}
+.vph{display:flex;align-items:center;gap:8px;padding:12px 52px 0 14px}
+.ini{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--g100);color:var(--g700);font-weight:800}
+.badge{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--g100);color:var(--g700)}.badge.fast{background:var(--okw);color:var(--ok)}.badge.full{background:var(--waw);color:var(--wa)}.badge.none{background:var(--g100);color:var(--g600)}
+.pick{display:none;position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;display:grid;place-items:center;padding:0}
+.pick span{width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.5px var(--g300);display:grid;place-items:center;color:transparent;font-size:15px;font-weight:800;transition:all .2s}
+.vc.on .pick span{background:var(--b600);color:#fff;box-shadow:none}
+.vin{padding:10px 14px 4px;display:grid;gap:7px;flex:1;align-content:start}
+.vname{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.vname b{font-size:15.5px;border-bottom:1px dashed var(--g400);cursor:pointer}
+.rate{font-size:12.5px;color:var(--g600);white-space:nowrap;cursor:pointer}.rate i{font-style:normal;color:var(--star)}
+.amt span{font-size:12px;color:var(--g500);display:block}.amt b{font-size:20px;letter-spacing:-.4px}.amt b.na{font-size:15px;color:var(--g600)}
+.why{list-style:none;margin:0;padding:0;font-size:13px;color:var(--g700);display:grid;gap:2px}.why li::before{content:"✓ ";color:var(--ok);font-weight:700}
+.vfoot{display:flex;justify-content:space-between;align-items:center;padding:4px 10px 8px 14px;font-size:12px;color:var(--g500)}
+.more{color:var(--b600);font-weight:700;font-size:13px;border:0;background:none;padding:6px 4px;min-height:32px}
+.navbar{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--b50)}
+.navbar .cnt{font-size:14px;color:var(--b700);font-weight:700;margin-right:auto}
+.nb{height:40px;border-radius:10px;border:1px solid var(--g300);background:#fff;padding:0 14px;font-size:14px;font-weight:600;color:var(--g700)}
+.nb:disabled{color:var(--g400);border-color:var(--g200);cursor:default}
+.nb.pri{background:var(--b600);border-color:var(--b600);color:#fff}
+.nb.hit{filter:brightness(.93)}
+.card.done .navbar,.card.done .pick{pointer-events:none}
+.card.done .navbar{background:var(--g100)}.card.done .navbar .cnt{color:var(--g600)}
+/* 모아 보기 */
+.sumrow{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--g100);font-size:14.5px}
+.sumrow:first-of-type{border-top:0}
+.sumrow b{font-size:15px}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips span{background:var(--b50);color:var(--b700);border-radius:8px;padding:3px 9px;font-size:13.5px;font-weight:600}
+.chips span.later{background:var(--g100);color:var(--g600);font-weight:400}
+.edit{border:0;background:none;color:var(--b600);font-weight:700;font-size:13.5px;min-height:36px}
+.wish{display:flex;justify-content:space-between;background:var(--g50);border-radius:10px;padding:9px 12px;margin-top:6px;font-size:14px}
+.bigsend{width:100%;height:50px;border-radius:12px;border:0;background:var(--b600);color:#fff;font-size:16px;font-weight:800;margin-top:12px}
+.bigsend.hit{background:var(--b700)}
+.qbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.qb{height:40px;border-radius:10px;border:1px solid var(--b600);background:#fff;color:var(--b600);font-weight:700;font-size:14px;padding:0 14px}
+.qb.hit{background:var(--b50)}
+/* 옆 칸 */
+.side{position:relative;min-width:0}
+.sbox{position:absolute;inset:0;background:#fff;border:1px solid var(--g200);border-radius:20px;padding:18px;overflow:hidden;transition:transform .4s ease,opacity .3s}
+.sbox.hide{transform:translateX(24px);opacity:0;pointer-events:none}
+.sbox h2{font-size:16px;margin:0 0 2px}.sbox .sd{font-size:12.5px;color:var(--g600);margin-bottom:12px}
+.ph3{display:flex;gap:4px;margin-bottom:14px}.ph3 div{flex:1;border-radius:10px;padding:7px 8px;background:var(--g100);font-size:12px;color:var(--g600)}
+.ph3 div b{display:block;font-size:12px;color:var(--g700);white-space:nowrap}.ph3 div.on{background:var(--b50);color:var(--b700)}.ph3 div.on b{color:var(--b700)}.ph3 div.ok{background:var(--okw);color:var(--ok)}.ph3 div.ok b{color:var(--ok)}
+.tr{border:1px solid var(--g200);border-radius:14px;padding:11px 13px;margin-bottom:9px;transition:all .3s}
+.tr.on{border-color:var(--b600);box-shadow:0 0 0 3px var(--b50)}
+.tr .tn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.st{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--g100);color:var(--g600)}
+.st.cur{background:var(--b50);color:var(--b700)}.st.pk{background:var(--b600);color:#fff}.st.later{background:var(--g100);color:var(--g600);border:1px dashed var(--g400)}.st.sent{background:var(--waw);color:var(--wa)}
+.tr .cnt3{margin-left:auto;font-size:12px;color:var(--g500);font-weight:400}
+.slot3{display:flex;gap:4px;margin:8px 0 6px}.slot3 i{flex:1;height:6px;border-radius:3px;background:var(--g200);transition:background .3s}.slot3 i.f{background:var(--b600)}
+.tr .vs{font-size:13px;color:var(--g700);min-height:18px}
+.nextbox{font-size:12.5px;color:var(--g600);background:var(--g50);border-radius:12px;padding:10px 12px;margin-top:6px;line-height:1.55}
+/* 업체 자세히 */
+.dh{display:flex;align-items:center;gap:10px}.dh .ini{width:48px;height:48px;font-size:18px}
+.dh b{font-size:18px;display:block}.dh small{font-size:12.5px;color:var(--g600)}
+.back{border:0;background:none;color:var(--g600);font-size:13px;padding:0;margin-bottom:10px;min-height:28px}
+.dkpi{display:flex;align-items:baseline;justify-content:space-between;background:var(--g50);border-radius:12px;padding:10px 12px;margin:12px 0}
+.dkpi span{font-size:12px;color:var(--g600)}.dkpi b{font-size:20px}
+.tabs{display:flex;border-bottom:1px solid var(--g200);margin-bottom:10px}
+.tabs button{flex:1;border:0;background:none;height:40px;font-size:13.5px;color:var(--g600);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--g900);font-weight:800;border-bottom-color:var(--g900)}
+.tabc{font-size:13.5px;line-height:1.6;color:var(--g700);min-height:250px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;margin:0}.kv dt{color:var(--g500)}.kv dd{margin:0;color:var(--g900)}
+.rv{border-top:1px solid var(--g100);padding:8px 0}.rv:first-child{border-top:0}.rv i{font-style:normal;color:var(--star)}
+.pf{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pf div{border-radius:10px;overflow:hidden;border:1px solid var(--g200)}
+.pf .im{height:70px;background:repeating-linear-gradient(45deg,#e3e6eb,#e3e6eb 8px,#f1f3f6 8px,#f1f3f6 16px)}.pf p{margin:0;padding:6px 8px;font-size:12px}
+.faq b{display:block;color:var(--g900);margin-top:6px}
+.dpick{display:none;position:absolute;left:18px;right:18px;bottom:18px;height:48px;border-radius:12px;border:1px solid var(--b600);background:#fff;color:var(--b600);font-weight:800;font-size:15px}
+.dpick.on{background:var(--b600);color:#fff}
+/* 자막 · 커서 */
+.cap{position:absolute;left:0;right:0;bottom:0;height:56px;background:#1b222c;color:#fff;z-index:20}
+.cap .wrap{height:100%;display:flex;align-items:center;gap:14px;font-size:16.5px}
+.cap .no{background:var(--y);color:#3B2F25;font-weight:800;border-radius:8px;padding:3px 10px;font-size:13.5px;white-space:nowrap}
+.cap .fb{margin-left:auto;font-size:12.5px;color:#cfd5de;white-space:nowrap}
+.cur{position:absolute;z-index:30;width:22px;height:22px;pointer-events:none;transition:left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1);left:700px;top:500px}
+.cur::before{content:"";position:absolute;left:0;top:0;border-left:11px solid #1b222c;border-bottom:17px solid transparent;width:0;height:0;transform:rotate(-20deg);transform-origin:0 0;filter:drop-shadow(0 0 1.5px #fff)}
+.ripple{position:absolute;z-index:29;width:36px;height:36px;border-radius:50%;background:rgba(27,102,216,.35);transform:translate(-50%,-50%) scale(.3);animation:rp .5s ease-out forwards;pointer-events:none}
+@keyframes rp{to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.mstrip,.scrim{display:none}
+/* 폰 (?m=1) */
+body.m{width:390px;height:844px}
+body.m .wrap{padding:0 12px}
+body.m .top{height:50px}body.m .logo,body.m .phase span{white-space:nowrap}body.m .ptitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}body.m .logo{font-size:17px}body.m .ptitle{font-size:13px}body.m .ptitle small{display:none}
+body.m .phase{font-size:11px;gap:3px}body.m .phase span{padding:3px 7px}body.m .phase i{display:none}
+body.m .body{top:50px;bottom:86px}
+body.m .body .wrap{display:flex;flex-direction:column;gap:0;padding:0}
+body.m .side{display:none}
+body.m .mstrip{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--g200)}
+body.m .ms{border:1px solid var(--g200);border-radius:10px;padding:6px 8px;min-height:44px}
+body.m .ms.on{border-color:var(--b600);background:var(--b50)}
+body.m .ms b{font-size:12.5px;display:block}body.m .ms span{font-size:11px;color:var(--g600)}
+body.m .ms .slot3{margin:3px 0}
+body.m .chat{border:0;border-radius:0;flex:1}
+body.m .inner{left:10px;right:10px}
+body.m .face{width:30px}body.m .face svg{width:30px;height:27px}
+body.m .bot{gap:6px}body.m .bubble{font-size:14px;padding:9px 12px}
+body.m .card{padding:12px;font-size:14px}
+body.m .two{grid-template-columns:1fr}
+body.m .reco{grid-template-columns:1fr;gap:8px}
+body.m .vc{display:grid;grid-template-columns:88px minmax(0,1fr)}
+body.m .vph{flex-direction:column;align-items:flex-start;padding:12px 6px 10px 12px}
+body.m .vin{padding:10px 44px 6px 4px;gap:4px}body.m .vfoot{grid-column:1/-1;padding:0 10px 6px 12px}
+body.m .amt b{font-size:17px}
+body.m .why{font-size:12px}
+body.m .navbar{flex-wrap:wrap;padding:8px}body.m .navbar .cnt{width:100%;font-size:13px}body.m .nb{flex:1;padding:0 6px;font-size:13px}
+body.m .me span{font-size:14px}
+body.m .inp{margin:0 10px 10px;height:48px;font-size:14px}
+body.m .scrim{position:absolute;inset:0;background:rgba(16,19,25,.35);z-index:8}body.m .scrim.on{display:block}
+body.m .side.sheet{display:block;position:absolute;left:0;right:0;bottom:0;height:78%;z-index:9}
+body.m .side.sheet .sbox{border-radius:20px 20px 0 0;border:0;box-shadow:0 -8px 24px rgba(0,0,0,.15)}
+body.m .side.sheet .sbox::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--g300);margin:-8px auto 10px}
+body.m .sbox.hide{transform:translateY(40px)}
+body.m .cap{height:86px}body.m .cap .wrap{flex-wrap:wrap;align-content:center;gap:4px 8px;font-size:13.5px}
+body.m .cap .no{font-size:12px;padding:2px 8px}body.m .cap .fb{margin-left:0;width:100%;font-size:11.5px}
+body.m .cur::before{border:0;width:26px;height:26px;border-radius:50%;background:rgba(27,34,44,.28);transform:translate(-50%,-50%);filter:none}
+body.m .sumrow{grid-template-columns:44px 1fr auto;font-size:13.5px}
+/* 한 장짜리 공종 카드 · 고르는 카드 */
+.stepcard{overflow:hidden;position:relative}
+.vp{transition:transform .26s ease,opacity .26s ease}
+.vp.outL{transform:translateX(-36px);opacity:0}.vp.outR{transform:translateX(36px);opacity:0}
+.vp.inR{transform:translateX(36px);opacity:0;transition:none}.vp.inL{transform:translateX(-36px);opacity:0;transition:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.vc{cursor:pointer;border:1.5px solid var(--g200);transition:border-color .15s,box-shadow .15s,transform .15s,background .15s}
+.vc.hov,.vc:hover{border-color:var(--b300,#75a8f6);box-shadow:0 2px 10px rgba(27,102,216,.12);transform:translateY(-1px)}
+.vc.on{border-color:var(--b600);box-shadow:0 0 0 1.5px var(--b600);background:#fbfdff}
+.vc.viewing{outline:2px dashed var(--g400);outline-offset:3px}
+.selb{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;background:var(--b600);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .18s}
+.vc.on .selb{transform:scale(1)}
+.vph{padding-right:44px}
+.cover{position:absolute;inset:0;border:0;background:transparent;cursor:pointer;z-index:1;border-radius:14px}
+.info{position:relative;z-index:2;height:36px;border:1px solid var(--g200);background:#fff;border-radius:9px;color:var(--b600);font-weight:700;font-size:13px;padding:0 10px}
+.info:hover{border-color:var(--b600)}
+.info.hit{background:var(--b50)}
+.pk-tag{margin-left:auto;font-size:12px;font-weight:700;color:var(--b700);background:var(--b50);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.dnote{position:absolute;left:18px;right:18px;bottom:18px;font-size:12.5px;color:var(--g600);background:var(--g50);border-radius:10px;padding:10px 12px;text-align:center}
+.stephd .sdots i{width:26px;height:6px}
+body.m .info{height:32px;font-size:12px}
+.cardonly{margin-top:0}.cardonly .face{visibility:hidden}
+.nb.pri:disabled{background:var(--g200);border-color:var(--g200);color:var(--g500);cursor:default}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <div class="logo">믿집</div>
+  <div class="ptitle">래미안대치 32평 <small>강남구 대치동 · 목공 · 도배 · 마루</small></div>
+  <div class="phase" id="phase"></div>
+</div></div>
+
+<div class="body"><div class="wrap">
+  <div class="mstrip" id="mstrip"></div>
+  <section class="chat">
+    <div class="msgs"><div class="inner" id="inner"></div></div>
+    <div class="inp"><div class="tx" id="tx"></div><button class="send" aria-label="보내기">↑</button></div>
+  </section>
+  <aside class="side" id="side">
+    <div class="sbox" id="plan"></div>
+    <div class="sbox hide" id="detail"></div>
+  </aside>
+</div></div>
+<div class="scrim" id="scrim"></div>
+<div class="cap"><div class="wrap"><span class="no" id="capno">B안</span><span id="captx">업체를 공정별로 먼저 다 고르고, 일정은 한 번에 맞추기</span><span class="fb" id="capfb"></span></div></div>
+<div class="cur" id="cur"></div>
+
+<script>
+const MOBILE=new URLSearchParams(location.search).get("m")==="1";if(MOBILE)document.body.classList.add("m");
+let SPEED=+(new URLSearchParams(location.search).get("speed")||1);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*SPEED));
+const K="#3B2F25";
+function face(m="smile"){const mm=m==="open"?`<path d="M41 64 Q46 72 51 64 Z" fill="${K}" stroke="${K}" stroke-width="2"/>`:m==="flat"?`<path d="M41 66 L51 66" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round"/>`:`<path d="M40 64 Q46 70 52 64" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round"/>`;
+return `<svg viewBox="-10 0 110 100" width="40" height="36" aria-hidden="true"><rect x="29" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="58" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="22" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="54" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="18" y="27" width="68" height="59" rx="19" fill="#5F5A57" stroke="${K}" stroke-width="3"/><rect x="62" y="19" width="17" height="9" rx="3" fill="#4A4543" stroke="${K}" stroke-width="2.5" transform="rotate(14 70 23)"/><rect x="14" y="26" width="61" height="53" rx="19" fill="#F6B830" stroke="${K}" stroke-width="3"/><path d="M30 31 Q56 27 66 42 Q71 55 67 70" fill="none" stroke="#C98A12" stroke-width="1.6" stroke-linecap="round"/><g transform="rotate(-12 34 22)"><path d="M13 27 A22 20 0 0 1 57 27 Z" fill="#FBF1DD" stroke="${K}" stroke-width="3"/><rect x="7" y="25" width="56" height="7" rx="3.5" fill="#FBF1DD" stroke="${K}" stroke-width="3"/></g><ellipse cx="36" cy="54" rx="2.7" ry="3.8" fill="${K}"/><ellipse cx="56" cy="54" rx="2.7" ry="3.8" fill="${K}"/>${mm}<circle cx="15" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/><circle cx="74" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/></svg>`}
+
+/* ── 데이터: 강남구 시드 업체(backend/app/demo_assets/mock_vendors.json) · 32평 = 공급 105.8㎡ 가견적 ── */
+const TR=[{k:"mokgong",n:"목공"},{k:"maru",n:"마루"},{k:"dobae",n:"도배"}];
+const V={
+ mokgong:[
+  {id:"m1",n:"한마당인테리어",r:4.6,rv:131,done:180,p:"1,805,000원",badge:["fast","바로 실측"],why:["답이 빨라요 · 보통 1~3시간","목공 · 도배 팀이 같이 다녀요"],
+   since:2007,fee:"없음",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"1~3시간",intro:"목공 · 도배 팀이 함께 다녀요. 큰 평수도 빨리 끝내요.",
+   reviews:["큰 평수인데도 금방 끝났어요.","목공 팀과 도배 팀이 손발이 잘 맞아요."],pf:["잠실 42평 전체","대치동 34평 문 교체","분당 32평 몰딩","고덕 25평 합지"],
+   faq:[["진행","실측 다음 날 견적서를 드리고, 확정하면 목공 · 도배 날을 같이 잡아요."],["기간","42평 전체 기준 목공 2일 · 도배 2일이에요."]]},
+  {id:"m2",n:"곧은선목공",r:null,rv:0,done:0,p:null,badge:["none","단가 확인 전"],why:["몰딩 · 아트월 전문","실측비 3만 원 · 계약하면 돌려줘요"],
+   since:2023,fee:"30,000원 (계약하면 돌려줘요)",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"고급 몰딩 · 아트월 목공을 해요. 단가표는 준비 중이에요.",
+   reviews:[],pf:["반포 45평 아트월"],faq:[["가격","실측한 길이(m) · 개수와 고르신 자재로 계산해요."]]},
+  {id:"m3",n:"품격인테리어",r:4.9,rv:52,done:61,p:"2,470,000원",badge:["full","일정 꽉 참"],why:["평점 4.9 · 고급 자재","하자 2년 다시 해 줘요"],
+   since:2006,fee:"50,000원 (계약하면 돌려줘요)",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"고급 자재로 목공 · 도배를 함께 해요. 일정은 한 달 전에 잡아 주세요.",
+   reviews:["마감이 정말 고급스러워요.","자재를 하나하나 같이 골라 주셨어요."],pf:["압구정 48평 전체","반포 34평 아트월 + 실크","서초 42평 문 교체","도곡 32평 안방"],
+   faq:[["진행","현장 실측 뒤 자재 샘플을 들고 한 번 더 찾아가 같이 골라요."],["하자","2년 안에 하자는 다시 해 드려요."]]}],
+ dobae:[
+  {id:"d1",n:"포근벽지",r:4.7,rv:30,done:38,p:"3,227,290원",badge:["fast","바로 실측"],why:["반려동물 집 경험이 많아요","긁힘에 강한 벽지를 권해요"],
+   since:2016,fee:"20,000원",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"2~4시간",intro:"고양이 · 강아지 있는 집을 많이 했어요. 긁힘에 강한 벽지를 권해 드려요.",
+   reviews:["고양이가 있어서 걱정했는데 방 하나씩 나눠서 해 주셨어요.","강아지가 긁어도 자국이 잘 안 남아요."],pf:["가락동 32평 고양이 방","대치동 34평 거실","반포동 25평 안방","문정동 24평 거실 합지"],
+   faq:[["기간","빈 집 2일, 반려동물과 사는 집은 방마다 나눠 3일이에요."]]},
+  {id:"d2",n:"새집도배",r:4.8,rv:86,done:120,p:"3,306,820원",badge:["full","일정 꽉 참"],why:["새 아파트 입주 도배 경험","끝낸 공사 120건"],
+   since:2012,fee:"없음",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"2~5시간",intro:"송파 · 강남 새 아파트 입주 도배를 많이 해요. 일정은 미리 잡아 주세요.",
+   reviews:["인기 많은 이유가 있어요.","입주 날짜에 딱 맞춰 끝내 주셨어요."],pf:["헬리오시티 34평","개포 32평 입주","위례 25평"],
+   faq:[["진행","일정이 차 있어 실측은 2~3주 뒤에 잡힐 때가 많아요. 입주 날을 먼저 알려 주세요."]]},
+  {id:"d3",n:"달빛도배",r:4.5,rv:37,done:52,p:"3,423,420원",badge:null,why:["평일 저녁 · 주말 실측","실측비 없음"],
+   since:2017,fee:"없음",lic:"—",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"평일 저녁 · 주말 실측도 돼요. 퇴근 뒤에 연락 주세요.",
+   reviews:["퇴근하고 저녁에 실측해 주셔서 편했어요.","주말에 공사해 주셔서 휴가를 안 써도 됐어요."],pf:["신림동 24평","사당동 32평 안방","서초동 33평 거실"],
+   faq:[["하자","1년 안에 들뜸 · 이음매 벌어짐은 다시 해 드려요."]]}],
+ maru:[
+  {id:"f1",n:"개포바닥",r:4.4,rv:31,done:33,p:"4,430,800원",badge:["fast","바로 실측"],why:["이사 날짜가 급한 집도 맞춰요","데코타일 · 강마루"],
+   since:2015,fee:"없음",lic:"—",ins:"—",reply:"2~5시간",intro:"데코타일 · 강마루를 빠르게 깔아요.",reviews:[],pf:[],faq:[]},
+  {id:"f2",n:"도곡마루공방",r:4.5,rv:48,done:52,p:"5,176,600원",badge:null,why:["철거부터 걸레받이까지 한 번에","강마루 · 데코타일"],
+   since:2013,fee:"없음",lic:"—",ins:"—",reply:"3~7시간",intro:"기존 바닥 철거부터 걸레받이까지 한 번에 맡아요.",reviews:[],pf:[],faq:[]},
+  {id:"f3",n:"대치플로어",r:4.7,rv:67,done:71,p:"5,604,500원",badge:null,why:["수입 · 국산 강마루","헤링본 무늬 상담"],
+   since:2010,fee:"30,000원",lic:"—",ins:"—",reply:"1~3시간",intro:"수입 · 국산 강마루를 다뤄요.",reviews:[],pf:[],faq:[]}]};
+const PICK={mokgong:[],dobae:[],maru:[]};const STATE={mokgong:"",dobae:"",maru:""};let CUR=0;let PH=0;
+const byId=id=>Object.values(V).flat().find(v=>v.id===id);
+const tradeOf=id=>Object.keys(V).find(k=>V[k].some(v=>v.id===id));
+
+/* ── 옆 칸 플랜 ── */
+function drawPhase(){document.getElementById("phase").innerHTML=(MOBILE?["업체","일정","공사"]:["업체 고르기","일정 맞추기","공사"]).map((t,i)=>`<span class="${i<PH?"ok":i===PH?"on":""}">${i<PH?"✓ ":""}${i+1} ${t}</span>`).join("<i>›</i>")}
+function stLabel(k,i){const s=STATE[k];if(s==="later")return ["later","나중에"];if(s==="sent")return ["sent","답 기다림"];if(i===CUR&&PH===0)return ["cur","고르는 중"];if(PICK[k].length)return ["pk",`${PICK[k].length}곳 고름`];return ["","아직"]}
+function drawPlan(){
+ drawPhase();
+ const p=document.getElementById("plan");
+ p.innerHTML=`<h2>공사 플랜</h2><div class="sd">공정을 누르면 그 공정 고르기로 가요</div>
+ <div class="ph3">${["업체 고르기","일정 맞추기","공사"].map((t,i)=>`<div class="${i<PH?"ok":i===PH?"on":""}"><b>${i+1}. ${t}</b>${i===0?`${TR.filter(t=>PICK[t.k].length).length}/3 공정`:i===1?"업체 답 뒤":"—"}</div>`).join("")}</div>
+ ${TR.map((t,i)=>{const [c,l]=stLabel(t.k,i);return `<div class="tr ${i===CUR&&PH===0?"on":""}" id="tr-${t.k}"><div class="tn">${t.n}<span class="st ${c}">${l}</span><span class="cnt3">${PICK[t.k].length}/3</span></div><div class="slot3">${[0,1,2].map(j=>`<i class="${j<PICK[t.k].length?"f":""}"></i>`).join("")}</div><div class="vs">${PICK[t.k].map(id=>byId(id).n).join(" · ")||"&nbsp;"}</div></div>`}).join("")}
+ <div class="nextbox">${PH===0?"<b>다음 · 일정 맞추기</b><br>공정별 업체를 다 고르면 실측 요청을 한 번에 보내고, 답이 오면 날짜를 한꺼번에 맞춰요.":"<b>일정 맞추기 기다리는 중</b><br>업체 답이 오면 공정 순서(목공 → 마루 → 도배)대로 날짜를 맞춰 드려요."}</div>`;
+ const m=document.getElementById("mstrip");
+ m.innerHTML=TR.map((t,i)=>{const [c,l]=stLabel(t.k,i);return `<div class="ms ${i===CUR&&PH===0?"on":""}"><b>${t.n} ${PICK[t.k].length}/3</b><div class="slot3">${[0,1,2].map(j=>`<i class="${j<PICK[t.k].length?"f":""}"></i>`).join("")}</div><span>${l}</span></div>`}).join("")}
+
+/* ── 업체 정보(옆 칸 · 보기만) ── */
+let DV=null;
+function detailHtml(v,tab){const t=tradeOf(v.id);const on=PICK[t].includes(v.id);
+ const tabs=[["info","소개"],["rv",`리뷰 ${v.rv}`],["pf","시공 사례"],["faq","자주 묻는 것"]];
+ const body=tab==="info"?`<p style="margin:0 0 10px">${v.intro}</p><dl class="kv"><dt>개업</dt><dd>${v.since}년 · ${2026-v.since}년째</dd><dt>실측비</dt><dd>${v.fee}</dd><dt>면허</dt><dd>${v.lic}</dd><dt>보험</dt><dd>${v.ins}</dd><dt>답 시간</dt><dd>보통 ${v.reply}</dd><dt>세금계산서</dt><dd>발행해요</dd></dl>`
+  :tab==="rv"?(v.reviews.length?v.reviews.map(x=>`<div class="rv"><i>★★★★★</i><br>${x}</div>`).join("")+`<div class="rv" style="color:var(--g500)">리뷰 ${v.rv}개 중 최근 ${v.reviews.length}개</div>`:`<div class="rv" style="color:var(--g500)">아직 리뷰가 없어요. 믿집에서 처음 받는 업체예요.</div>`)
+  :tab==="pf"?(v.pf.length?`<div class="pf">${v.pf.map(x=>`<div><div class="im"></div><p>${x}</p></div>`).join("")}</div>`:"<div style='color:var(--g500)'>등록한 사례가 없어요</div>")
+  :(v.faq.length?v.faq.map(([q,a])=>`<div class="faq"><b>${q}</b>${a}</div>`).join(""):"<div style='color:var(--g500)'>등록한 답이 없어요</div>");
+ return `<button class="back" id="dback">← 플랜으로</button><div class="dh"><span class="ini">${v.n[0]}</span><div><b>${v.n}</b><small>${v.r?`★ ${v.r} · 리뷰 ${v.rv} · `:"리뷰 없음 · "}끝낸 공사 ${v.done}</small></div>${on?`<span class="pk-tag">✓ ${T(t)}에 고름</span>`:""}</div>
+ <div class="dkpi"><span>32평 가견적 · 부가세 포함</span><b>${v.p||"실측 뒤"}</b></div>
+ <div class="tabs">${tabs.map(([k,l])=>`<button id="tab-${k}" class="${k===tab?"on":""}">${l}</button>`).join("")}</div><div class="tabc">${body}</div>
+ <div class="dnote">고르기는 채팅의 업체 카드에서 해요</div>`}
+const T=k=>TR.find(t=>t.k===k).n;
+let DTAB="info";
+function openDetail(id,tab="info"){DV=id;DTAB=tab;const d=document.getElementById("detail");d.innerHTML=detailHtml(byId(id),tab);d.classList.remove("hide");document.getElementById("plan").classList.add("hide");if(MOBILE){document.getElementById("side").classList.add("sheet");document.getElementById("scrim").classList.add("on")}markInfo()}
+function closeDetail(){DV=null;document.getElementById("detail").classList.add("hide");document.getElementById("plan").classList.remove("hide");if(MOBILE){document.getElementById("side").classList.remove("sheet");document.getElementById("scrim").classList.remove("on")}markInfo()}
+async function tab(k){await clickEl(document.getElementById("tab-"+k));DTAB=k;document.getElementById("detail").innerHTML=detailHtml(byId(DV),k);await sleep(300)}
+function markInfo(){document.querySelectorAll(".vc").forEach(e=>e.classList.toggle("viewing",e.dataset.v===DV))}
+
+/* ── 대화 ── */
+const inner=document.getElementById("inner");let lastTime="";let FLOAT=null;
+function add(html){const d=document.createElement("div");d.innerHTML=html;const el=d.firstElementChild;inner.appendChild(el);if(FLOAT)inner.appendChild(FLOAT);return el}
+function time(t){if(t!==lastTime){lastTime=t;add(`<div class="time">${t}</div>`)}}
+async function say(html,o={}){const el=add(`<div class="bot"><div class="face">${face(o.m||"smile")}</div><div class="bw"><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div></div>`);
+ await sleep(o.think||800);el.querySelector(".bubble").innerHTML=html;if(o.card)el.querySelector(".bw").insertAdjacentHTML("beforeend",o.card);await sleep(350);return el}
+function sys(t){add(`<div class="sys"><span>${t}</span></div>`)}
+const cur=document.getElementById("cur");
+async function move(el,dx=0){const r=el.getBoundingClientRect();cur.style.left=(r.left+r.width/2+dx)+"px";cur.style.top=(r.top+r.height/2)+"px";await sleep(750)}
+async function hover(el){await move(el);el.classList.add("hov");await sleep(500);el.classList.remove("hov")}
+async function clickEl(el){if(!el)return;await move(el);const r=el.getBoundingClientRect();const p=document.createElement("div");p.className="ripple";p.style.left=(r.left+r.width/2)+"px";p.style.top=(r.top+r.height/2)+"px";document.body.appendChild(p);setTimeout(()=>p.remove(),600);el.classList.add("hit");await sleep(420);el.classList.remove("hit")}
+async function me(t){const tx=document.getElementById("tx");await move(document.querySelector(".inp"),MOBILE?-60:-200);for(const ch of t){tx.textContent+=ch;await sleep(50)}await sleep(250);await clickEl(document.querySelector(".send"));tx.textContent="";add(`<div class="me"><span>${t}</span></div>`);await sleep(250)}
+function cap(no,tx,fb=""){document.getElementById("capno").textContent=no;document.getElementById("captx").textContent=tx;document.getElementById("capfb").textContent=fb?"반영: "+fb:""}
+
+/* ── 한 장짜리 공종 카드(제자리에서 넘김) ── */
+let CARD=null,STEP=0;
+function dots(i){return TR.map((x,j)=>`<i class="${j===i?"on":STATE[x.k]==="later"?"skip":PICK[x.k].length?"ok":""}" title="${x.n}"></i>`).join("")+`<i class="${i===3?"on":""}" title="확인"></i>`}
+function cntText(k){const n=PICK[k].length;return n?`${T(k)} ${n}곳 골랐어요 · 3곳까지`:"카드를 눌러 골라 주세요 · 3곳까지"}
+function stepBody(i){
+ if(i===3){const n=TR.reduce((a,t)=>a+PICK[t.k].length,0);
+  return `<div class="stephd"><span class="stepno">확인</span><h3>고른 업체 모아 보기</h3><div class="sdots">${dots(3)}</div></div>
+  ${TR.map((t,j)=>`<div class="sumrow"><b>${t.n}</b><div class="chips">${PICK[t.k].length?PICK[t.k].map(id=>`<span>${byId(id).n}</span>`).join(""):`<span class="later">나중에 고를게요</span>`}</div><button class="edit" data-go="${j}">고치기</button></div>`).join("")}
+  <div class="wish"><span>실측 희망 기간 · 공사 시작 희망일 12/14 기준</span><b>12/3(목) ~ 12/10(목)</b></div>
+  <div class="navbar"><span class="cnt">${n}곳에 보낼게요</span><button class="nb prev">← 이전</button><button class="nb pri sendall" id="bigsend">${n}곳에 실측 요청 보내기</button></div>`}
+ const t=TR[i];
+ return `<div class="stephd"><span class="stepno">공종 ${i+1}/3</span><h3>${t.n} 업체</h3><div class="sdots">${dots(i)}</div></div>
+ ${t.k==="dobae"?`<div class="tip">한마당인테리어는 도배도 해요. 목공과 같이 맡기면 날짜 맞추기가 쉬워요</div>`:t.k==="maru"?`<div class="tip">마루는 목공 다음, 도배 전에 깔아요</div>`:""}
+ <ul class="reco">${V[t.k].map(v=>`<li class="vc ${PICK[t.k].includes(v.id)?"on":""} ${DV===v.id?"viewing":""}" data-v="${v.id}"><button class="cover" aria-pressed="${PICK[t.k].includes(v.id)}" aria-label="${v.n} 고르기"></button><span class="selb" aria-hidden="true">✓</span><div class="vph"><span class="ini">${v.n[0]}</span>${v.badge?`<span class="badge ${v.badge[0]}">${v.badge[1]}</span>`:""}</div>
+ <div class="vin"><div class="vname"><b>${v.n}</b><span class="rate">${v.r?`<i>★</i> ${v.r} · 리뷰 ${v.rv}`:"리뷰 없음"}</span></div><div class="amt"><span>가견적 · 부가세 포함</span>${v.p?`<b>${v.p}</b>`:`<b class="na">실측 뒤 금액</b>`}</div><ul class="why">${v.why.map(w=>`<li>${w}</li>`).join("")}</ul></div>
+ <div class="vfoot"><span>끝낸 공사 ${v.done}</span><button class="info" data-i="${v.id}">업체 정보 ›</button></div></li>`).join("")}</ul>
+ <div class="navbar"><span class="cnt">${cntText(t.k)}</span><button class="nb prev" ${i===0?"disabled":""}>← 이전</button><button class="nb skip">건너뛰기</button><button class="nb pri next">${i<2?(MOBILE?"다음 →":`다음 · ${TR[i+1].n} →`):(MOBILE?"확인 →":"다 골랐어요 →")}</button></div>`}
+async function go(i,dir){STEP=i;CUR=i<3?i:-1;drawPlan();const vp=CARD.querySelector(".vp");vp.classList.add(dir>0?"outL":"outR");await sleep(260);
+ vp.innerHTML=stepBody(i);vp.classList.remove("outL","outR");vp.classList.add(dir>0?"inR":"inL");void vp.offsetWidth;vp.classList.remove("inR","inL");document.getElementById("live").textContent=i<3?`공종 ${i+1}/3 ${TR[i].n}`:"확인";await sleep(450)}
+async function toggle(id){const k=tradeOf(id);const el=CARD.querySelector(`[data-v="${id}"]`);await hover(el);await clickEl(el.querySelector(".vin"));
+ PICK[k]=PICK[k].includes(id)?PICK[k].filter(x=>x!==id):[...PICK[k],id];if(STATE[k]==="later")STATE[k]="";
+ el.classList.toggle("on",PICK[k].includes(id));el.querySelector(".cover").setAttribute("aria-pressed",PICK[k].includes(id));CARD.querySelector(".cnt").textContent=cntText(k);
+ CARD.querySelector(".sdots").innerHTML=dots(STEP);drawPlan();if(DV===id)document.getElementById("detail").innerHTML=detailHtml(byId(id),DTAB);await sleep(250)}
+async function info(id,tabk="info"){await clickEl(CARD.querySelector(`[data-i="${id}"]`));openDetail(id,tabk);await sleep(500)}
+async function nav(which){await clickEl(CARD.querySelector(".nb."+which))}
+
+/* ── 시나리오 ── */
+const SNAP=new URLSearchParams(location.search).get("snap")==="1";
+async function mark(n){if(!SNAP)return;document.body.dataset.snap=n;while(document.body.dataset.ack!==n)await new Promise(r=>setTimeout(r,100))}
+async function run(){
+ drawPlan();
+ cap("B안","업체를 공정별로 먼저 다 고르고, 일정은 한 번에 맞추기 · 순서 목공 → 마루 → 도배","공종 단계 · 오른쪽 플랜 · 업체 정보 패널");
+ await sleep(1600);
+ cap("① 기본 정보","우리 집 · 표준견적서 카드는 성민 v4 비서 모양","v4 비서 브랜치 참고");
+ time("12월 1일 (화) 오후 2:10");
+ await say(`래미안대치 32평 정보와 표준견적서예요. 이 금액을 기준으로 업체를 볼게요.`,{think:900,card:`<div class="two"><div class="card"><div class="ctop"><h3>우리 집</h3></div><ul class="facts"><li>강남구 대치동</li><li>래미안대치</li><li>방 3 · 욕실 2</li><li>사는 중</li></ul><div class="area"><span>이 집 면적</span><b>공급 105.8㎡</b><span>32평</span><span class="src" style="margin-left:auto">믿집 계산</span></div></div>
+ <div class="card"><div class="ctop"><h3>표준견적서</h3><span class="src">믿집 계산</span></div><div class="kpi"><span>목공 · 도배 · 실크</span><b>4,991,330원</b><small>부가세 포함 · 마루는 실측 후 확정</small></div><ul class="lines"><li><span>도배</span><b>3,091,330원</b></li><li><span>목공</span><b>1,900,000원</b></li></ul></div></div>`});
+ await sleep(1500);await mark("B01");
+
+ cap("② 한 장짜리 공종 카드","공사 순서대로 목공 → 마루 → 도배 · 카드 전체를 누르면 골라짐 · 올리면 테두리 · 고르면 파란 테두리 + ✓","선택은 카드 테두리로");
+ await say(`이번엔 <b>공정별 업체를 먼저 다 골라 두고</b>, 일정은 마지막에 한 번에 맞출게요. 공사 순서대로 <b>목공 → 마루 → 도배</b>예요.`,{think:800});
+ const el=add(`<div class="bot cardonly"><div class="face"></div><div class="bw"><div class="card stepcard" id="stepcard"><div class="vp"></div><div class="sr" id="live" aria-live="polite"></div></div></div></div>`);
+ CARD=el.querySelector("#stepcard");FLOAT=el;STEP=0;CUR=0;CARD.querySelector(".vp").innerHTML=stepBody(0);drawPlan();
+ await sleep(1200);
+ await toggle("m1");await sleep(500);await mark("B02");
+
+ cap("③ 업체 정보는 버튼 하나","카드 안 '업체 정보' → 오른쪽에 정보 · 리뷰만(고르기 버튼 없음) · 고른 건 표시만","자세히 하나로 · 사이드는 보기만");
+ await info("m3","rv");await sleep(1600);await mark("B03");await tab("faq");await sleep(1200);
+ await me("품격은 왜 이렇게 비싸? 곧은선은 왜 금액이 없어?");
+ await say(`품격인테리어는 고급 자재를 써서 단가가 높아요(가견적 2,470,000원, 표준견적서보다 570,000원 높아요). 일정이 꽉 차 있어 답이 늦을 수 있어요.<br>곧은선목공은 아직 단가를 확인하지 않아서 <b>실측 뒤에 금액</b>이 나와요.`,{think:900});
+ await toggle("m3");await sleep(400);
+ await clickEl(document.getElementById("dback"));closeDetail();
+
+ cap("④ 다음 = 같은 카드에서 넘김 · 건너뛰기","2/3 마루로 넘어감 · 아직 못 정하면 건너뛰기 → 플랜에 '나중에'","다음 카드를 진행하던 곳에서 · 우선 패스");
+ await nav("next");await go(1,1);
+ await sleep(700);
+ await me("마루는 아직 고민 중이야");
+ STATE.maru="later";await nav("skip");await go(2,1);
+ await sleep(500);
+ await toggle("d1");await toggle("d3");
+ await info("d2","faq");await sleep(1400);
+ await me("새집도배는 실측이 2~3주 뒤면 늦지 않아?");
+ await say(`공사 시작 희망일이 12/14라 늦을 수 있어요. 도배는 목공 · 마루 뒤라 <b>여유가 조금 있지만</b>, 실측이 늦으면 일정 맞추기에서 빼면 돼요.`,{think:900});
+ await toggle("d2");
+ await clickEl(document.getElementById("dback"));closeDetail();
+
+ cap("⑤ 이전으로 돌아가 고치기","이전은 고른 것을 그대로 둔 채 되돌아감 · 건너뛴 마루를 다시 골라 넣기","이전 버튼");
+ await me("아 마루는 개포바닥 넣을게");
+ await nav("prev");await go(1,-1);
+ await toggle("f1");await sleep(400);
+ await nav("next");await go(2,1);
+ await sleep(500);
+ await nav("next");await go(3,1);await mark("B04");
+
+ cap("⑥ 같은 카드에서 확인 → 보내기","마지막 칸이 모아 보기 · 고치기를 누르면 그 공종으로 · 보내기는 사람이","업체를 다 고른 뒤 일정 조율로");
+ await sleep(1700);
+ await clickEl(document.getElementById("bigsend"));
+ STATE.mokgong="sent";STATE.maru="sent";STATE.dobae="sent";PH=1;CUR=-1;FLOAT=null;CARD.classList.add("done");drawPlan();
+ sys("목공 2곳 · 마루 1곳 · 도배 3곳에 실측 요청을 보냈어요");
+ await say(`보냈어요. <b>12/2(수) 오후 2시 12분</b>까지 답이 와요.<br>품격인테리어 · 새집도배는 일정이 꽉 차 있어 늦을 수 있어요. 답이 모이면 <b>일정 맞추기</b>에서 목공 → 마루 → 도배 순서로 날짜를 한 번에 정해 드릴게요.`,{card:`<div class="qbtns"><button class="qb">일정 맞추기 미리 보기</button></div>`});
+ await sleep(2400);
+ cap("끝 · 다음은 일정 맞추기","한 장짜리 카드 안에서 공종 1/3 → 2/3 → 3/3 → 확인 → 한 번에 요청","");
+ cur.style.left=MOBILE?"360px":"1380px";cur.style.top="30px";
+ await sleep(3200);
+ document.body.dataset.done="1";
+}
+setTimeout(run,700);
+
+</script>
+</body>
+</html>

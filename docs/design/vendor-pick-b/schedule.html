@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B안 · 일정 맞추기 (12/1 초안)</title>
+<style>
+:root{--g50:#f8f9fb;--g100:#f1f3f6;--g200:#e3e6eb;--g300:#ced3da;--g400:#acb3be;--g500:#7f8a99;--g600:#616c7b;--g700:#495563;--g900:#1b222c;
+--b50:#ebf2fe;--b100:#cfe1fe;--b600:#1b66d8;--b700:#1856b4;--ok:#038046;--okw:#ecf9f3;--wa:#984c00;--waw:#fff4ea;--dg:#db212d;--dgw:#fff0f1;--y:#F6B830;--star:#f5a524}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Pretendard Variable","Pretendard","Malgun Gothic",sans-serif;color:var(--g900);background:var(--g50)}
+body{width:1440px;height:900px;overflow:hidden;position:relative}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+/* 머리 */
+.top{height:60px;background:#fff;border-bottom:1px solid var(--g200)}
+.top .wrap{height:100%;display:flex;align-items:center;gap:14px}
+.logo{font-weight:800;font-size:20px;color:var(--b600)}
+.ptitle{font-size:15px;font-weight:700}.ptitle small{font-weight:400;color:var(--g600);margin-left:6px}
+.phase{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--g500)}
+.phase span{padding:4px 10px;border-radius:999px;background:var(--g100)}
+.phase span.on{background:var(--b600);color:#fff;font-weight:700}.phase span.ok{background:var(--okw);color:var(--ok);font-weight:700}
+.phase i{font-style:normal;color:var(--g400)}
+/* 몸 */
+.body{position:absolute;top:60px;bottom:56px;left:0;right:0}
+.body .wrap{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;padding-top:16px;padding-bottom:12px}
+.chat{background:#fff;border:1px solid var(--g200);border-radius:20px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.msgs{flex:1;overflow:hidden;position:relative}
+.inner{position:absolute;left:24px;right:24px;bottom:8px}
+.time{text-align:center;font-size:12px;color:var(--g500);margin:12px 0 6px}
+.bot{display:flex;gap:10px;margin:8px 0;align-items:flex-start;animation:in .35s ease}
+.face{flex:none;width:40px}
+.bw{flex:1;min-width:0}
+.bubble{background:var(--g100);border-radius:4px 18px 18px 18px;padding:10px 14px;font-size:15px;line-height:1.6;display:inline-block;max-width:640px}
+.me{display:flex;justify-content:flex-end;margin:10px 0;animation:in .3s ease}
+.me span{background:var(--b600);color:#fff;border-radius:18px 4px 18px 18px;padding:9px 15px;font-size:15px;max-width:480px}
+.sys{text-align:center;margin:10px 0;animation:in .3s ease}
+.sys span{display:inline-block;font-size:13px;color:var(--b700);background:var(--b50);border:1px solid var(--b100);border-radius:999px;padding:4px 12px}
+.typing{display:inline-flex;gap:4px;padding:4px 2px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--g400);animation:bl 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.inp{margin:0 20px 14px;border:1px solid var(--g300);border-radius:14px;height:52px;display:flex;align-items:center;padding:0 8px 0 16px;font-size:15px}
+.inp .tx{flex:1}.inp .tx:empty::before{content:"재재에게 물어보기";color:var(--g500)}
+.send{width:40px;height:40px;border-radius:10px;border:0;background:var(--b600);color:#fff;font-size:18px}
+/* v4 카드 공통 */
+.card{background:#fff;border:1px solid var(--g200);border-radius:16px;padding:14px 16px;margin-top:8px;animation:in .35s;max-width:860px}
+.card.done{opacity:.72}
+.ctop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.ctop h3{margin:0;font-size:16px}
+.src{margin-left:auto;font-size:11px;color:var(--g600);background:var(--g100);border-radius:6px;padding:2px 6px}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:0;list-style:none}.facts li{font-size:13px;background:var(--g100);border-radius:8px;padding:3px 9px;color:var(--g700)}
+.area{display:flex;align-items:baseline;gap:10px;background:var(--g50);border-radius:12px;padding:10px 12px}.area span{font-size:13px;color:var(--g600)}.area b{font-size:20px}
+.kpi span{font-size:13px;color:var(--g600)}.kpi b{display:block;font-size:26px;letter-spacing:-.5px}.kpi small{font-size:12.5px;color:var(--g600)}
+.lines{list-style:none;padding:0;margin:8px 0 0;font-size:14px}.lines li{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--g100)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:860px}
+.two .card{margin-top:8px}
+/* 단계 머리 */
+.stephd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.stepno{font-size:12.5px;font-weight:800;color:#fff;background:var(--b600);border-radius:999px;padding:3px 10px}
+.stephd h3{margin:0;font-size:17px}
+.sdots{display:flex;gap:4px;margin-left:auto}.sdots i{width:22px;height:6px;border-radius:3px;background:var(--g200)}.sdots i.on{background:var(--b600)}.sdots i.ok{background:var(--b100)}.sdots i.skip{background:repeating-linear-gradient(90deg,var(--g300) 0 3px,transparent 3px 6px)}
+.tip{font-size:13.5px;color:var(--g700);background:var(--waw);border-radius:10px;padding:7px 11px;margin-bottom:10px}
+/* 추천 업체 3곳 (v4 VendorPicksCard) */
+.reco{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.vc{position:relative;border:1px solid var(--g200);border-radius:14px;overflow:hidden;background:#fff;display:flex;flex-direction:column;transition:border-color .2s,box-shadow .2s}
+.vc.on{border-color:var(--b600);box-shadow:0 0 0 1px var(--b600)}
+.vph{display:flex;align-items:center;gap:8px;padding:12px 52px 0 14px}
+.ini{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--g100);color:var(--g700);font-weight:800}
+.badge{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--g100);color:var(--g700)}.badge.fast{background:var(--okw);color:var(--ok)}.badge.full{background:var(--waw);color:var(--wa)}.badge.none{background:var(--g100);color:var(--g600)}
+.pick{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;display:grid;place-items:center;padding:0}
+.pick span{width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.5px var(--g300);display:grid;place-items:center;color:transparent;font-size:15px;font-weight:800;transition:all .2s}
+.vc.on .pick span{background:var(--b600);color:#fff;box-shadow:none}
+.vin{padding:10px 14px 4px;display:grid;gap:7px;flex:1;align-content:start}
+.vname{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.vname b{font-size:15.5px;border-bottom:1px dashed var(--g400);cursor:pointer}
+.rate{font-size:12.5px;color:var(--g600);white-space:nowrap;cursor:pointer}.rate i{font-style:normal;color:var(--star)}
+.amt span{font-size:12px;color:var(--g500);display:block}.amt b{font-size:20px;letter-spacing:-.4px}.amt b.na{font-size:15px;color:var(--g600)}
+.why{list-style:none;margin:0;padding:0;font-size:13px;color:var(--g700);display:grid;gap:2px}.why li::before{content:"✓ ";color:var(--ok);font-weight:700}
+.vfoot{display:flex;justify-content:space-between;align-items:center;padding:4px 10px 8px 14px;font-size:12px;color:var(--g500)}
+.more{color:var(--b600);font-weight:700;font-size:13px;border:0;background:none;padding:6px 4px;min-height:32px}
+.navbar{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--b50)}
+.navbar .cnt{font-size:14px;color:var(--b700);font-weight:700;margin-right:auto}
+.nb{height:40px;border-radius:10px;border:1px solid var(--g300);background:#fff;padding:0 14px;font-size:14px;font-weight:600;color:var(--g700)}
+.nb:disabled{color:var(--g400);border-color:var(--g200);cursor:default}
+.nb.pri{background:var(--b600);border-color:var(--b600);color:#fff}
+.nb.hit{filter:brightness(.93)}
+.card.done .navbar,.card.done .pick{pointer-events:none}
+.card.done .navbar{background:var(--g100)}.card.done .navbar .cnt{color:var(--g600)}
+/* 모아 보기 */
+.sumrow{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--g100);font-size:14.5px}
+.sumrow:first-of-type{border-top:0}
+.sumrow b{font-size:15px}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips span{background:var(--b50);color:var(--b700);border-radius:8px;padding:3px 9px;font-size:13.5px;font-weight:600}
+.chips span.later{background:var(--g100);color:var(--g600);font-weight:400}
+.edit{border:0;background:none;color:var(--b600);font-weight:700;font-size:13.5px;min-height:36px}
+.wish{display:flex;justify-content:space-between;background:var(--g50);border-radius:10px;padding:9px 12px;margin-top:6px;font-size:14px}
+.bigsend{width:100%;height:50px;border-radius:12px;border:0;background:var(--b600);color:#fff;font-size:16px;font-weight:800;margin-top:12px}
+.bigsend.hit{background:var(--b700)}
+.qbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.qb{height:40px;border-radius:10px;border:1px solid var(--b600);background:#fff;color:var(--b600);font-weight:700;font-size:14px;padding:0 14px}
+.qb.hit{background:var(--b50)}
+/* 옆 칸 */
+.side{position:relative;min-width:0}
+.sbox{position:absolute;inset:0;background:#fff;border:1px solid var(--g200);border-radius:20px;padding:18px;overflow:hidden;transition:transform .4s ease,opacity .3s}
+.sbox.hide{transform:translateX(24px);opacity:0;pointer-events:none}
+.sbox h2{font-size:16px;margin:0 0 2px}.sbox .sd{font-size:12.5px;color:var(--g600);margin-bottom:12px}
+.ph3{display:flex;gap:4px;margin-bottom:14px}.ph3 div{flex:1;border-radius:10px;padding:7px 8px;background:var(--g100);font-size:12px;color:var(--g600)}
+.ph3 div b{display:block;font-size:12px;color:var(--g700);white-space:nowrap}.ph3 div.on{background:var(--b50);color:var(--b700)}.ph3 div.on b{color:var(--b700)}.ph3 div.ok{background:var(--okw);color:var(--ok)}.ph3 div.ok b{color:var(--ok)}
+.tr{border:1px solid var(--g200);border-radius:14px;padding:11px 13px;margin-bottom:9px;transition:all .3s}
+.tr.on{border-color:var(--b600);box-shadow:0 0 0 3px var(--b50)}
+.tr .tn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.st{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--g100);color:var(--g600)}
+.st.cur{background:var(--b50);color:var(--b700)}.st.pk{background:var(--b600);color:#fff}.st.later{background:var(--g100);color:var(--g600);border:1px dashed var(--g400)}.st.sent{background:var(--waw);color:var(--wa)}
+.tr .cnt3{margin-left:auto;font-size:12px;color:var(--g500);font-weight:400}
+.slot3{display:flex;gap:4px;margin:8px 0 6px}.slot3 i{flex:1;height:6px;border-radius:3px;background:var(--g200);transition:background .3s}.slot3 i.f{background:var(--b600)}
+.tr .vs{font-size:13px;color:var(--g700);min-height:18px}
+.nextbox{font-size:12.5px;color:var(--g600);background:var(--g50);border-radius:12px;padding:10px 12px;margin-top:6px;line-height:1.55}
+/* 업체 자세히 */
+.dh{display:flex;align-items:center;gap:10px}.dh .ini{width:48px;height:48px;font-size:18px}
+.dh b{font-size:18px;display:block}.dh small{font-size:12.5px;color:var(--g600)}
+.back{border:0;background:none;color:var(--g600);font-size:13px;padding:0;margin-bottom:10px;min-height:28px}
+.dkpi{display:flex;align-items:baseline;justify-content:space-between;background:var(--g50);border-radius:12px;padding:10px 12px;margin:12px 0}
+.dkpi span{font-size:12px;color:var(--g600)}.dkpi b{font-size:20px}
+.tabs{display:flex;border-bottom:1px solid var(--g200);margin-bottom:10px}
+.tabs button{flex:1;border:0;background:none;height:40px;font-size:13.5px;color:var(--g600);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--g900);font-weight:800;border-bottom-color:var(--g900)}
+.tabc{font-size:13.5px;line-height:1.6;color:var(--g700);min-height:250px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;margin:0}.kv dt{color:var(--g500)}.kv dd{margin:0;color:var(--g900)}
+.rv{border-top:1px solid var(--g100);padding:8px 0}.rv:first-child{border-top:0}.rv i{font-style:normal;color:var(--star)}
+.pf{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pf div{border-radius:10px;overflow:hidden;border:1px solid var(--g200)}
+.pf .im{height:70px;background:repeating-linear-gradient(45deg,#e3e6eb,#e3e6eb 8px,#f1f3f6 8px,#f1f3f6 16px)}.pf p{margin:0;padding:6px 8px;font-size:12px}
+.faq b{display:block;color:var(--g900);margin-top:6px}
+.dpick{position:absolute;left:18px;right:18px;bottom:18px;height:48px;border-radius:12px;border:1px solid var(--b600);background:#fff;color:var(--b600);font-weight:800;font-size:15px}
+.dpick.on{background:var(--b600);color:#fff}
+/* 자막 · 커서 */
+.cap{position:absolute;left:0;right:0;bottom:0;height:56px;background:#1b222c;color:#fff;z-index:20}
+.cap .wrap{height:100%;display:flex;align-items:center;gap:14px;font-size:16.5px}
+.cap .no{background:var(--y);color:#3B2F25;font-weight:800;border-radius:8px;padding:3px 10px;font-size:13.5px;white-space:nowrap}
+.cap .fb{margin-left:auto;font-size:12.5px;color:#cfd5de;white-space:nowrap}
+.cur{position:absolute;z-index:30;width:22px;height:22px;pointer-events:none;transition:left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1);left:700px;top:500px}
+.cur::before{content:"";position:absolute;left:0;top:0;border-left:11px solid #1b222c;border-bottom:17px solid transparent;width:0;height:0;transform:rotate(-20deg);transform-origin:0 0;filter:drop-shadow(0 0 1.5px #fff)}
+.ripple{position:absolute;z-index:29;width:36px;height:36px;border-radius:50%;background:rgba(27,102,216,.35);transform:translate(-50%,-50%) scale(.3);animation:rp .5s ease-out forwards;pointer-events:none}
+@keyframes rp{to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.mstrip,.scrim{display:none}
+/* 폰 (?m=1) */
+body.m{width:390px;height:844px}
+body.m .wrap{padding:0 12px}
+body.m .top{height:50px}body.m .logo,body.m .phase span{white-space:nowrap}body.m .ptitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}body.m .logo{font-size:17px}body.m .ptitle{font-size:13px}body.m .ptitle small{display:none}
+body.m .phase{font-size:11px;gap:3px}body.m .phase span{padding:3px 7px}body.m .phase i{display:none}
+body.m .body{top:50px;bottom:86px}
+body.m .body .wrap{display:flex;flex-direction:column;gap:0;padding:0}
+body.m .side{display:none}
+body.m .mstrip{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--g200)}
+body.m .ms{border:1px solid var(--g200);border-radius:10px;padding:6px 8px;min-height:44px}
+body.m .ms.on{border-color:var(--b600);background:var(--b50)}
+body.m .ms b{font-size:12.5px;display:block}body.m .ms span{font-size:11px;color:var(--g600)}
+body.m .ms .slot3{margin:3px 0}
+body.m .chat{border:0;border-radius:0;flex:1}
+body.m .inner{left:10px;right:10px}
+body.m .face{width:30px}body.m .face svg{width:30px;height:27px}
+body.m .bot{gap:6px}body.m .bubble{font-size:14px;padding:9px 12px}
+body.m .card{padding:12px;font-size:14px}
+body.m .two{grid-template-columns:1fr}
+body.m .reco{grid-template-columns:1fr;gap:8px}
+body.m .vc{display:grid;grid-template-columns:88px minmax(0,1fr)}
+body.m .vph{flex-direction:column;align-items:flex-start;padding:12px 6px 10px 12px}
+body.m .vin{padding:10px 44px 6px 4px;gap:4px}body.m .vfoot{grid-column:1/-1;padding:0 10px 6px 12px}
+body.m .amt b{font-size:17px}
+body.m .why{font-size:12px}
+body.m .navbar{flex-wrap:wrap;padding:8px}body.m .navbar .cnt{width:100%;font-size:13px}body.m .nb{flex:1;padding:0 6px;font-size:13px}
+body.m .me span{font-size:14px}
+body.m .inp{margin:0 10px 10px;height:48px;font-size:14px}
+body.m .scrim{position:absolute;inset:0;background:rgba(16,19,25,.35);z-index:8}body.m .scrim.on{display:block}
+body.m .side.sheet{display:block;position:absolute;left:0;right:0;bottom:0;height:78%;z-index:9}
+body.m .side.sheet .sbox{border-radius:20px 20px 0 0;border:0;box-shadow:0 -8px 24px rgba(0,0,0,.15)}
+body.m .side.sheet .sbox::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--g300);margin:-8px auto 10px}
+body.m .sbox.hide{transform:translateY(40px)}
+body.m .cap{height:86px}body.m .cap .wrap{flex-wrap:wrap;align-content:center;gap:4px 8px;font-size:13.5px}
+body.m .cap .no{font-size:12px;padding:2px 8px}body.m .cap .fb{margin-left:0;width:100%;font-size:11.5px}
+body.m .cur::before{border:0;width:26px;height:26px;border-radius:50%;background:rgba(27,34,44,.28);transform:translate(-50%,-50%);filter:none}
+body.m .sumrow{grid-template-columns:44px 1fr auto;font-size:13.5px}
+/* 일정 맞추기 */
+.board{max-width:860px}
+.week{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:10px}
+.wd{border:1px solid var(--g200);border-radius:10px;padding:5px 4px;min-height:66px;font-size:11px;text-align:center;color:var(--g600)}
+.wd b{display:block;font-size:15px;color:var(--g900)}.wd.sun b{color:var(--dg)}.wd.no{background:var(--waw)}
+.wd em{display:block;font-style:normal;border-radius:5px;margin-top:3px;padding:1px 2px;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden}
+.wd em.mr,.tg.mr{background:#faeeda;color:#633806}.wd em.mk,.tg.mk{background:#e6f1fb;color:#0c447c}.wd em.db,.tg.db{background:#e1f5ee;color:#085041}
+.srow{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--g100)}
+.srow.out{opacity:.5}
+.sv{display:flex;align-items:center;gap:6px}.sv b{font-size:14px}
+.tg{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px}
+.sl{display:flex;gap:6px;flex-wrap:wrap}
+.slt{border:1px solid var(--g300);background:#fff;border-radius:10px;padding:5px 10px;min-height:44px;font-size:13px;font-weight:700;color:var(--g900);text-align:left;line-height:1.25}
+.slt small{display:block;font-size:11px;font-weight:600}
+.slt.ok small{color:var(--ok)}.slt.warn small{color:var(--wa)}.slt.warn{border-color:#e0b98a}.slt.bad small{color:var(--dg)}.slt.bad{border-color:#f4b9bd;background:var(--dgw)}
+.slt.on{border-color:var(--b600);box-shadow:0 0 0 1.5px var(--b600)}.slt.on.ok{background:var(--b50)}
+.wait{font-size:13px;color:var(--g500)}
+.bfoot{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--b50);font-size:14px;font-weight:700;color:var(--b700)}
+.bfoot span{margin-right:auto}.bfoot .nb:disabled{background:var(--g200);border-color:var(--g200);color:var(--g500)}
+.card.done .bfoot{background:var(--g100)}.card.done button{pointer-events:none}
+.qb.pri{background:var(--b600);color:#fff}
+.qt{width:100%;border-collapse:collapse;font-size:13.5px}.qt th{font-size:11.5px;color:var(--g500);text-align:right;font-weight:600;padding:4px 6px}.qt th:first-child{text-align:left}
+.qt td{padding:6px;border-top:1px solid var(--g100);text-align:right}.qt td:first-child{text-align:left}.qt tr.hl td{background:var(--okw)}.qt .qb{height:34px;padding:0 10px;font-size:13px}
+.gx{position:relative;height:16px;margin:0 90px 4px 96px;font-size:11px;color:var(--g500)}.gx span{position:absolute;transform:translateX(-50%)}
+.gr{display:grid;grid-template-columns:96px 1fr 90px;align-items:center;gap:0;height:38px;border-top:1px solid var(--g100)}
+.gr b{font-size:13.5px}.gr b small{display:block;font-size:11px;color:var(--g500);font-weight:400}
+.gb{position:relative;height:14px;background:var(--g50);border-radius:7px}
+.gb i{position:absolute;top:0;bottom:0;border-radius:7px}.gb i.ok{background:var(--b600)}.gb i.bad{background:var(--dg)}.gb i.later{background:repeating-linear-gradient(90deg,var(--g300) 0 4px,transparent 4px 8px)}
+.gr em{font-style:normal;font-size:12px;text-align:right;font-weight:700}.gr em.ok{color:var(--ok)}.gr em.bad{color:var(--dg)}
+.tlh{font-size:12.5px;font-weight:800;margin:10px 0 4px}
+.tl{position:relative;border:1px solid var(--g200);border-radius:12px;padding:6px 8px 8px}
+.tlx{position:relative;height:14px;margin-left:40px;font-size:10.5px;color:var(--g500)}.tlx span{position:absolute;transform:translateX(-50%)}
+.tlr{display:grid;grid-template-columns:40px 1fr;align-items:center;height:20px}.tlr b{font-size:12px}
+.tlb{position:relative;height:8px;background:var(--g100);border-radius:4px}.tlb i{position:absolute;top:0;bottom:0;border-radius:4px}.tlb i.v{background:var(--y)}.tlb i.w{background:var(--b600)}
+.tod{position:absolute;top:22px;bottom:6px;width:1.5px;background:#e8710a}
+.skip{position:absolute;inset:0;background:rgba(255,255,255,.92);z-index:25;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px}
+.skip.show{display:flex;animation:in .3s}.skip b{font-size:30px}.skip span{font-size:16px;color:var(--g600)}
+body.m .skip b{font-size:22px}
+.mtl{position:relative;height:6px;background:var(--g100);border-radius:3px;margin:4px 0}.mtl i{position:absolute;top:0;bottom:0;border-radius:3px}.mtl i.v{background:var(--y)}.mtl i.w{background:var(--b600)}
+body.m .week{grid-template-columns:repeat(4,1fr)}
+body.m .srow{grid-template-columns:1fr;gap:4px}
+body.m .slt{font-size:12px;padding:4px 8px}
+body.m .bfoot{flex-wrap:wrap;font-size:13px}body.m .bfoot .nb{width:100%}
+body.m .qt{font-size:11.5px}body.m .qt td,body.m .qt th{padding:4px 3px}body.m .qt th:nth-child(2),body.m .qt td:nth-child(2){display:none}
+body.m .gx{margin:0 60px 4px 64px}body.m .gr{grid-template-columns:64px 1fr 60px}body.m .gr em{font-size:10.5px}
+/* 한 장짜리 일정 카드 */
+.stepcard{overflow:hidden;position:relative}
+.vp{transition:transform .26s ease,opacity .26s ease}
+.vp.outL{transform:translateX(-36px);opacity:0}.vp.outR{transform:translateX(36px);opacity:0}
+.vp.inR{transform:translateX(36px);opacity:0;transition:none}.vp.inL{transform:translateX(-36px);opacity:0;transition:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.slt{position:relative;border-width:1.5px;transition:border-color .15s,box-shadow .15s,transform .15s;padding-right:30px}
+.slt.hov,.slt:hover{border-color:#75a8f6;box-shadow:0 2px 8px rgba(27,102,216,.12);transform:translateY(-1px)}
+.slt.on{border-color:var(--b600);box-shadow:0 0 0 1.5px var(--b600)}
+.selb{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:var(--b600);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .18s}
+.on>.selb{transform:scale(1)}
+.sv .info{margin-left:auto;height:30px;border:1px solid var(--g200);background:#fff;border-radius:8px;color:var(--b600);font-weight:700;font-size:12px;padding:0 8px}
+.srow{grid-template-columns:230px 1fr}
+.waitbox{background:var(--g50);border-radius:12px;padding:14px;font-size:13.5px;color:var(--g700);line-height:1.6}.waitbox b{display:block;font-size:15px;color:var(--g900)}
+.wbar{height:6px;border-radius:3px;background:var(--g200);margin-top:10px;overflow:hidden}.wbar i{display:block;height:100%;width:35%;background:var(--b100);animation:wb 1.4s ease-in-out infinite}
+@keyframes wb{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.qh,.qrow{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:6px;align-items:center;font-size:13.5px;text-align:right}
+.qh{font-size:11.5px;color:var(--g500);padding:0 34px 4px 12px}
+.qgrp{margin:8px 0 4px;font-size:13px}.qgrp small{color:var(--g500)}
+.qrow{position:relative;border:1.5px solid var(--g200);border-radius:12px;padding:8px 34px 8px 12px;margin-bottom:6px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.qrow.hov,.qrow:hover{border-color:#75a8f6;box-shadow:0 2px 8px rgba(27,102,216,.12)}
+.qrow.on{border-color:var(--b600);box-shadow:0 0 0 1.5px var(--b600);background:#fbfdff}
+.qrow .selb{top:50%;margin-top:-9px;right:10px}
+.qn{text-align:left}.qn b{font-size:14px;display:block}.qn small{font-size:11.5px;color:var(--g500)}
+.qq{font-weight:800}
+.alt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--g700)}
+.done3{width:100%;border-collapse:collapse;font-size:14px}.done3 td{padding:8px 4px;border-top:1px solid var(--g100)}.done3 td:first-child{width:56px;color:var(--g500)}.done3 td.ok{color:var(--ok);font-weight:800;text-align:right}
+.dnote{position:absolute;left:18px;right:18px;bottom:18px;font-size:12.5px;color:var(--g600);background:var(--g50);border-radius:10px;padding:10px 12px;text-align:center}
+.dpick{display:none}
+body.m .srow{grid-template-columns:1fr}
+body.m .qh{display:none}body.m .qrow{grid-template-columns:1fr auto;text-align:right}body.m .qrow>span:not(.qq):not(.selb){display:none}
+body.m .alt span{width:100%}
+.cardonly{margin-top:0}.cardonly .face{visibility:hidden}
+.nb.pri:disabled{background:var(--g200);border-color:var(--g200);color:var(--g500);cursor:default}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <div class="logo">믿집</div>
+  <div class="ptitle">래미안대치 32평 <small>강남구 대치동 · 목공 · 도배 · 마루</small></div>
+  <div class="phase" id="phase"></div>
+</div></div>
+
+<div class="body"><div class="wrap">
+  <div class="mstrip" id="mstrip"></div>
+  <section class="chat">
+    <div class="msgs"><div class="inner" id="inner"></div></div>
+    <div class="inp"><div class="tx" id="tx"></div><button class="send" aria-label="보내기">↑</button></div>
+  </section>
+  <aside class="side" id="side">
+    <div class="sbox" id="plan"></div>
+    <div class="sbox hide" id="detail"></div>
+  </aside>
+</div></div>
+<div class="scrim" id="scrim"></div>
+<div class="cap"><div class="wrap"><span class="no" id="capno">B안 · 2단계</span><span id="captx">일정 맞추기</span><span class="fb" id="capfb"></span></div></div>
+<div class="cur" id="cur"></div>
+<div class="skip" id="skip"><b id="skipb"></b><span id="skips"></span></div>
+
+<script>
+const MOBILE=new URLSearchParams(location.search).get("m")==="1";if(MOBILE)document.body.classList.add("m");
+let SPEED=+(new URLSearchParams(location.search).get("speed")||1);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*SPEED));
+const K="#3B2F25";
+function face(m="smile"){const mm=m==="open"?`<path d="M41 64 Q46 72 51 64 Z" fill="${K}" stroke="${K}" stroke-width="2"/>`:m==="flat"?`<path d="M41 66 L51 66" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round"/>`:`<path d="M40 64 Q46 70 52 64" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round"/>`;
+return `<svg viewBox="-10 0 110 100" width="40" height="36" aria-hidden="true"><rect x="29" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="58" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="22" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="54" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="18" y="27" width="68" height="59" rx="19" fill="#5F5A57" stroke="${K}" stroke-width="3"/><rect x="62" y="19" width="17" height="9" rx="3" fill="#4A4543" stroke="${K}" stroke-width="2.5" transform="rotate(14 70 23)"/><rect x="14" y="26" width="61" height="53" rx="19" fill="#F6B830" stroke="${K}" stroke-width="3"/><path d="M30 31 Q56 27 66 42 Q71 55 67 70" fill="none" stroke="#C98A12" stroke-width="1.6" stroke-linecap="round"/><g transform="rotate(-12 34 22)"><path d="M13 27 A22 20 0 0 1 57 27 Z" fill="#FBF1DD" stroke="${K}" stroke-width="3"/><rect x="7" y="25" width="56" height="7" rx="3.5" fill="#FBF1DD" stroke="${K}" stroke-width="3"/></g><ellipse cx="36" cy="54" rx="2.7" ry="3.8" fill="${K}"/><ellipse cx="56" cy="54" rx="2.7" ry="3.8" fill="${K}"/>${mm}<circle cx="15" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/><circle cx="74" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/></svg>`}
+
+/* ── 데이터: 강남구 시드 업체(backend/app/demo_assets/mock_vendors.json) · 32평 = 공급 105.8㎡ 가견적 ── */
+const TR=[{k:"mokgong",n:"목공"},{k:"maru",n:"마루"},{k:"dobae",n:"도배"}];
+const V={
+ mokgong:[
+  {id:"m1",n:"한마당인테리어",r:4.6,rv:131,done:180,p:"1,805,000원",badge:["fast","바로 실측"],why:["답이 빨라요 · 보통 1~3시간","목공 · 도배 팀이 같이 다녀요"],
+   since:2007,fee:"없음",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"1~3시간",intro:"목공 · 도배 팀이 함께 다녀요. 큰 평수도 빨리 끝내요.",
+   reviews:["큰 평수인데도 금방 끝났어요.","목공 팀과 도배 팀이 손발이 잘 맞아요."],pf:["잠실 42평 전체","대치동 34평 문 교체","분당 32평 몰딩","고덕 25평 합지"],
+   faq:[["진행","실측 다음 날 견적서를 드리고, 확정하면 목공 · 도배 날을 같이 잡아요."],["기간","42평 전체 기준 목공 2일 · 도배 2일이에요."]]},
+  {id:"m2",n:"곧은선목공",r:null,rv:0,done:0,p:null,badge:["none","단가 확인 전"],why:["몰딩 · 아트월 전문","실측비 3만 원 · 계약하면 돌려줘요"],
+   since:2023,fee:"30,000원 (계약하면 돌려줘요)",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"고급 몰딩 · 아트월 목공을 해요. 단가표는 준비 중이에요.",
+   reviews:[],pf:["반포 45평 아트월"],faq:[["가격","실측한 길이(m) · 개수와 고르신 자재로 계산해요."]]},
+  {id:"m3",n:"품격인테리어",r:4.9,rv:52,done:61,p:"2,470,000원",badge:["full","일정 꽉 참"],why:["평점 4.9 · 고급 자재","하자 2년 다시 해 줘요"],
+   since:2006,fee:"50,000원 (계약하면 돌려줘요)",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"고급 자재로 목공 · 도배를 함께 해요. 일정은 한 달 전에 잡아 주세요.",
+   reviews:["마감이 정말 고급스러워요.","자재를 하나하나 같이 골라 주셨어요."],pf:["압구정 48평 전체","반포 34평 아트월 + 실크","서초 42평 문 교체","도곡 32평 안방"],
+   faq:[["진행","현장 실측 뒤 자재 샘플을 들고 한 번 더 찾아가 같이 골라요."],["하자","2년 안에 하자는 다시 해 드려요."]]}],
+ dobae:[
+  {id:"d1",n:"포근벽지",r:4.7,rv:30,done:38,p:"3,227,290원",badge:["fast","바로 실측"],why:["반려동물 집 경험이 많아요","긁힘에 강한 벽지를 권해요"],
+   since:2016,fee:"20,000원",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"2~4시간",intro:"고양이 · 강아지 있는 집을 많이 했어요. 긁힘에 강한 벽지를 권해 드려요.",
+   reviews:["고양이가 있어서 걱정했는데 방 하나씩 나눠서 해 주셨어요.","강아지가 긁어도 자국이 잘 안 남아요."],pf:["가락동 32평 고양이 방","대치동 34평 거실","반포동 25평 안방","문정동 24평 거실 합지"],
+   faq:[["기간","빈 집 2일, 반려동물과 사는 집은 방마다 나눠 3일이에요."]]},
+  {id:"d2",n:"새집도배",r:4.8,rv:86,done:120,p:"3,306,820원",badge:["full","일정 꽉 참"],why:["새 아파트 입주 도배 경험","끝낸 공사 120건"],
+   since:2012,fee:"없음",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"2~5시간",intro:"송파 · 강남 새 아파트 입주 도배를 많이 해요. 일정은 미리 잡아 주세요.",
+   reviews:["인기 많은 이유가 있어요.","입주 날짜에 딱 맞춰 끝내 주셨어요."],pf:["헬리오시티 34평","개포 32평 입주","위례 25평"],
+   faq:[["진행","일정이 차 있어 실측은 2~3주 뒤에 잡힐 때가 많아요. 입주 날을 먼저 알려 주세요."]]},
+  {id:"d3",n:"달빛도배",r:4.5,rv:37,done:52,p:"3,423,420원",badge:null,why:["평일 저녁 · 주말 실측","실측비 없음"],
+   since:2017,fee:"없음",lic:"—",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"평일 저녁 · 주말 실측도 돼요. 퇴근 뒤에 연락 주세요.",
+   reviews:["퇴근하고 저녁에 실측해 주셔서 편했어요.","주말에 공사해 주셔서 휴가를 안 써도 됐어요."],pf:["신림동 24평","사당동 32평 안방","서초동 33평 거실"],
+   faq:[["하자","1년 안에 들뜸 · 이음매 벌어짐은 다시 해 드려요."]]}],
+ maru:[
+  {id:"f1",n:"개포바닥",r:4.4,rv:31,done:33,p:"4,430,800원",badge:["fast","바로 실측"],why:["이사 날짜가 급한 집도 맞춰요","데코타일 · 강마루"],
+   since:2015,fee:"없음",lic:"—",ins:"—",reply:"2~5시간",intro:"데코타일 · 강마루를 빠르게 깔아요.",reviews:[],pf:[],faq:[]},
+  {id:"f2",n:"도곡마루공방",r:4.5,rv:48,done:52,p:"5,176,600원",badge:null,why:["철거부터 걸레받이까지 한 번에","강마루 · 데코타일"],
+   since:2013,fee:"없음",lic:"—",ins:"—",reply:"3~7시간",intro:"기존 바닥 철거부터 걸레받이까지 한 번에 맡아요.",reviews:[],pf:[],faq:[]},
+  {id:"f3",n:"대치플로어",r:4.7,rv:67,done:71,p:"5,604,500원",badge:null,why:["수입 · 국산 강마루","헤링본 무늬 상담"],
+   since:2010,fee:"30,000원",lic:"—",ins:"—",reply:"1~3시간",intro:"수입 · 국산 강마루를 다뤄요.",reviews:[],pf:[],faq:[]}]};
+const PICK={mokgong:[],dobae:[],maru:[]};const STATE={mokgong:"",dobae:"",maru:""};let CUR=0;let PH=0;
+const byId=id=>Object.values(V).flat().find(v=>v.id===id);
+const tradeOf=id=>Object.keys(V).find(k=>V[k].some(v=>v.id===id));
+
+/* ── 일정 맞추기(B안 2단계) · 한 장짜리 카드 ── */
+PH=1;
+const ROWS=[
+ {id:"m1",t:"목공",n:"한마당인테리어",st:"ans",slots:[{id:"a1",d:"12/4(금) 10:00",day:4,h:10},{id:"a2",d:"12/7(월) 10:00",day:7,h:10},{id:"a3",d:"12/8(화) 14:00",day:8,h:14}]},
+ {id:"m3",t:"목공",n:"품격인테리어",st:"wait",slots:[]},
+ {id:"f1",t:"마루",n:"개포바닥",st:"ans",slots:[{id:"p1",d:"12/5(토) 14:00",day:5,h:14},{id:"p2",d:"12/9(수) 10:00",day:9,h:10}]},
+ {id:"d1",t:"도배",n:"포근벽지",st:"ans",slots:[{id:"b1",d:"12/4(금) 10:00",day:4,h:10},{id:"b2",d:"12/5(토) 11:00",day:5,h:11},{id:"b3",d:"12/8(화) 10:00",day:8,h:10}]},
+ {id:"d3",t:"도배",n:"달빛도배",st:"ans",slots:[{id:"c1",d:"12/4(금) 19:00",day:4,h:19},{id:"c2",d:"12/6(일) 10:00",day:6,h:10}]},
+ {id:"d2",t:"도배",n:"새집도배",st:"ans",slots:[{id:"e1",d:"12/21(월) 10:00",day:21,h:10}]}];
+const SEL={};let NOWORK=false;const OUT=new Set();
+function check(r,s){
+ if(s.day>14)return ["bad","공사 시작 희망일(12/14) 뒤"];
+ if(NOWORK&&(s.day===7||s.day===8))return ["warn","월 · 화는 회사"];
+ const clash=Object.entries(SEL).find(([rid,sid])=>rid!==r.id&&slotOf(sid)&&slotOf(sid).day===s.day&&Math.abs(slotOf(sid).h-s.h)<2);
+ if(clash)return ["bad",`${rowOf(clash[0]).n}와 같은 시간`];
+ if(s.day===6)return ["warn","일요일"];
+ const same=Object.entries(SEL).find(([rid,sid])=>rid!==r.id&&slotOf(sid)&&slotOf(sid).day===s.day);
+ if(same)return ["ok","같은 날 · 시간 안 겹침"];
+ return ["ok","괜찮아요"]}
+const slotOf=id=>ROWS.flatMap(r=>r.slots).find(s=>s.id===id);
+const rowOf=id=>ROWS.find(r=>r.id===id);
+const ICON={ok:"✓",warn:"!",bad:"✕"};
+const QROWS=[{id:"m1",t:"mokgong",n:"한마당인테리어",std:"1,900,000",est:"1,805,000",q:"1,880,000",note:"작은방 몰딩 추가"},{id:"m3",t:"mokgong",n:"품격인테리어",std:"1,900,000",est:"2,470,000",q:"2,530,000",note:"늦게 보냄"},
+ {id:"f1",t:"maru",n:"개포바닥",std:"실측 후",est:"4,430,800",q:"4,390,000",note:"걸레받이 포함"},
+ {id:"d1",t:"dobae",n:"포근벽지",std:"3,091,330",est:"3,227,290",q:"3,180,000",note:"작은방 천장 빼기"},{id:"d3",t:"dobae",n:"달빛도배",std:"3,091,330",est:"3,423,420",q:"3,410,000",note:""}];
+const QSEL={mokgong:null,maru:null,dobae:null};let QREADY=false;let G=null;let STEP=0;
+
+/* 옆 칸 플랜 + 미니 공정표 */
+const TL=[];
+function drawPhase(){document.getElementById("phase").innerHTML=(MOBILE?["업체","일정","공사"]:["업체 고르기","일정 맞추기","공사"]).map((t,i)=>`<span class="${i<PH?"ok":i===PH?"on":""}">${i<PH?"✓ ":""}${i+1} ${t}</span>`).join("<i>›</i>")}
+const TS={mokgong:["sent","답 2곳 중 1곳"],maru:["sent","답 1곳"],dobae:["sent","답 3곳"]};const CONF={};
+function drawPlan(){drawPhase();
+ const p=document.getElementById("plan");const span=[1,25];const x=d=>((d-span[0])/(span[1]-span[0])*100).toFixed(1);
+ p.innerHTML=`<h2>공사 플랜</h2><div class="sd">업체 답과 고른 날짜가 여기에 모여요</div>
+ <div class="ph3">${["업체 고르기","일정 맞추기","공사"].map((t,i)=>`<div class="${i<PH?"ok":i===PH?"on":""}"><b>${i+1}. ${t}</b>${i===0?"목공 · 마루 · 도배":i===1?(PH>1?"끝":`${STEP+1}/3 단계`):"—"}</div>`).join("")}</div>
+ ${TR.map(t=>{const [c,l]=TS[t.k];return `<div class="tr"><div class="tn">${t.n}<span class="st ${c}">${l}</span></div><div class="vs">${t.k==="mokgong"?CONF.mokgong||"한마당 · 품격":t.k==="dobae"?CONF.dobae||"포근 · 달빛 · 새집":CONF.maru||"개포바닥"}</div></div>`}).join("")}
+ <div class="tlh">미니 공정표 · 12월</div><div class="tl"><div class="tlx">${[1,7,14,21].map(d=>`<span style="left:${x(d)}%">${d}</span>`).join("")}</div>
+ ${["목공","마루","도배"].map(n=>`<div class="tlr"><b>${n}</b><div class="tlb">${TL.filter(e=>e[0]===n).map(e=>`<i class="${e[4]}" style="left:${x(e[2])}%;width:${Math.max(1.6,(e[3]-e[2]+1)/(span[1]-span[0])*100).toFixed(1)}%"></i>`).join("")}</div></div>`).join("")}
+ <span class="tod" style="left:calc(48px + (100% - 56px) * ${x(2)/100})"></span></div>
+ <div class="nextbox">${PH===1?"<b>지금 · 일정 맞추기</b><br>업체가 된다고 한 날 중에서 채팅 카드로 골라요. 겹침 · 휴일 · 희망일은 재재가 점검해요.":"<b>다음 · 공사</b><br>12/14 목공 → 12/17 마루 → 12/21 도배"}</div>`;
+ document.getElementById("mstrip").innerHTML=TR.map(t=>{const [c,l]=TS[t.k];return `<div class="ms"><b>${t.n}</b><div class="mtl">${TL.filter(e=>e[0]===t.n).map(e=>`<i class="${e[4]}" style="left:${x(e[2])}%;width:${Math.max(4,(e[3]-e[2]+1)/(span[1]-span[0])*100).toFixed(1)}%"></i>`).join("")}</div><span>${l}</span></div>`}).join("")}
+
+/* 업체 정보(보기만) */
+let DV=null;const T=k=>TR.find(t=>t.k===k).n;
+function detailHtml(v){return `<button class="back" id="dback">← 플랜으로</button><div class="dh"><span class="ini">${v.n[0]}</span><div><b>${v.n}</b><small>${v.r?`★ ${v.r} · 리뷰 ${v.rv} · `:""}끝낸 공사 ${v.done}</small></div></div>
+ <div class="dkpi"><span>32평 가견적 · 부가세 포함</span><b>${v.p||"실측 뒤"}</b></div><div class="tabs"><button class="on">소개</button><button>리뷰 ${v.rv}</button><button>시공 사례</button><button>자주 묻는 것</button></div>
+ <div class="tabc"><p style="margin:0 0 10px">${v.intro}</p><dl class="kv"><dt>실측비</dt><dd>${v.fee}</dd><dt>답 시간</dt><dd>보통 ${v.reply}</dd></dl>${v.faq.map(([q,a])=>`<div class="faq"><b>${q}</b>${a}</div>`).join("")}</div><div class="dnote">날짜 · 확정은 채팅 카드에서 골라요</div>`}
+function openDetail(id){DV=id;const d=document.getElementById("detail");d.innerHTML=detailHtml(byId(id));d.classList.remove("hide");document.getElementById("plan").classList.add("hide");if(MOBILE){document.getElementById("side").classList.add("sheet");document.getElementById("scrim").classList.add("on")}}
+function closeDetail(){DV=null;document.getElementById("detail").classList.add("hide");document.getElementById("plan").classList.remove("hide");if(MOBILE){document.getElementById("side").classList.remove("sheet");document.getElementById("scrim").classList.remove("on")}}
+
+/* ── 대화 ── */
+const inner=document.getElementById("inner");let lastTime="";let FLOAT=null;
+function add(html){const d=document.createElement("div");d.innerHTML=html;const el=d.firstElementChild;inner.appendChild(el);if(FLOAT)inner.appendChild(FLOAT);return el}
+function time(t){if(t!==lastTime){lastTime=t;add(`<div class="time">${t}</div>`)}}
+async function say(html,o={}){const el=add(`<div class="bot"><div class="face">${face(o.m||"smile")}</div><div class="bw"><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div></div>`);
+ await sleep(o.think||800);el.querySelector(".bubble").innerHTML=html;if(o.card)el.querySelector(".bw").insertAdjacentHTML("beforeend",o.card);await sleep(350);return el}
+function sys(t){add(`<div class="sys"><span>${t}</span></div>`)}
+const cur=document.getElementById("cur");
+async function move(el,dx=0){const r=el.getBoundingClientRect();cur.style.left=(r.left+r.width/2+dx)+"px";cur.style.top=(r.top+r.height/2)+"px";await sleep(750)}
+async function hover(el){await move(el);el.classList.add("hov");await sleep(450);el.classList.remove("hov")}
+async function clickEl(el){if(!el)return;await move(el);const r=el.getBoundingClientRect();const p=document.createElement("div");p.className="ripple";p.style.left=(r.left+r.width/2)+"px";p.style.top=(r.top+r.height/2)+"px";document.body.appendChild(p);setTimeout(()=>p.remove(),600);el.classList.add("hit");await sleep(420);el.classList.remove("hit")}
+async function me(t){const tx=document.getElementById("tx");await move(document.querySelector(".inp"),MOBILE?-60:-200);for(const ch of t){tx.textContent+=ch;await sleep(50)}await sleep(250);await clickEl(document.querySelector(".send"));tx.textContent="";add(`<div class="me"><span>${t}</span></div>`);await sleep(250)}
+function cap(no,tx,fb=""){document.getElementById("capno").textContent=no;document.getElementById("captx").textContent=tx;document.getElementById("capfb").textContent=fb?"반영: "+fb:""}
+async function skip(b,s){const k=document.getElementById("skip");document.getElementById("skipb").textContent=b;document.getElementById("skips").textContent=s;k.classList.add("show");await sleep(2000);k.classList.remove("show");await sleep(300)}
+const q=s=>document.querySelector(s);
+
+/* ── 한 장짜리 일정 카드 ── */
+let CARD=null;
+function sdots(i){return [0,1,2,3].map(j=>`<i class="${j===i?"on":j<i?"ok":""}"></i>`).join("")}
+function head(i,t){return `<div class="stephd"><span class="stepno">${i<3?`일정 ${i+1}/3`:"완료"}</span><h3>${t}</h3><div class="sdots">${sdots(i)}</div></div>`}
+function body(i){
+ if(i===0){const days=[3,4,5,6,7,8,9,10],W=["목","금","토","일","월","화","수","목"];
+  const picked=Object.entries(SEL).map(([rid,sid])=>[rowOf(rid),slotOf(sid)]);const n=picked.length,need=ROWS.filter(r=>r.st==="ans"&&!OUT.has(r.id)).length;const bad=picked.some(([r,s])=>check(r,s)[0]==="bad");
+  return head(0,"실측 날짜 맞추기")+`<div class="week">${days.map((d,k)=>`<div class="wd ${(k===4||k===5)&&NOWORK?"no":""} ${k===3?"sun":""}"><span>${W[k]}</span><b>${d}</b>${picked.filter(([r,s])=>s.day===d).map(([r,s])=>`<em class="${{목공:"mk",마루:"mr",도배:"db"}[r.t]}">${r.n.slice(0,2)} ${s.h}시</em>`).join("")}</div>`).join("")}</div>
+  ${ROWS.map(r=>{const out=OUT.has(r.id);return `<div class="srow ${out?"out":""}"><div class="sv"><span class="tg ${{목공:"mk",마루:"mr",도배:"db"}[r.t]}">${r.t}</span><b>${r.n}</b><button class="info" data-i="${r.id}">정보 ›</button></div><div class="sl">${
+   r.st==="wait"?`<span class="wait">아직 답 없음${r.go?" · 기다리지 않고 진행":" · 12/2 14:12까지"}</span>`:out?`<span class="wait">뺐어요 · 도배 자리 1개 빔</span>`:
+   r.slots.map(s=>{const [c,l]=check(r,s);const on=SEL[r.id]===s.id;return `<button class="slt ${c} ${on?"on":""}" id="s-${s.id}"><span class="selb">✓</span>${s.d}<small>${ICON[c]} ${l}</small></button>`}).join("")}</div></div>`}).join("")}
+  <div class="navbar"><span class="cnt">${bad?"✕ 겹치는 날이 있어요":`고른 날 ${n}/${need}`}</span><button class="nb pri act" id="act" ${n<need||bad?"disabled":""}>${n}곳 날짜 수락하고 다음 →</button></div>`}
+ if(i===1){if(!QREADY)return head(1,"견적 비교 · 업체 확정")+`<div class="waitbox"><b>견적서를 기다리는 중</b>실측 · 한마당 12/4 오전 · 달빛 12/4 저녁 · 포근 12/5 오전 · 개포 12/5 오후<br>실측이 끝나면 업체가 견적서를 올려요. 오면 여기서 바로 비교해요.<div class="wbar"><i></i></div></div>
+   <div class="navbar"><span class="cnt">견적서 0/5</span><button class="nb prev">← 실측 날짜 보기</button><button class="nb pri act" disabled>확정하고 다음 →</button></div>`;
+  const ok=QSEL.mokgong&&QSEL.maru&&QSEL.dobae;
+  return head(1,"견적 비교 · 업체 확정")+`<div class="qh"><span></span><span>표준</span><span>가견적</span><span>실측 견적</span></div>
+  ${["mokgong","maru","dobae"].map(k=>`<div class="qgrp"><b>${T(k)}</b> <small>한 곳 고르기</small></div>${QROWS.filter(r=>r.t===k).map(r=>`<div class="qrow ${QSEL[k]===r.id?"on":""}" id="q-${r.id}"><span class="selb">✓</span><div class="qn"><b>${r.n}</b><small>${r.note}</small></div><span>${r.std}</span><span>${r.est}</span><span class="qq">${r.q}</span></div>`).join("")}`).join("")}
+  <div class="navbar"><span class="cnt">${ok?"공정마다 한 곳씩 골랐어요":"공정마다 한 곳씩 골라 주세요"}</span><button class="nb prev">← 이전</button><button class="nb pri act" id="act" ${ok?"":"disabled"}>3곳 확정하고 다음 →</button></div>`}
+ if(i===2){const x=d=>((d-12)/(23-12)*100).toFixed(1);const bar=(f,t,c)=>`<i class="${c}" style="left:${x(f)}%;width:${((t-f+1)/(23-12)*100).toFixed(1)}%"></i>`;const mr=G==="g2"?[17,18,"ok"]:[16,17,"bad"];
+  return head(2,"공사 날짜 · 공정 순서대로")+`<div class="gx">${[12,13,14,15,16,17,18,19,20,21,22,23].map(d=>`<span style="left:${x(d)}%">${d}</span>`).join("")}</div>
+  <div class="gr"><b>목공<small>한마당</small></b><div class="gb">${bar(14,16,"ok")}</div><em class="ok">✓ 첫 공정</em></div>
+  <div class="gr"><b>마루<small>개포바닥</small></b><div class="gb">${bar(mr[0],mr[1],mr[2])}</div><em class="${mr[2]}">${mr[2]==="ok"?"✓ 목공 다음 날":"✕ 목공 끝나는 날"}</em></div>
+  <div class="gr"><b>도배<small>포근벽지</small></b><div class="gb">${bar(21,22,"ok")}</div><em class="ok">✓ 마루 뒤</em></div>
+  <div class="alt"><span>개포바닥이 된다고 한 날</span><button class="slt bad ${G?"":"on"}" id="g1"><span class="selb">✓</span>12/16(수) ~ 12/17(목)<small>✕ 목공 끝나는 날</small></button><button class="slt ok ${G==="g2"?"on":""}" id="g2"><span class="selb">✓</span>12/17(목) ~ 12/18(금)<small>✓ 목공 다음 날</small></button></div>
+  <div class="navbar"><span class="cnt">${G==="g2"?"순서 맞아요 · 목공 → 마루 → 도배":"✕ 순서가 겹쳐요"}</span><button class="nb prev">← 이전</button><button class="nb pri act" id="act" ${G==="g2"?"":"disabled"}>공사 날짜 3곳 수락 →</button></div>`}
+ return head(3,"일정이 다 맞춰졌어요")+`<table class="done3"><tr><td>실측</td><td>12/4 한마당 · 달빛 · 12/5 포근 · 개포</td><td class="ok">✓</td></tr><tr><td>확정</td><td>목공 한마당 1,880,000원 · 마루 개포 4,390,000원 · 도배 포근 3,180,000원</td><td class="ok">✓</td></tr><tr><td>공사</td><td>목공 12/14 ~ 16 → 마루 12/17 ~ 18 → 도배 12/21 ~ 22</td><td class="ok">✓</td></tr><tr><td>끝</td><td>12/22(화) 도배까지 끝나요</td><td>—</td></tr></table>
+ <div class="navbar"><span class="cnt">12/14(월) 목공부터 시작해요</span><button class="nb">공사 전 준비 · 검토</button><button class="nb pri">전체 공정표 →</button></div>`}
+async function goStep(i,dir=1){STEP=i;drawPlan();const vp=CARD.querySelector(".vp");vp.classList.add(dir>0?"outL":"outR");await sleep(260);vp.innerHTML=body(i);vp.classList.remove("outL","outR");vp.classList.add(dir>0?"inR":"inL");void vp.offsetWidth;vp.classList.remove("inR","inL");document.getElementById("live").textContent=i<3?`일정 ${i+1}/3`:"완료";await sleep(450)}
+const redraw=()=>{CARD.querySelector(".vp").innerHTML=body(STEP)};
+async function pickSlot(rid,sid){const b=q("#s-"+sid);await hover(b);await clickEl(b);SEL[rid]=sid;redraw();drawPlan();await sleep(400)}
+async function pickQ(k,id){const b=q("#q-"+id);await hover(b);await clickEl(b);QSEL[k]=id;redraw();await sleep(400)}
+
+/* ── 시나리오 ── */
+const SNAP=new URLSearchParams(location.search).get("snap")==="1";
+async function mark(n){if(!SNAP)return;document.body.dataset.snap=n;while(document.body.dataset.ack!==n)await new Promise(r=>setTimeout(r,100))}
+async function run(){
+ drawPlan();
+ cap("B안 · 2단계","일정 맞추기도 한 장짜리 카드 · 실측 날짜 → 견적 확정 → 공사 날짜 → 완료가 같은 자리에서","업체 고르기와 같은 카드 방식");
+ await sleep(1500);
+ cap("① 일정 1/3 · 실측 날짜","업체가 된다고 한 날을 칩으로 · 칩에 올리면 테두리 · 고르면 파란 테두리 + ✓ · 점검은 calc","선택은 테두리 · AI는 충돌 체크만");
+ time("12월 2일 (수) 오후 2:12");
+ sys("업체 5곳이 실측 날짜를 보냈어요 · 품격인테리어는 아직");
+ await say(`업체 답이 모였어요. 이 카드 하나에서 <b>실측 날짜 → 견적 확정 → 공사 날짜</b>까지 차례로 맞출게요.`,{think:800});
+ const el=add(`<div class="bot cardonly"><div class="face"></div><div class="bw"><div class="card stepcard" id="sc"><div class="vp"></div><div class="sr" id="live" aria-live="polite"></div></div></div></div>`);
+ CARD=el.querySelector("#sc");FLOAT=el;CARD.querySelector(".vp").innerHTML=body(0);await sleep(1800);
+
+ cap("② 내 사정 말하기","\"월 · 화는 회사\" → 카드의 그 날 칩이 '확인 필요'로 바뀜","주고받기");
+ await me("월요일 화요일은 회사라 안 돼");
+ NOWORK=true;redraw();
+ await say(`알겠어요. 카드에서 <b>월 · 화</b> 칩을 '확인 필요'로 바꿨어요.`,{think:600});
+ cap("③ 고르면서 점검","같은 시간이면 바로 ✕ → 다른 칩으로 바꾸기 · 업체 정보는 줄마다 버튼 하나","날짜 겹침 검증 · 자세히 하나로");
+ await pickSlot("m1","a1");await pickSlot("d1","b1");
+ await say(`<b>✕ 겹쳐요.</b> 포근벽지 12/4(금) 10시는 한마당과 같은 시간이에요. 12/5(토) 11시는 괜찮아요.`,{m:"open",think:500});
+ await pickSlot("d1","b2");await pickSlot("d3","c1");await pickSlot("f1","p1");
+ await clickEl(q('[data-i="d2"]'));openDetail("d2");await sleep(1800);await clickEl(q("#dback"));closeDetail();
+ await say(`새집도배는 <b>12/21</b>만 돼서 공사 시작 희망일보다 늦어요. 빼고 진행할까요? 품격은 아직 답이 없어요.`,{card:`<div class="qbtns"><button class="qb" id="out1">새집도배 빼기</button><button class="qb" id="go1">품격은 기다리지 않기</button></div>`});
+ await clickEl(q("#out1"));OUT.add("d2");redraw();await clickEl(q("#go1"));rowOf("m3").go=true;redraw();await sleep(600);await mark("B05");
+
+ cap("④ 수락하면 같은 카드가 다음 단계로","'3곳 날짜 수락하고 다음' = 사람이 수락 · 카드 안이 견적 단계로 넘어감","확정은 사람이 누른 요청으로만 · 다음 카드를 같은 자리에서");
+ await clickEl(q("#act"));
+ sys("실측 날짜 4곳을 수락했어요 · 한마당 12/4 · 달빛 12/4 저녁 · 포근 · 개포 12/5");
+ TL.push(["목공","실측",4,4,"v"],["마루","실측",5,5,"v"],["도배","실측",4,5,"v"]);TS.mokgong=["pk","실측 12/4"];TS.maru=["pk","실측 12/5"];TS.dobae=["pk","실측 12/4 · 12/5"];
+ await goStep(1,1);await sleep(1600);
+
+ await skip("12월 8일 (화)","실측이 끝나고 견적서 5개가 왔어요 · 품격도 늦게 보냄");
+ cap("⑤ 일정 2/3 · 견적 비교 · 확정","카드가 그 자리에서 견적 표로 바뀜 · 줄 전체를 눌러 공정마다 한 곳","실측 완료 = 견적서 도착");
+ time("12월 8일 (화) 오후 5:30");
+ QREADY=true;TS.mokgong=["cur","견적 2개"];TS.maru=["cur","견적 1개"];TS.dobae=["cur","견적 2개"];sys("견적서 5개가 왔어요");redraw();drawPlan();
+ await sleep(1000);
+ await me("포근은 왜 가견적보다 내려갔어?");
+ await say(`포근벽지 견적서에 <b>작은방 천장은 빼기</b>로 적혀 있어요(업체가 적은 칸). 천장도 하려면 업체 채팅에서 물어보세요.`,{think:700});
+ await pickQ("mokgong","m1");await pickQ("maru","f1");await pickQ("dobae","d1");await mark("B06");
+ await clickEl(q("#act"));CONF.mokgong="한마당 확정";CONF.maru="개포바닥 확정";CONF.dobae="포근벽지 확정";TS.mokgong=["pk","한마당 확정"];TS.maru=["pk","개포 확정"];TS.dobae=["pk","포근 확정"];
+ sys("목공 한마당 · 마루 개포바닥 · 도배 포근벽지로 확정했어요");
+ await goStep(2,1);
+
+ cap("⑥ 일정 3/3 · 공사 날짜","공정 순서대로 놓고 겹치면 ✕ · 업체가 된다고 한 다른 날 칩을 사용자가 고름","공정 순서 목공 → 마루 → 도배");
+ time("12월 9일 (수) 오전 10:00");
+ await say(`공사 날짜가 왔어요. 마루 12/16이 목공 끝나는 날과 겹쳐요. 마루는 목공 다음, 도배는 마루 다음이에요.`,{m:"open",think:600});
+ await sleep(900);
+ await mark("B07");
+ await me("마루는 목공 끝나고 다음 날부터로 할게");
+ const b=q("#g2");await hover(b);await clickEl(b);G="g2";redraw();await sleep(800);
+ await clickEl(q("#act"));PH=2;TL.push(["목공","공사",14,16,"w"],["마루","공사",17,18,"w"],["도배","공사",21,22,"w"]);TS.mokgong=["pk","공사 12/14~16"];TS.maru=["pk","공사 12/17~18"];TS.dobae=["pk","공사 12/21~22"];
+ sys("공사 날짜를 수락했어요 · 목공 12/14~16 → 마루 12/17~18 → 도배 12/21~22");
+ await goStep(3,1);
+
+ cap("⑦ 완료","같은 카드가 한 장 요약으로 끝남 · 마루 이어 고르기 · 공사 전 준비(검토)","");
+ await say(`일정이 다 맞춰졌어요. <b>12/14(월)</b> 목공부터 시작해서 <b>12/22(화)</b> 도배로 끝나요.`);await mark("B08");
+ await sleep(2600);
+ cap("끝","B안: 업체 고르기 카드 → 일정 맞추기 카드 · 둘 다 한 장에서 넘기고, 수락 · 확정은 사람","");
+ cur.style.left=MOBILE?"360px":"1380px";cur.style.top="30px";
+ await sleep(3200);
+ document.body.dataset.done="1";
+}
+setTimeout(run,700);
+
+</script>
+</body>
+</html>
