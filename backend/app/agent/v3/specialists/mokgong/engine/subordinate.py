@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .. import topics
-from . import generation, r18_requirements, workflow
+from . import generation, relation_requirements, workflow
 from .schemas import (
     Claim,
     ConfirmedFact,
@@ -208,7 +208,7 @@ async def prepare_assigned_wood(
         try:
             analysis = await model.structured(
                 R14Analysis,
-                r18_requirements.analysis_messages(consultation, scoped, deterministic),
+                relation_requirements.analysis_messages(consultation, scoped, deterministic),
             )
             analysis_failed = analysis is None
         except Exception:  # noqa: BLE001

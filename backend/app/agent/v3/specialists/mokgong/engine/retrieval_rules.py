@@ -14,7 +14,7 @@ from . import generation, requirements, validation
 from .evidence import goal_set, meaningful_grams, requirement_scope, support_for
 from .index import MokgongIndex
 from .question_plan import requirement_scope as r18_requirement_scope
-from .r15_requirements import R15Plan
+from .relation_requirements import R15Plan
 from .schemas import EvidenceMatch, SearchResult
 
 # R16: 원문 근거의 공백을 찾아 재검색 대상을 좁힌다.

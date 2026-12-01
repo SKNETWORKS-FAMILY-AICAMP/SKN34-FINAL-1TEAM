@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from . import (
     generation,
     question_plan,
-    r24_retrieval,
+    search_pipeline,
     state_transitions,
     stateful_requirements,
     understanding,
@@ -128,7 +128,7 @@ async def consult(
     elif analysis is None:
         trace.warnings.append("deterministic_requirement_analysis_fallback")
 
-    matches = await r24_retrieval.retrieve(run, plan)
+    matches = await search_pipeline.retrieve(run, plan)
     requested = {item.id for item in plan.subquestions}
     missing = set(requested)
     claims = []

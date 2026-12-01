@@ -97,9 +97,9 @@ def _build_runtime() -> _Runtime:
         ProjectModel,
         require_live,
     )
-    from app.agent.v3.specialists.mokgong.engine.r24_retrieval import R24Search
     from app.agent.v3.specialists.mokgong.engine.retrieval import LocalSearch
     from app.agent.v3.specialists.mokgong.engine.schemas import ConsultOptions
+    from app.agent.v3.specialists.mokgong.engine.search_pipeline import R24Search
     from app.config import settings
 
     require_live()

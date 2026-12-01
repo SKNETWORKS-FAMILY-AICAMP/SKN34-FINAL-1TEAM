@@ -9,12 +9,12 @@ from typing import ClassVar
 
 from .. import topics
 from . import evidence as ev
-from . import r18_requirements as relations
+from . import relation_requirements as relations
 from . import requirements as req
 from . import stateful_requirements as stateful
 from . import understanding
 from .evidence import _exclusion_parts
-from .r15_requirements import R15Plan, RequirementAtom, build_r15_plan, validate_relation_graph
+from .relation_requirements import R15Plan, RequirementAtom, build_r15_plan, validate_relation_graph
 from .schemas import ConsultInput, QuestionPlan
 from .state import family
 
