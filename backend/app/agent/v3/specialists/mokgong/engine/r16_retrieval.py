@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import math
 import re
+from collections import Counter
 from collections.abc import Iterable
 
 from app.agent.v3 import check
 
 from .. import topics
-from . import r15_coverage, requirements, validation
+from . import requirements, validation
 from .evidence import requirement_scope
 from .r15_requirements import R15Plan
 from .schemas import EvidenceMatch
@@ -27,9 +29,30 @@ def _missing_terms(text: str, bodies: list[str]) -> set[str]:
     return {term for term in _terms(text) if not any(_flat(term) in body for body in joined)}
 
 
+def _match_map(matches: list[EvidenceMatch], ids: set[str]) -> dict[str, EvidenceMatch]:
+    counts = Counter(m.evidence.id for m in matches)
+    return {
+        m.evidence.id: m
+        for m in matches
+        if (
+            counts[m.evidence.id] == 1
+            and m.evidence.id.strip()
+            and m.evidence.stable_rid
+            and m.evidence.doc_id
+            and re.fullmatch(r"[0-9a-fA-F]{64}", m.evidence.source_sha)
+            and m.support in {"direct", "conditional"}
+            and validation._usable_evidence(m.evidence)
+            and math.isfinite(m.score)
+            and m.subquestion_ids
+            and len(m.subquestion_ids) == len(set(m.subquestion_ids))
+            and set(m.subquestion_ids) <= ids
+        )
+    }
+
+
 def _bodies(plan: R15Plan, matches: list[EvidenceMatch]) -> dict[str, list[str]]:
     ids = {sub.id for sub in plan.subquestions}
-    eligible = r15_coverage._match_map(matches, ids)
+    eligible = _match_map(matches, ids)
     return {
         sub.id: [
             validation.evidence_text(match.evidence)
