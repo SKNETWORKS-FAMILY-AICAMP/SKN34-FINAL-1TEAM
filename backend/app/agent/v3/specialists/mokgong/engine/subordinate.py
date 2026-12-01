@@ -304,13 +304,13 @@ def _public_output(output) -> WoodSubordinateOutput:
         lines.append("상담 처리 중 오류가 발생해 답변을 확정하지 못했습니다.")
     elif not claims:
         lines.append("승인된 근거를 확인하지 못해 답변을 확정하지 못했습니다.")
-    applicability_lines: list[str] = []
     for claim in claims:
         refs = ", ".join(str(citation_numbers[item]) for item in claim.evidence_ids)
         lines.append(f"{claim.text} [근거 {refs}]")
-        if claim.status == "conditional" and claim.applicability:
-            applicability_lines.append(f"적용 범위: {_safe(claim.applicability)}")
-    lines.extend(applicability_lines)
+
+    partial_rows = [row for row in trace.requirement_coverage if row.get("status") == "partial"]
+    if partial_rows:
+        lines.append("확인된 내용 외의 나머지 요청 사항은 근거가 부족해 확정할 수 없습니다.")
 
     missing_rows = [
         row

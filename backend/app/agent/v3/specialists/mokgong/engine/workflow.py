@@ -97,6 +97,14 @@ def _final_missing(requested: set[str], covered: set[str], verifier_missing: set
     return (requested - covered) | (verifier_missing & requested)
 
 
+def _requirement_coverage_status(requirement_id: str, missing: set[str], claims) -> str:
+    if requirement_id not in missing:
+        return "answered"
+    if any(claim.subquestion_id == requirement_id for claim in claims):
+        return "partial"
+    return "no_evidence"
+
+
 async def consult(
     request: ConsultInput,
     *,
@@ -194,7 +202,7 @@ async def consult(
         {
             "requirement_id": item.id,
             "text": item.text,
-            "status": "answered" if item.id not in missing else "no_evidence",
+            "status": _requirement_coverage_status(item.id, missing, claims),
             "evidence_ids": sorted(
                 {
                     evidence_id

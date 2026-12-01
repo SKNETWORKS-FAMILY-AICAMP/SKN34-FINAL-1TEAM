@@ -1,10 +1,9 @@
 import asyncio
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from app.agent.v3.specialists.mokgong import agent
+from app.agent.v3.specialists.mokgong import agent, source_policy, topics
 from app.agent.v3.specialists.mokgong.engine import (
     evidence,
     question_plan,
@@ -13,7 +12,7 @@ from app.agent.v3.specialists.mokgong.engine import (
     validation,
     workflow,
 )
-from app.agent.v3.specialists.mokgong.engine.index import build_index
+from app.agent.v3.specialists.mokgong.engine.index import MokgongIndex, Record, digest, source_id
 from app.agent.v3.specialists.mokgong.engine.retrieval import LocalSearch
 from app.agent.v3.specialists.mokgong.engine.schemas import (
     Claim,
@@ -26,6 +25,7 @@ from app.agent.v3.specialists.mokgong.engine.schemas import (
     VerificationReport,
 )
 from app.agent.v3.specialists.mokgong.engine.search_pipeline import R24Search
+from app.knowledge import bm25
 
 
 def _assigned(root: str, lead: str, tail: str):
@@ -119,18 +119,134 @@ def _retrieve(index, question: str, context_conditions: list[str] | None = None)
     }
 
 
-def _require_private_mokgong_index_assets():
-    backend = Path(__file__).resolve().parents[1]
-    mokgong = backend / "app/agent/v3/specialists/mokgong"
-    required = (
-        mokgong / "engine/data/16_mokgong_verified_rag.csv",
-        mokgong / "engine/data/mokgong.jsonl",
-        mokgong / "source_policy.json",
-        mokgong / "citation_manifest.json",
+@pytest.fixture
+def synthetic_mokgong_index(monkeypatch):
+    """비공개 자료 없이 카드 적격성·BM25·R24 검색을 검증하는 인메모리 색인."""
+    citation_doc = "synthetic:reviewed-card-source"
+    citation_text = "CI 회귀 테스트용 합성 검토 출처입니다."
+    citation = bm25.build(
+        [
+            bm25.Chunk(
+                ref="SYNTHETIC-REF",
+                doc=citation_doc,
+                text=citation_text,
+                rid="synthetic:reviewed-card-source",
+                trades=("공통",),
+            )
+        ],
+        {citation_doc: bm25.Doc(title="합성 검토 출처", kind="kcs")},
+    ).items[0]
+    policy = source_policy.PolicyEntry(
+        rid=citation.chunk.rid,
+        content_sha256=digest(citation.chunk.text),
+        doc=citation.chunk.doc,
+        source_type=citation.doc.kind,
+        scope="cross_trade_consult",
+        raw_extract="conditional",
+        retrieval="background_only",
+        baseline_ref="SYNTHETIC-REF",
+        duplicate_group=None,
     )
-    missing = [path.relative_to(backend).as_posix() for path in required if not path.is_file()]
-    if missing:
-        pytest.skip(f"private Mokgong index assets are not provisioned: {', '.join(missing)}")
+    manifest = source_policy.Manifest(
+        entries={citation.chunk.rid: policy},
+        supplemental_entries={},
+        scope_rules={},
+        source_rules={},
+        kind_rules={},
+    )
+    monkeypatch.setattr(source_policy, "_manifest", lambda: manifest)
+
+    def card(name: str, body: str, *, applicability: str = "") -> Record:
+        card_id = f"mokgong.{name}"
+        profile_subjects, intents = topics.PROFILES[name]
+        subjects = frozenset(profile_subjects) | frozenset(topics.topics(body))
+        aliases = " ".join(
+            topics.BY_TOPIC[subject].aliases
+            for subject in sorted(subjects)
+            if subject in topics.BY_TOPIC
+        )
+        stable_rid = f"{card_id}:answer:0"
+        linked_id = source_id(citation)
+        claim_hash = digest(f"{card_id}\n{body}\n{linked_id}")
+        evidence_item = EvidenceItem(
+            id=f"claim:{stable_rid}@{claim_hash}",
+            stable_rid=stable_rid,
+            source_sha=claim_hash,
+            doc_id=card_id,
+            title="합성 검토 출처",
+            reviewed_claim=body,
+            source_type="reviewed_claim",
+            applicability=applicability,
+            related_refs=[linked_id],
+            review_status="author_checked",
+        )
+        return Record(
+            evidence=evidence_item,
+            search_text=" ".join((body, body, name.split(".", 1)[0], aliases)),
+            body=body,
+            subjects=subjects,
+            intents=frozenset(intents),
+            searchable=True,
+            citations=(citation,),
+            card_id=card_id,
+            duplicate_group="claim:" + digest("".join(body.split()).casefold()),
+        )
+
+    card_records = [
+        card(
+            "order.mokgong-timing",
+            "도배 같은 마감 작업은 필요한 목공 바탕이 준비된 뒤 진행해요. 목공을 시작하기 전에 전기 배선과 조명 위치 등 숨은 작업도 확인해요.",
+        ),
+        card(
+            "order.baseboard-timing",
+            "마루 시공 후 걸레받이를 설치해요. 바닥 마감과 목공 작업 순서를 함께 확인해요.",
+        ),
+        card(
+            "material.door-types",
+            "포켓도어는 종류에 따라 벽체 안에 필요한 공간과 레일이 움직이는 공간이 달라요. 벽체 두께와 레일 여유를 확인해요.",
+            applicability="대상: door, door_type",
+        ),
+        card(
+            "order.film-before-wallpaper",
+            "필름 작업은 도배 전에 진행해요. 목공 바탕 상태를 확인한 뒤 마감 순서를 정해요.",
+        ),
+        card(
+            "order.molding-and-wallpaper",
+            "몰딩을 교체할 때는 목공 몰딩 작업을 먼저 마치고 도배를 진행해요. 벽지와 새 몰딩의 접합부를 확인해요.",
+        ),
+        card(
+            "order.downlight-ceiling",
+            "목공 공사 전에 천장 속 전기 배선과 다운라이트 위치를 협의하는 작업 순서를 확인한 뒤 천장을 닫아요. 조명 기구 위치와 배선 경로를 함께 점검해요.",
+        ),
+        card(
+            "prep.hidden-work-check",
+            "목공 벽체와 천장을 닫기 전에 전기 배선, 단열재, 석고보드, 칸막이 내부의 숨은 작업 상태를 확인해요.",
+        ),
+    ]
+    source_record = Record(
+        evidence=EvidenceItem(
+            id=source_id(citation),
+            stable_rid=citation.chunk.rid,
+            source_sha=digest(citation.chunk.text),
+            doc_id=citation.chunk.doc,
+            title=citation.doc.title,
+            source_type="background",
+            review_status="citation_identity_only",
+        ),
+        search_text="",
+        body=citation.chunk.text,
+        subjects=frozenset(),
+        intents=frozenset(),
+        searchable=False,
+        original=citation,
+    )
+    return MokgongIndex(
+        [source_record, *card_records],
+        source_hashes={},
+        card_count=len(card_records),
+        source_count=1,
+        rejected=[],
+    )
 
 
 def test_generic_multi_trade_order_is_one_order_request_with_dobae_context():
@@ -461,14 +577,15 @@ def test_validated_electric_context_allows_only_electrical_wood_order_evidence()
     assert not evidence._topic_fit(generic_timing, sub, plan)
 
 
-def test_electric_context_survives_requirement_scope_for_reviewed_order_card():
-    _require_private_mokgong_index_assets()
+def test_electric_context_survives_requirement_scope_for_reviewed_order_card(
+    synthetic_mokgong_index,
+):
     root = "목공 공사 전에 콘센트 배선을 옮기는 방법과 작업 순서를 알려주세요."
     assigned = _assigned(root, "목공 공사 전에", "작업 순서를 알려주세요.")
     plan = _plan(assigned.assigned_question, assigned.context.context_conditions)
     assert len(plan.subquestions) == 1
     sub = plan.subquestions[0]
-    index = build_index()
+    index = synthetic_mokgong_index
     record = next(
         record
         for record in index.records.values()
@@ -480,12 +597,11 @@ def test_electric_context_survives_requirement_scope_for_reviewed_order_card():
     assert evidence.support_for(record, sub, plan) == "conditional"
 
 
-def test_electric_temporal_order_retrieves_reviewed_coordination_cards():
-    _require_private_mokgong_index_assets()
+def test_electric_temporal_order_retrieves_reviewed_coordination_cards(synthetic_mokgong_index):
     root = "목공 공사 전에 콘센트 배선을 옮기는 방법과 작업 순서를 알려주세요."
     assigned = _assigned(root, "목공 공사 전에", "작업 순서를 알려주세요.")
     records = _retrieve_records(
-        build_index(), assigned.assigned_question, assigned.context.context_conditions
+        synthetic_mokgong_index, assigned.assigned_question, assigned.context.context_conditions
     )
     cards = {record.card_id for record in records if record.card_id}
 
@@ -507,9 +623,10 @@ def test_electric_temporal_order_request_stays_one_order_subquestion():
     assert plan.subquestions[0].intent == "order"
 
 
-def test_real_index_retrieval_keeps_generic_order_narrow_and_explicit_topics():
-    _require_private_mokgong_index_assets()
-    index = build_index()
+def test_synthetic_index_retrieval_keeps_generic_order_narrow_and_explicit_topics(
+    synthetic_mokgong_index,
+):
+    index = synthetic_mokgong_index
 
     generic_records = _retrieve_records(
         index,
