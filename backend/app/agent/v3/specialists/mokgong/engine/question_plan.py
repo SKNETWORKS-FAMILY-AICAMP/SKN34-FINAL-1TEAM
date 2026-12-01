@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from typing import ClassVar
 
 from .. import topics
@@ -15,7 +15,7 @@ from . import stateful_requirements as stateful
 from . import understanding
 from .evidence import _exclusion_parts
 from .r15_requirements import R15Plan, RequirementAtom, build_r15_plan, validate_relation_graph
-from .schemas import ConsultInput, FactUpdate, QuestionPlan
+from .schemas import ConsultInput, QuestionPlan
 from .state import family
 
 
@@ -216,75 +216,78 @@ def _substrate_card_support(record, sub, plan, scope):
 
 
 @dataclass(frozen=True, slots=True)
-class FrameRequirement:
-    id: str
-    text: str
-    request_quote: str
-    subject: str
-    intent: str
-    queries: tuple[str, ...]
-    span: tuple[int, int]
-
-
-@dataclass(frozen=True, slots=True)
-class FrameAtom:
-    id: str
-    subquestion_id: str
-    kind: str
-    request_quote: str
-    role: str
-    relation: str
-    related_atom_ids: tuple[str, ...]
-    context_quote: str
-    context_history_index: int | None
-    context_source: str
-    context_status: str
-    span: tuple[int, int]
-
-
-@dataclass(frozen=True, slots=True)
-class FrameFactUpdate:
-    """스키마 검증된 상태 변경 제안. 확정 사실은 상태 전이에서만 생성."""
-
-    subject: str
-    key: str
-    value: str
-    action: str
-    quote: str
-
-
-@dataclass(frozen=True, slots=True)
-class FrameDirective:
-    """원문 및 상태 전이 검증 전의 지시 변경 제안."""
-
-    subject: str
-    target: str
-    action: str
-    quote: str
-
-
-@dataclass(frozen=True, slots=True)
 class QuestionFrame:
-    requested_scope: str
-    active_parts: tuple[str, ...]
-    cancelled_parts: tuple[str, ...]
-    prior_user_history: tuple[str, ...]
-    subjects: tuple[str, ...]
-    operation: str
-    intents: tuple[str, ...]
-    requirements: tuple[FrameRequirement, ...]
-    deferred_requirements: tuple[FrameRequirement, ...]
-    atoms: tuple[FrameAtom, ...]
-    explicit_conditions: tuple[str, ...]
-    unknown_conditions: tuple[str, ...]
-    risk_flags: tuple[str, ...]
-    queries: tuple[str, ...]
-    decision_impact: str
-    fact_updates: tuple[FrameFactUpdate, ...]
-    directives: tuple[FrameDirective, ...]
-    topic_shift: bool
+    """이미 검증한 계획과 지시를 바꾸지 못하는 직렬화 스냅샷으로 보관."""
+
+    plan_snapshot: str
+    deferred_snapshots: tuple[str, ...]
+    directives_snapshot: tuple[str, ...]
     analysis_fallback: bool
     analysis_rejected_count: int
+
+    def __post_init__(self):
+        sequences = (self.deferred_snapshots, self.directives_snapshot)
+        if not isinstance(self.plan_snapshot, str) or any(
+            not isinstance(items, tuple) or any(not isinstance(item, str) for item in items)
+            for items in sequences
+        ):
+            raise ValueError("question_frame_snapshot_invalid")
+        _validated_frame_plan(self)
+
+
+def _validated_frame_plan(frame: QuestionFrame) -> R27QuestionPlan:
+    """직렬화 스냅샷과 소유자·원문 범위·관계 그래프를 다시 검증."""
+    plan = R27QuestionPlan.model_validate_json(frame.plan_snapshot, strict=True)
+    deferred = tuple(
+        req.RequirementSubquestion.model_validate_json(item, strict=True)
+        for item in frame.deferred_snapshots
+    )
+    for item in frame.directives_snapshot:
+        stateful.StateDirective.model_validate_json(item, strict=True)
+
+    intents = tuple(_unique(sub.intent for sub in plan.subquestions))
+    owners = {sub.id: sub for sub in plan.subquestions}
+    all_requirements = (*plan.subquestions, *deferred)
+    if (
+        tuple(plan.intents) != intents
+        or (intents and plan.operation != intents[0])
+        or not {sub.subject for sub in plan.subquestions} <= set(plan.subjects)
+        or len(owners) != len(plan.subquestions)
+        or len(plan.subquestions) > req.MAX_REQUIREMENTS
+        or len({sub.id for sub in all_requirements}) != len(all_requirements)
+        or len({(sub.request_quote, sub.subject, sub.intent) for sub in all_requirements})
+        != len(all_requirements)
+        or any(sub.queries for sub in deferred)
+        or any(
+            sub.text != sub.request_quote
+            or frame_anchor_context(plan.requested_scope, sub.request_quote) is None
+            for sub in all_requirements
+        )
+        or tuple(plan.queries)
+        != tuple(_unique(q for sub in plan.subquestions for q in sub.queries)[:24])
+        or frame.analysis_fallback != plan.analysis_fallback
+        or frame.analysis_rejected_count != plan.analysis_rejected_count
+    ):
+        raise ValueError("question_frame_projection_inconsistent")
+
+    for atom in plan.atoms:
+        owner = owners.get(atom.subquestion_id)
+        owner_span = (
+            frame_anchor_context(plan.requested_scope, owner.request_quote) if owner else None
+        )
+        relative = owner.request_quote.find(atom.request_quote) if owner else -1
+        if owner_span is None or relative < 0:
+            raise ValueError("question_frame_projection_inconsistent")
+        start = owner_span[0] + relative
+        end = start + len(atom.request_quote)
+        if not (
+            owner_span[0] <= start < end <= owner_span[1]
+            and plan.requested_scope[start:end] == atom.request_quote
+        ):
+            raise ValueError("question_frame_projection_inconsistent")
+    if not validate_relation_graph(plan):
+        raise ValueError("question_frame_projection_invalid")
+    return plan
 
 
 def _unique(values):
@@ -1166,143 +1169,34 @@ def build_question_frame(
         analysis_rejected_count=max(0, len(checked.subquestions) - len(accepted)) if checked else 0,
     )
     related = _literal_relations(request, plan)
-    by_owner = {s.id: s for s in related.subquestions}
     for sub in related.subquestions:
         sub.queries = [q for q in sub.queries if _query_allowed(q, scope, request.question)]
     related.queries = _unique(q for s in related.subquestions for q in s.queries)[:24]
+    parts, cancelled = stateful._split_scope(related.requested_scope)
+    if tuple(parts) != scope.parts or tuple(cancelled) != scope.cancelled:
+        raise ValueError("question_frame_projection_inconsistent")
     return QuestionFrame(
-        requested_scope=related.requested_scope,
-        active_parts=scope.parts,
-        cancelled_parts=scope.cancelled,
-        prior_user_history=history,
-        subjects=tuple(related.subjects),
-        operation=related.operation,
-        intents=tuple(related.intents),
-        requirements=tuple(
-            FrameRequirement(
-                id=s.id,
-                text=s.text,
-                subject=s.subject,
-                intent=s.intent,
-                request_quote=s.request_quote,
-                queries=tuple(s.queries),
-                span=_span(related.requested_scope, s.request_quote),
-            )
-            for s in related.subquestions
+        plan_snapshot=related.model_dump_json(),
+        deferred_snapshots=tuple(
+            sub.model_copy(update={"text": sub.request_quote, "queries": []}).model_dump_json()
+            for sub in deferred
         ),
-        deferred_requirements=tuple(
-            FrameRequirement(
-                id=s.id,
-                text=s.request_quote,
-                subject=s.subject,
-                intent=s.intent,
-                request_quote=s.request_quote,
-                queries=(),
-                span=_span(related.requested_scope, s.request_quote),
-            )
-            for s in deferred
-        ),
-        atoms=tuple(
-            FrameAtom(
-                **a.model_dump(exclude={"related_atom_ids"}),
-                related_atom_ids=tuple(a.related_atom_ids),
-                span=tuple(
-                    _span(related.requested_scope, by_owner[a.subquestion_id].request_quote)[0] + i
-                    for i in _span(by_owner[a.subquestion_id].request_quote, a.request_quote)
-                ),
-            )
-            for a in related.atoms
-        ),
-        explicit_conditions=tuple(related.explicit_conditions),
-        unknown_conditions=tuple(related.unknown_conditions),
-        risk_flags=tuple(related.risk_flags),
-        queries=tuple(related.queries),
-        decision_impact=related.decision_impact,
-        fact_updates=tuple(FrameFactUpdate(**f.model_dump()) for f in related.fact_updates),
-        directives=tuple(FrameDirective(**d.model_dump()) for d in checked.directives)
+        directives_snapshot=tuple(directive.model_dump_json() for directive in checked.directives)
         if checked
         else (),
-        topic_shift=related.topic_shift,
         analysis_fallback=related.analysis_fallback,
         analysis_rejected_count=related.analysis_rejected_count,
     )
 
 
 def project_r15_plan(frame: QuestionFrame) -> R15Plan:
-    """변경 가능한 기존 실행 모델을 새로 만들되 의미를 재분류하지 않는다."""
-    intents = tuple(_unique(s.intent for s in frame.requirements))
-    owners = {s.id: s for s in frame.requirements}
-    all_requirements = (*frame.requirements, *frame.deferred_requirements)
-    parts, cancelled = stateful._split_scope(frame.requested_scope)
-    if (
-        frame.active_parts != tuple(parts)
-        or frame.cancelled_parts != tuple(cancelled)
-        or frame.intents != intents
-        or (intents and frame.operation != intents[0])
-        or not {s.subject for s in frame.requirements} <= set(frame.subjects)
-        or len(owners) != len(frame.requirements)
-        or len(frame.requirements) > req.MAX_REQUIREMENTS
-        or len({s.id for s in all_requirements}) != len(all_requirements)
-        or len({(s.request_quote, s.subject, s.intent) for s in all_requirements})
-        != len(all_requirements)
-        or any(s.queries for s in frame.deferred_requirements)
-        or any(
-            frame_anchor_context(frame.requested_scope, s.request_quote) != s.span
-            or s.text != s.request_quote
-            for s in all_requirements
-        )
-        or any(
-            a.subquestion_id not in owners
-            or not (
-                owners[a.subquestion_id].span[0]
-                <= a.span[0]
-                < a.span[1]
-                <= owners[a.subquestion_id].span[1]
-            )
-            or frame.requested_scope[a.span[0] : a.span[1]] != a.request_quote
-            for a in frame.atoms
-        )
-        or frame.queries != tuple(_unique(q for s in frame.requirements for q in s.queries)[:24])
-    ):
-        raise ValueError("question_frame_projection_inconsistent")
-    plan = R27QuestionPlan(
-        subjects=list(frame.subjects),
-        operation=frame.operation,
-        intents=list(frame.intents),
-        subquestions=[
-            req.RequirementSubquestion(
-                id=s.id,
-                text=s.text,
-                subject=s.subject,
-                intent=s.intent,
-                request_quote=s.request_quote,
-                queries=list(s.queries),
-            )
-            for s in frame.requirements
-        ],
-        explicit_conditions=list(frame.explicit_conditions),
-        unknown_conditions=list(frame.unknown_conditions),
-        risk_flags=list(frame.risk_flags),
-        queries=list(frame.queries),
-        requested_scope=frame.requested_scope,
-        decision_impact=frame.decision_impact,
-        fact_updates=[FactUpdate(**asdict(f)) for f in frame.fact_updates],
-        topic_shift=frame.topic_shift,
-        analysis_fallback=frame.analysis_fallback,
-        analysis_rejected_count=frame.analysis_rejected_count,
-        atoms=[
-            RequirementAtom(
-                **{k: v for k, v in asdict(a).items() if k not in {"span", "related_atom_ids"}},
-                related_atom_ids=list(a.related_atom_ids),
-            )
-            for a in frame.atoms
-        ],
-    )
-    if not validate_relation_graph(plan):
-        raise ValueError("question_frame_projection_invalid")
-    return plan
+    """검증된 불변 스냅샷에서 독립 실행 모델을 복원."""
+    return _validated_frame_plan(frame)
 
 
 def project_directives(frame: QuestionFrame) -> list[stateful.StateDirective]:
     """기존 apply_transition이 검증할 변경 제안을 프레임에서만 복원."""
-    return [stateful.StateDirective(**asdict(d)) for d in frame.directives]
+    return [
+        stateful.StateDirective.model_validate_json(item, strict=True)
+        for item in frame.directives_snapshot
+    ]
