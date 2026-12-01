@@ -35,6 +35,9 @@ _DEPENDENT_WORK = re.compile(
 )
 _BARE_TRADE_CONNECTOR = re.compile(r"^(?:목공|목수|내장\s*공)\s*(?:하고|과|와|이랑|랑)\s*[,，]?$")
 _ORDER_QUESTION = re.compile(r"(?:순서(?:는|가|를)?|어떤\s*순서로|무슨\s*순서로)")
+_WOOD_ELECTRIC_TEMPORAL_LEAD = re.compile(
+    r"목공.{0,12}(?:공사|작업|시공).{0,8}(?:전에|이전에|먼저|뒤에|후에|이후)$"
+)
 _FINISH_WORK = re.compile(r"교체|설치|시공|붙이|붙여|부착|고정|달(?:기|아|면)")
 _PRECHECK_REQUEST = re.compile(
     r"확인|점검|검사|준비|살펴|(?:해|하여|붙여)도\s*(?:되|괜찮|될)|"
@@ -142,7 +145,20 @@ def active_substrate_observations(texts):
     )
 
 
-def _dependent_order_root(part):
+def _contextual_wood_electric_order_root(part, context_conditions=()):
+    clauses = [part[a:b].strip() for a, b in req._clause_spans(part) if part[a:b].strip()]
+    return bool(
+        len(clauses) == 2
+        and _WOOD_ELECTRIC_TEMPORAL_LEAD.search(clauses[0])
+        and any(
+            condition.startswith("함께 언급된 공종 문맥:")
+            and "electrical" in topics.topics(condition)
+            for condition in context_conditions
+        )
+    )
+
+
+def _dependent_order_root(part, context_conditions=()):
     """연결어 뒤 순서 문의는 두 개의 독립 요청이 아니다."""
     clauses = [part[a:b].strip() for a, b in req._clause_spans(part) if part[a:b].strip()]
     if len(clauses) < 2:
@@ -159,8 +175,9 @@ def _dependent_order_root(part):
         _DEPENDENT_WORK.search(lead) and sum(len(values) for values in labels.values()) == 1
     )
     bare_trade = _BARE_TRADE_CONNECTOR.fullmatch(lead)
+    contextual_electric = _contextual_wood_electric_order_root(part, context_conditions)
     return bool(
-        (dependent_work or bare_trade)
+        (dependent_work or bare_trade or contextual_electric)
         and not stateful._REQUEST.search(lead)
         and stateful._REQUEST.search(tail)
         and not (set(topics.topics(tail)) - topics.CONTEXT_TOPICS)
@@ -1048,11 +1065,24 @@ def build_question_frame(
         ]
         fallback_used = True
     subs = [s.model_copy(update={"id": f"q{i}"}) for i, s in enumerate(chosen, 1)]
-    if not scope.cancelled and not deferred and _dependent_order_root(request.question):
+    if (
+        not scope.cancelled
+        and not deferred
+        and _dependent_order_root(request.question, request.context_conditions)
+    ):
         order_subs = [sub for sub in subs if sub.intent == "order"]
         subjects = {family(sub.subject) for sub in subs if sub.subject != "general"}
-        if len(order_subs) == 1 and len(subjects) <= 1:
-            order_sub = order_subs[0]
+        contextual_electric = _contextual_wood_electric_order_root(
+            request.question, request.context_conditions
+        )
+        if (
+            order_subs
+            and len(subjects) <= 1
+            and (len(order_subs) == 1 or (contextual_electric and len(order_subs) == len(subs)))
+        ):
+            order_sub = order_subs[0].model_copy(
+                update={"queries": _unique(q for sub in order_subs for q in sub.queries)}
+            )
             subs = [
                 order_sub.model_copy(
                     update={

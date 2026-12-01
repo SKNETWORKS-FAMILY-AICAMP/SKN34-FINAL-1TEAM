@@ -197,6 +197,14 @@ def _topic_fit(record: Record, sub: Subquestion, plan: QuestionPlan) -> bool:
         # is also a cross-trade context topic. Generic wood/finish order queries
         # must not pull unrelated door, floor or baseboard records.
         explicit_contexts = set(topics.topics(sub.text)) & _EXPLICIT_ORDER_CONTEXTS
+        if not explicit_contexts and sub.intent == "order" and len(plan.subquestions) == 1:
+            explicit_contexts = {
+                topic
+                for condition in getattr(plan, "explicit_conditions", ())
+                if condition.startswith("함께 언급된 공종 문맥:")
+                for topic in topics.topics(condition)
+                if topic in _EXPLICIT_ORDER_CONTEXTS
+            }
         if explicit_contexts:
             if not explicit_contexts & record.subjects or not explicit_contexts & set(
                 topics.topics(record.body)
@@ -421,7 +429,25 @@ def requirement_scope(sub: Subquestion, plan: QuestionPlan) -> RequirementScope 
     # 모델이나 기존 계획이 보존한 위험 중 anchor로 귀속할 수 없는 것은
     # 안전 제한을 해제하는 근거로 삼지 않는다.
     local_risks.update(set(plan.risk_flags) - assigned_risks)
-    conditions = [x for x in plan.explicit_conditions if x and x in active_quote]
+    contextual_order_conditions = {
+        condition
+        for condition in plan.explicit_conditions
+        if condition.startswith("함께 언급된 공종 문맥:")
+        and set(topics.topics(condition)) & _EXPLICIT_ORDER_CONTEXTS
+    }
+    conditions = [
+        x
+        for x in plan.explicit_conditions
+        if x
+        and (
+            x in active_quote
+            or (
+                sub.intent == "order"
+                and len(plan.subquestions) == 1
+                and x in contextual_order_conditions
+            )
+        )
+    ]
     local_sub = Subquestion(
         id=sub.id,
         text=active_quote,

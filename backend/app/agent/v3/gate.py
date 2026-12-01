@@ -34,6 +34,15 @@ SCHEDULE_MINE = re.compile(
     r"실측\s*(?:날|일정|요청|와|오|받)|희망\s*기간|반나절|"
     r"언제.{0,8}(?:오|와|들어)"
 )
+TRADE_METHOD_ORDER = re.compile(
+    r"방법|작업\s*순서|공정\s*순서|시공\s*순서|설치\s*순서|"
+    r"(?:배선|콘센트|스위치|조명).{0,16}(?:옮기|이전|변경|설치)"
+)
+TEMPORAL_TRADE_ORDER = re.compile(r"전에|이전에|먼저|뒤에|후에|이후|끝난\s*뒤|끝내고|마치고|다음에")
+WOOD_ELECTRIC_ORDER_TAIL = re.compile(
+    r"(?:작업|공정|시공)\s*순서.{0,32}(?:알려\s*주|설명해\s*주|정리해\s*주|"
+    r"어떻게\s*(?:돼|되)|뭐부터).{0,8}[?？.!。]?$"
+)
 MEANING = re.compile(r"뭐야|뭐예요|뭔가요|뭐에요|무슨\s*뜻|뭘\s*하는|이란\s*게|란\s*게")
 GUIDE_WORDS = re.compile(
     r"처음|순서|뭐부터|어떻게\s*진행|믿집|가입|뜻이|뭐예요|뭔가요|뭐에요|무슨\s*뜻|계약|관리사무소|"
@@ -83,6 +92,26 @@ JOIN = re.compile(r"고\s|하고|랑\s|이랑|그리고|및|,|·|도\s*(?:같이
 def joined(text: str, found: list[str]) -> bool:
     spans = trades.mention_spans(text, found)
     return any(JOIN.search(text[a[1] : b[0]]) for a, b in pairwise(spans))
+
+
+def wood_electric_order_parts(
+    text: str, found: list[str]
+) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]] | None:
+    """목공·전기 선후 관계 질문의 목공 요청과 전기 요청 원문 범위를 찾는다."""
+    if not {"mokgong", "electric"}.issubset(found):
+        return None
+    spans = {code: (start, end) for start, end, code in trades.mention_spans(text, found)}
+    wood = spans.get("mokgong")
+    electric = spans.get("electric")
+    if wood is None or electric is None or wood[0] >= electric[0]:
+        return None
+    relation = TEMPORAL_TRADE_ORDER.search(text, wood[1], electric[0])
+    if relation is None:
+        return None
+    order_tail = WOOD_ELECTRIC_ORDER_TAIL.search(text, electric[1])
+    if order_tail is None:
+        return None
+    return (0, relation.end()), (order_tail.start(), len(text)), (electric[0], len(text))
 
 
 GREETING = re.compile(r"^\s*(?:안녕|하이|헬로|hi\b|hello|저기요|여보세요|반가)", re.IGNORECASE)
@@ -198,6 +227,16 @@ def gate(
             route = (
                 "trade"  # '퍼티 작업이 뭐야?'처럼 공종 낱말 뜻을 묻는데 날짜 말이 없으면 공정 상담
             )
+        elif (
+            route == "schedule"
+            and "mokgong" in found
+            and not sig["schedule"]
+            and TRADE_METHOD_ORDER.search(plain)
+        ):
+            if wood_electric_order_parts(plain, found) is not None:
+                route = "multi"
+            elif len(found) == 1:
+                route = "trade"  # 단일 목공 방법·순서 질문
         elif route == "out_of_scope" and COMMON_TOPIC.search(plain):
             route = "guide"  # v1 분류기는 계약 · 결제 · 청소 문장을 범위 밖으로 배웠다. v3는 공통 지식으로 답한다
         return done(route, "model")

@@ -148,6 +148,12 @@ def _absolute_focus_source_spans(
 
 def _focus_source_spans(text: str, trade: str, all_trades: list[str]) -> list[tuple[int, int]]:
     """focus()에 남는 목공 구절의 원문 범위를 정확한 정규식 위치로 돌려준다."""
+    wood_electric_parts = gate_mod.wood_electric_order_parts(text, all_trades)
+    if wood_electric_parts is not None:
+        if trade == "mokgong":
+            return [wood_electric_parts[0], wood_electric_parts[1]]
+        if trade == "electric":
+            return [wood_electric_parts[2]]
     mentions = mention_spans(text, all_trades)
     cuts = [0]
     for left, right in itertools.pairwise(mentions):
@@ -230,6 +236,10 @@ def focus(text: str, trade: str, all_trades: list[str]) -> str:
     '몰딩 바꾸고 도배도 새로 하려는데 순서가 어떻게 돼요?' → 목공: '몰딩 바꾸고 … 순서가 어떻게 돼요?'
     이음말로 이어 쓴 문장만 자른다(이음말이 없으면 문장 그대로).
     """
+    wood_electric_parts = gate_mod.wood_electric_order_parts(text, all_trades)
+    if wood_electric_parts is not None and trade == "electric":
+        start, end = wood_electric_parts[2]
+        return text[start:end]
     spans = mention_spans(text, all_trades)
     cuts = [0]
     for a, b in itertools.pairwise(spans):

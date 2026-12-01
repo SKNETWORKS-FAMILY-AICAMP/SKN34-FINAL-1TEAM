@@ -59,6 +59,48 @@ def _multi_trade_tasks(monkeypatch: pytest.MonkeyPatch, question: str) -> list[T
     return orchestrator.split(root)
 
 
+def test_wood_electric_temporal_order_keeps_exact_original_request_spans(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    question = "목공 공사 전에 콘센트 배선을 옮기는 방법과 작업 순서를 알려주세요."
+    monkeypatch.setattr(gate.clf, "probs", lambda _text: {"schedule": 0.99})
+    routed = gate.gate(question, view="thread", has_project=False)
+    assert routed.route == "multi"
+
+    root = Task(
+        text=question,
+        route=routed.route,
+        trades=routed.trades,
+        policy=routed.policy,
+        ctx=_context(),
+    )
+    tasks = orchestrator.split(root)
+    wood = next(task for task in tasks if task.trades == ["mokgong"])
+    electric = next(task for task in tasks if task.trades == ["electric"])
+
+    assert wood.text == "목공 공사 전에\n작업 순서를 알려주세요."
+    assert wood.source_question == question
+    assert wood.source_spans == (
+        (0, 8, "목공 공사 전에"),
+        (25, 38, "작업 순서를 알려주세요."),
+    )
+    assert all(question[start:end] == quote for start, end, quote in wood.source_spans)
+    assert not any(token in wood.text for token in ("콘센트", "배선", "옮기는", "을 옮"))
+
+    request = agent._request_for_task(wood)
+    assert request.assigned_question == wood.text
+    assert "함께 언급된 공종 문맥: 전기 · 조명" in request.context.context_conditions
+    assert electric.text == "콘센트 배선을 옮기는 방법과 작업 순서를 알려주세요."
+    assert electric.text == question[9:]
+
+
+def test_wood_electric_temporal_focus_does_not_change_other_trade_pairs():
+    question = "창호 공사 전에 도배 작업 순서를 알려주세요."
+    assert orchestrator._focus_source_spans(question, "dobae", ["window", "dobae"]) == [
+        (0, len(question))
+    ]
+
+
 @pytest.mark.parametrize(("question", "expected_assigned"), MULTI_TRADE_CASES)
 def test_multi_trade_mokgong_request_uses_exact_original_spans(
     monkeypatch: pytest.MonkeyPatch, question: str, expected_assigned: str

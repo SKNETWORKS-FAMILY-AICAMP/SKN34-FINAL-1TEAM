@@ -1,5 +1,8 @@
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from app.agent.v3.specialists.mokgong import agent
 from app.agent.v3.specialists.mokgong.engine import (
@@ -114,6 +117,20 @@ def _retrieve(index, question: str, context_conditions: list[str] | None = None)
         for record in _retrieve_records(index, question, context_conditions)
         if record.card_id
     }
+
+
+def _require_private_mokgong_index_assets():
+    backend = Path(__file__).resolve().parents[1]
+    mokgong = backend / "app/agent/v3/specialists/mokgong"
+    required = (
+        mokgong / "engine/data/16_mokgong_verified_rag.csv",
+        mokgong / "engine/data/mokgong.jsonl",
+        mokgong / "source_policy.json",
+        mokgong / "citation_manifest.json",
+    )
+    missing = [path.relative_to(backend).as_posix() for path in required if not path.is_file()]
+    if missing:
+        pytest.skip(f"private Mokgong index assets are not provisioned: {', '.join(missing)}")
 
 
 def test_generic_multi_trade_order_is_one_order_request_with_dobae_context():
@@ -426,7 +443,72 @@ def test_generic_order_rejects_specific_sources_but_explicit_topics_keep_them():
     assert evidence._topic_fit(baseboard, method, method_plan)
 
 
+def test_validated_electric_context_allows_only_electrical_wood_order_evidence():
+    sub, plan = _scope("general", "목공 공사 전에 작업 순서를 알려주세요.")
+    plan.explicit_conditions = ["함께 언급된 공종 문맥: 전기 · 조명"]
+    electrical_order = _candidate(
+        {"wood", "electrical"},
+        card_id="mokgong.order.downlight-ceiling",
+        body="천장 속 전기 배선과 조명 작업을 먼저 협의하고 확인한 뒤 천장을 닫아요.",
+    )
+    generic_timing = _candidate(
+        {"wood", "finish"},
+        card_id="mokgong.order.mokgong-timing",
+        body="도배 같은 마감은 필요한 목공 바탕이 준비된 뒤 진행해요.",
+    )
+
+    assert evidence._topic_fit(electrical_order, sub, plan)
+    assert not evidence._topic_fit(generic_timing, sub, plan)
+
+
+def test_electric_context_survives_requirement_scope_for_reviewed_order_card():
+    _require_private_mokgong_index_assets()
+    root = "목공 공사 전에 콘센트 배선을 옮기는 방법과 작업 순서를 알려주세요."
+    assigned = _assigned(root, "목공 공사 전에", "작업 순서를 알려주세요.")
+    plan = _plan(assigned.assigned_question, assigned.context.context_conditions)
+    assert len(plan.subquestions) == 1
+    sub = plan.subquestions[0]
+    index = build_index()
+    record = next(
+        record
+        for record in index.records.values()
+        if record.card_id == "mokgong.order.downlight-ceiling"
+        and "electrical" in record.subjects
+        and "electrical" in evidence.topics.topics(record.body)
+    )
+
+    assert evidence.support_for(record, sub, plan) == "conditional"
+
+
+def test_electric_temporal_order_retrieves_reviewed_coordination_cards():
+    _require_private_mokgong_index_assets()
+    root = "목공 공사 전에 콘센트 배선을 옮기는 방법과 작업 순서를 알려주세요."
+    assigned = _assigned(root, "목공 공사 전에", "작업 순서를 알려주세요.")
+    records = _retrieve_records(
+        build_index(), assigned.assigned_question, assigned.context.context_conditions
+    )
+    cards = {record.card_id for record in records if record.card_id}
+
+    assert "mokgong.order.mokgong-timing" in cards
+    assert "mokgong.order.downlight-ceiling" in cards
+    assert "mokgong.prep.hidden-work-check" in cards
+
+
+def test_electric_temporal_order_request_stays_one_order_subquestion():
+    root = "목공 공사 전에 콘센트 배선을 옮기는 방법과 작업 순서를 알려주세요."
+    assigned = _assigned(root, "목공 공사 전에", "작업 순서를 알려주세요.")
+
+    assert assigned.assigned_question == "목공 공사 전에\n작업 순서를 알려주세요."
+    assert assigned.request_spans[0].quote == "목공 공사 전에"
+    assert assigned.request_spans[1].quote == "작업 순서를 알려주세요."
+    plan = _plan(assigned.assigned_question, assigned.context.context_conditions)
+
+    assert len(plan.subquestions) == 1
+    assert plan.subquestions[0].intent == "order"
+
+
 def test_real_index_retrieval_keeps_generic_order_narrow_and_explicit_topics():
+    _require_private_mokgong_index_assets()
     index = build_index()
 
     generic_records = _retrieve_records(
