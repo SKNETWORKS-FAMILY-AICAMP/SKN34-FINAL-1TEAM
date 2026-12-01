@@ -10,7 +10,7 @@ from .schemas import ConsultInput, QuestionPlan, Subquestion
 from .state import active_subjects, family, subject_families, user_subjects
 
 _RISK = {
-    "structure": r"내력벽|구조벽|기둥|구조체|벽.{0,10}(?:철거|절단|헐|뚫|없애)",
+    "structure": r"내력벽|구조벽|기둥|구조체|벽.{0,10}(?:철거|절단|헐|뚫|없애)|포켓\s*도어.{0,20}벽체|벽체.{0,20}포켓\s*도어",
     "fire": r"방화|내화|난연|불연|화재|스프링클러|소방",
     "escape": r"피난|대피|경량칸막이.{0,10}(?:베란다|발코니)",
     "load": r"하중|버텨|실링\s*팬|벽걸이|브라[켓킷]|무거운",

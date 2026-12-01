@@ -492,6 +492,8 @@ def _claim_issue(
             return "evidence_not_directly_usable"
         chosen.append(match)
     combined = "\n".join(evidence_text(m.evidence) for m in chosen)
+    if re.search(r"포켓\s*도어", question) and not re.search(r"포켓\s*도어", combined):
+        return "pocket_door_source_mismatch"
     readonly = _readonly_text(state, sub.subject)
     numeric_check = _numeric_issue
     if getattr(plan, "validation_revision", "") == "R15":
