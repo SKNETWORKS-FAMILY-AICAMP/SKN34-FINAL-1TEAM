@@ -1303,10 +1303,6 @@ def project_r15_plan(frame: QuestionFrame) -> R15Plan:
     return plan
 
 
-def build_question_plan(request, scoped, base, analysis) -> R15Plan:
-    return project_r15_plan(build_question_frame(request, scoped, base, analysis))
-
-
 def project_directives(frame: QuestionFrame) -> list[stateful.StateDirective]:
     """기존 apply_transition이 검증할 변경 제안을 프레임에서만 복원."""
     return [stateful.StateDirective(**asdict(d)) for d in frame.directives]

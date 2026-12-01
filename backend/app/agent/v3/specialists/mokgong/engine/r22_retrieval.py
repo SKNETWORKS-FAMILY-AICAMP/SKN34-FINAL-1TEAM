@@ -24,7 +24,7 @@ from .evidence import (
 from .evidence import (
     support_for as evidence_support_for,
 )
-from .schemas import EvidenceMatch, SearchResult
+from .schemas import SearchResult
 
 POOL_LIMIT = 30
 FINAL_LIMIT = 12
@@ -442,29 +442,3 @@ def gap_targets(kb, plan, ranked, unresolved):
         if actual - seen:
             gaps.add(sub.id)
     return gaps
-
-
-async def retrieve(run, plan) -> list[EvidenceMatch]:
-    """Same first embedding query plan as R18; widen recorded cap, final <=12."""
-    if not plan.subquestions or run.search_left <= 0 or run.trace.api_failed:
-        return []
-    old_mode, old_options = run.mode, run.options
-    limit = min(FINAL_LIMIT, old_options.evidence_limit)
-    try:
-        run.options = old_options.model_copy(update={"evidence_limit": POOL_LIMIT})
-        run.mode = "rerank"
-        first, unresolved = await run.search(query_plan(plan))
-        ranked, issues = rank_candidates(run.kb, plan, [first], limit)
-        run.trace.validation_issues.extend(issues)
-        gaps = gap_targets(run.kb, plan, ranked, unresolved)
-        if gaps and run.search_left and not run.trace.api_failed:
-            run.mode = "bm25"
-            second, _ = await run.search(
-                query_plan(plan, second=True, targets=gaps, matches=ranked)
-            )
-            ranked, issues = rank_candidates(run.kb, plan, [first, second], limit)
-            run.trace.validation_issues.extend(issues)
-            run.trace.warnings.append("r22_lexical_gap_search")
-        return ranked
-    finally:
-        run.mode, run.options = old_mode, old_options
