@@ -1,4 +1,4 @@
-"""목공 R27 하위 상담을 기존 공종 Specialist 경계에 연결하는 후보."""
+"""목공 공통 지식 경로와 승인된 R22/R24 상담 경로를 연결한다."""
 
 from __future__ import annotations
 
@@ -8,11 +8,15 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
 from app.agent.v3.answer import KB, Part, Task
 from app.agent.v3.schemas import Section, Sentence
+from app.knowledge import bm25
+
+from . import source_policy, topics
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +29,6 @@ _APPROVED_ASSET_HASHES = {
     "source_policy_py": "850e9fc1ac444241e81365f5def406e18fb827cbe4426fded1c5a551b8441350",
     "verified_rag_csv": "1dccbae7b95b3066de4c7fa37408dc4d0a6d9c4dd514806474c785601bc15024",
     "source_policy": "d9ab1d96cb112764288b362a25e31f3cc69bf5af86e61e3c75f0da0ba113b17a",
-    "source_metadata": "0618c195eff7cf5905ec427f515ce93f6d5498216eab1aacd8c16ce35777bf05",
 }
 
 
@@ -51,8 +54,6 @@ def _asset_hashes(root: Path) -> dict[str, str]:
         "verified_rag_csv": backend
         / "app/agent/v3/specialists/mokgong/engine/data/16_mokgong_verified_rag.csv",
         "source_policy": backend / "app/agent/v3/specialists/mokgong/source_policy.json",
-        "source_metadata": backend
-        / "app/agent/v3/specialists/mokgong/engine/data/r27_source_metadata.json",
     }
     return {
         name: hashlib.sha256(path.read_bytes()).hexdigest().lower() for name, path in paths.items()
@@ -102,16 +103,15 @@ def _build_runtime() -> _Runtime:
 
     require_live()
     approved = _approved_knowledge(settings.openai_embedding_model)
-    budget = ApiBudget(max_generation_calls=5, max_embedding_calls=2)
+    budget = ApiBudget(max_generation_calls=3, max_embedding_calls=2)
     model = ProjectModel(budget)
     embedder = ProjectEmbedder(budget)
     search = R24Search(LocalSearch(cache=approved.cache, embedder=embedder.embed_texts))
     options = ConsultOptions(
-        strategy="R27",
-        max_model_calls=5,
+        strategy="R24",
+        max_model_calls=3,
         max_search_calls=2,
         evidence_limit=12,
-        verification_mode="default",
     )
     return _Runtime(kb=approved.kb, model=model, search=search, options=options)
 
@@ -199,7 +199,10 @@ def _public_part(output) -> Part:
     part = Part(route="trade", trade="mokgong")
     paragraphs = [line for line in output.answer.split("\n\n") if line.strip()]
     if output.status == "failed":
-        part.unknown = paragraphs or ["설명을 만들지 못했어요"]
+        part.unknown = list(dict.fromkeys([*(paragraphs or ["설명을 만들지 못했어요"]), *getattr(output, "notices", ())]))
+        return part
+    if output.status == "no_evidence":
+        part.unknown = list(dict.fromkeys([*(paragraphs or ["승인된 근거를 확인하지 못했습니다."]), *getattr(output, "notices", ())]))
         return part
 
     source_numbers = {source.id: index + 1 for index, source in enumerate(output.sources)}
@@ -277,26 +280,58 @@ async def _run_assigned(request) -> Part:
     return _public_part(output)
 
 
+def _common_answer_approved(part: Part, kb: KB, question: str) -> bool:
+    """Accept only current reviewed cards or exact-manifest direct extracts."""
+    if part.used_cards:
+        _, excluded = bm25.policy_of(question)
+        for tag in part.used_cards:
+            card_id = tag.removeprefix("card:").split("@", 1)[0]
+            card = kb.cards.by_id.get(card_id)
+            card_trade = getattr(card, "trade", None) if card is not None else None
+            if (
+                card is None
+                or (card_trade and card_trade not in {"mokgong", "common"})
+                or card.verified.status not in {"author_checked", "ok"}
+                or (card.review_by is not None and card.review_by < date.today())
+            ):
+                return False
+            refs = list(card.cites())
+            if not refs or any(
+                ref not in kb.ix.by_ref or kb.ix.by_ref[ref].doc.kind in excluded
+                for ref in refs
+            ):
+                return False
+        return True
+
+    if not part.used_chunks:
+        return False
+    detected = set(topics.topics(question))
+    goal = topics.main_goal(question, tuple(detected))
+    try:
+        return all(
+            (item := kb.ix.by_ref.get(ref)) is not None
+            and source_policy.extract_allowed(item, question, detected, goal)
+            for ref in part.used_chunks
+        )
+    except FileNotFoundError:
+        return False
+
+
 def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
-    """현재 Specialist.run 동기 계약. live 호출은 이벤트 루프 밖 작업 스레드에서 실행한다."""
+    """Use reviewed common answers first; fall back to the pinned local corpus."""
     if not task.trades or task.trades[0] != "mokgong":
         return run_common(task, kb)
-    if task.ctx.mode != "llm" or {"price", "period"}.intersection(task.policy):
+    if {"price", "period"}.intersection(task.policy):
         return run_common(task, kb)
 
     from app.config import settings
 
-    if not settings.llm_live:
-        return run_common(task, kb)
-
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        pass
-    else:
-        raise RuntimeError(
-            "mokgong R27 live run must be called outside the event loop; "
-            "offload the synchronous trade call with asyncio.to_thread"
+    if task.ctx.mode != "llm" or not settings.llm_live:
+        common = run_common(task, kb)
+        return common if _common_answer_approved(common, kb, task.search_text) else Part(
+            route="trade",
+            trade="mokgong",
+            unknown=["요청하신 내용은 승인된 근거를 확인하지 못했습니다."],
         )
 
     try:
@@ -306,6 +341,20 @@ def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
             return run_common(task, kb)
         logger.warning("목공 요청 구간 구성 실패: %s", type(exc).__name__)
         return Part(route="trade", trade="mokgong", unknown=["설명을 만들지 못했어요"])
+
+    common = run_common(task, kb)
+    if _common_answer_approved(common, kb, request.assigned_question):
+        return common
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        pass
+    else:
+        raise RuntimeError(
+            "mokgong live run must be called outside the event loop; "
+            "offload the synchronous trade call with asyncio.to_thread"
+        )
 
     try:
         return asyncio.run(_run_assigned(request))
