@@ -199,10 +199,21 @@ def _public_part(output) -> Part:
     part = Part(route="trade", trade="mokgong")
     paragraphs = [line for line in output.answer.split("\n\n") if line.strip()]
     if output.status == "failed":
-        part.unknown = list(dict.fromkeys([*(paragraphs or ["설명을 만들지 못했어요"]), *getattr(output, "notices", ())]))
+        part.unknown = list(
+            dict.fromkeys(
+                [*(paragraphs or ["설명을 만들지 못했어요"]), *getattr(output, "notices", ())]
+            )
+        )
         return part
     if output.status == "no_evidence":
-        part.unknown = list(dict.fromkeys([*(paragraphs or ["승인된 근거를 확인하지 못했습니다."]), *getattr(output, "notices", ())]))
+        part.unknown = list(
+            dict.fromkeys(
+                [
+                    *(paragraphs or ["승인된 근거를 확인하지 못했습니다."]),
+                    *getattr(output, "notices", ()),
+                ]
+            )
+        )
         return part
 
     source_numbers = {source.id: index + 1 for index, source in enumerate(output.sources)}
@@ -297,8 +308,7 @@ def _common_answer_approved(part: Part, kb: KB, question: str) -> bool:
                 return False
             refs = list(card.cites())
             if not refs or any(
-                ref not in kb.ix.by_ref or kb.ix.by_ref[ref].doc.kind in excluded
-                for ref in refs
+                ref not in kb.ix.by_ref or kb.ix.by_ref[ref].doc.kind in excluded for ref in refs
             ):
                 return False
         return True
@@ -328,10 +338,14 @@ def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
 
     if task.ctx.mode != "llm" or not settings.llm_live:
         common = run_common(task, kb)
-        return common if _common_answer_approved(common, kb, task.search_text) else Part(
-            route="trade",
-            trade="mokgong",
-            unknown=["요청하신 내용은 승인된 근거를 확인하지 못했습니다."],
+        return (
+            common
+            if _common_answer_approved(common, kb, task.search_text)
+            else Part(
+                route="trade",
+                trade="mokgong",
+                unknown=["요청하신 내용은 승인된 근거를 확인하지 못했습니다."],
+            )
         )
 
     try:

@@ -65,9 +65,8 @@ class WoodRequestSpan(BaseModel):
 
     @model_validator(mode="after")
     def validate_range(self):
-        if (
-            self.end_offset <= self.start_offset
-            or self.end_offset - self.start_offset != len(self.quote)
+        if self.end_offset <= self.start_offset or self.end_offset - self.start_offset != len(
+            self.quote
         ):
             raise ValueError("invalid_assigned_request_span")
         return self
@@ -314,11 +313,14 @@ def _public_output(output) -> WoodSubordinateOutput:
     lines.extend(applicability_lines)
 
     missing_rows = [
-        row for row in trace.requirement_coverage
+        row
+        for row in trace.requirement_coverage
         if row.get("status") == "no_evidence" and row.get("text")
     ]
     for row in missing_rows:
-        lines.append(f"요청하신 내용은 승인된 근거를 확인하지 못했습니다: {_safe(str(row['text']))}")
+        lines.append(
+            f"요청하신 내용은 승인된 근거를 확인하지 못했습니다: {_safe(str(row['text']))}"
+        )
     clarification = _safe(output.clarification)
     notices = [_safe(item) for item in output.notices if _safe(item)]
 
