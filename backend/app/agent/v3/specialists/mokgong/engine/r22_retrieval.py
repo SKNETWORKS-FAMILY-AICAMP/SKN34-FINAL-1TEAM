@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from app.knowledge import bm25
 
 from .. import topics
-from . import generation, r17_retrieval, r18_knowledge, r18_retrieval, validation
+from . import generation, r18_knowledge, retrieval_rules, validation
 from .evidence import match_for, meaningful_grams, requirement_scope, subject_set
 from .schemas import EvidenceMatch, SearchResult
 
@@ -26,7 +26,7 @@ POOL_LIMIT = 30
 FINAL_LIMIT = 12
 _LANE_LIMIT = 12
 _LANE_HITS = 12
-query_plan = r18_retrieval.query_plan
+query_plan = retrieval_rules.r18_query_plan
 
 # Information roles are generic lexical cues, not source-specific rules.
 # A role becomes a retrieval preference only when the active literal asks
@@ -78,8 +78,8 @@ def _groups(plan, sub, scope):
     active = scope.sub.text
     facets = [
         ("facet", text)
-        for text in r17_retrieval._facets(plan, sub, scope)
-        if r17_retrieval._ordered_terms(text)
+        for text in retrieval_rules._facets(plan, sub, scope)
+        if retrieval_rules._ordered_terms(text)
     ]
     subjects = [
         ("subject", name)
@@ -113,10 +113,10 @@ def _body_hits(groups, body):
         if kind == "subject":
             hit = value in offered
         elif kind == "facet":
-            hit = r18_retrieval._facet_hit(kind, value, body)
+            hit = retrieval_rules.r18_facet_hit(kind, value, body)
         else:
             # At least one complete role term, not arbitrary bigram overlap.
-            hit = r17_retrieval._purpose_signal(_role_words(value), body) >= 1 / 3
+            hit = retrieval_rules._purpose_signal(_role_words(value), body) >= 1 / 3
         if hit:
             hits.add((kind, value))
     return frozenset(hits)
@@ -135,10 +135,10 @@ def _quality(kb, plan, sub, match, groups):
     scope = requirement_scope(sub, plan)
     if scope is None:
         return 0.0, frozenset()
-    old, _ = r18_retrieval._features(kb, plan, sub, match)
+    old, _ = retrieval_rules.r18_features(kb, plan, sub, match)
     hits = _body_hits(groups, body)
     base = getattr(kb, "base", kb)
-    literal = r17_retrieval._signal(base, scope.sub.text, body)
+    literal = retrieval_rules._signal(base, scope.sub.text, body)
     target = {g for g in groups if g[0] in {"facet", "subject"}}
     target_fit = len(hits & target) / max(1, len(target))
     roles = {g for g in groups if g[0] == "role"}
@@ -174,12 +174,12 @@ def _overlay_module(kb):
 def _eligible(kb, plan, batch):
     module = _overlay_module(kb)
     if module is None:
-        return r18_retrieval._eligible(kb, plan, batch)
+        return retrieval_rules.r18_eligible(kb, plan, batch)
     canonical, issues = validation.canonical_matches(
         SearchResult(matches=list(batch), mode="r22"), kb, plan, max(1, len(batch))
     )
     prior = kb.prior
-    old, old_issues = r18_retrieval._eligible(
+    old, old_issues = retrieval_rules.r18_eligible(
         prior, plan, [m for m in canonical if m.evidence.id in prior.records]
     )
     issues.extend(old_issues)
@@ -254,7 +254,7 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
     duplicate = {eid: kb.records[eid].duplicate_group or eid for eid in pool}
     by_sid, features = {}, {}
     body_grams = {
-        eid: r17_retrieval._grams(validation.evidence_text(m.evidence)) for eid, m in pool.items()
+        eid: retrieval_rules._grams(validation.evidence_text(m.evidence)) for eid, m in pool.items()
     }
     for sub in plan.subquestions:
         sid = sub.id
@@ -354,7 +354,7 @@ def _lexical_lanes(kb, plan):
             continue
         active = scope.sub.text
         groups = _groups(plan, sub, scope)
-        primary = " ".join(r17_retrieval._labels(active)[:3])
+        primary = " ".join(retrieval_rules._labels(active)[:3])
         # Alternate literal facets, subjects and requested roles so a long
         # list of one kind cannot monopolize the bounded lexical lanes.
         buckets = [[g for g in groups if g[0] == kind] for kind in ("facet", "subject", "role")]
@@ -370,7 +370,7 @@ def _lexical_lanes(kb, plan):
             if kind == "role" and primary:
                 text = primary + " " + text
             queries.append(text)
-        queries = list(dict.fromkeys(r17_retrieval._clean(q) for q in queries if q))[:_LANE_LIMIT]
+        queries = list(dict.fromkeys(retrieval_rules._clean(q) for q in queries if q))[:_LANE_LIMIT]
 
         # The same prefilter as LocalSearch plus R18 policy dispatch. Queries
         # cannot supply additional positive source conditions.
@@ -515,7 +515,7 @@ class R22Search:
 
 def gap_targets(kb, plan, ranked, unresolved):
     """Public shared gap decision for runner audit and exact replay."""
-    gaps = r18_retrieval._targets(kb, plan, ranked, unresolved)
+    gaps = retrieval_rules.r18_targets(kb, plan, ranked, unresolved)
     for sub in plan.subquestions:
         scope = requirement_scope(sub, plan)
         if scope is None:

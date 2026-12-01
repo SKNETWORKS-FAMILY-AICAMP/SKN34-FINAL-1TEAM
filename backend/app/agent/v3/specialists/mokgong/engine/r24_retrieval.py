@@ -11,7 +11,7 @@ from app.knowledge import bm25
 
 from .. import topics
 from . import evidence as ev
-from . import generation, question_plan, r17_retrieval, r22_retrieval, validation
+from . import generation, question_plan, r22_retrieval, retrieval_rules, validation
 from .schemas import QuestionPlan, SearchResult, Subquestion
 from .state import family
 
@@ -637,7 +637,7 @@ def _quality(kb, plan, sub, match, views):
         q = max(q, projected_q)
     target = _families(views[0].scope.sub.text)
     actual = _families(body)
-    literal = r17_retrieval._signal(base, views[0].scope.sub.text, body)
+    literal = retrieval_rules._signal(base, views[0].scope.sub.text, body)
     roles = _perspectives(views, body)
     wood_baseboard_material = _wood_baseboard_material_record(record, views[0]) is not record
     related = not target or bool(target & actual) or literal >= 0.15 or wood_baseboard_material
@@ -714,7 +714,7 @@ def rank_candidates(kb, plan, batches, limit=FINAL_LIMIT):
     duplicate = {eid: record.duplicate_group or eid for eid, record in records.items()}
     cards = {eid: record.card_id or pool[eid].evidence.doc_id for eid, record in records.items()}
     grams = {
-        eid: r17_retrieval._grams(validation.evidence_text(match.evidence))
+        eid: retrieval_rules._grams(validation.evidence_text(match.evidence))
         for eid, match in pool.items()
     }
     by_sid, features, definition_hits = {}, {}, {}
@@ -851,12 +851,12 @@ def _lexical_lanes(kb, plan):
         # each without changing the approved owner, scope, or search-call cap.
         queries.extend(f"{target} 정의 역할 기능" for target in _comparison_targets(plan, sub))
         # 대상 어휘는 실제 요청 절의 표준 별칭과 원문 라벨에서만 얻는다.
-        primary = " ".join(r17_retrieval._labels(views[-1].scope.sub.text)[:3])
+        primary = " ".join(retrieval_rules._labels(views[-1].scope.sub.text)[:3])
         if not primary and sub.subject in topics.BY_TOPIC:
             primary = topics.BY_TOPIC[sub.subject].aliases
         roles = _wanted_roles(views)
         queries.extend(f"{primary} {words}" for _, words in roles.values())
-        queries = list(dict.fromkeys(r17_retrieval._clean(q) for q in queries if q))[:_LANE_LIMIT]
+        queries = list(dict.fromkeys(retrieval_rules._clean(q) for q in queries if q))[:_LANE_LIMIT]
         scores = defaultdict(float)
         for i, query in enumerate(queries):
             found = bm25._bm25(
