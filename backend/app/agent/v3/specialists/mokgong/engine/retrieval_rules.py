@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable
 
 from app.agent.v3 import check
@@ -12,12 +12,11 @@ from app.agent.v3 import check
 from .. import topics
 from . import generation, requirements, validation
 from .evidence import goal_set, meaningful_grams, requirement_scope, support_for
-from .index import MokgongIndex
 from .question_plan import requirement_scope as r18_requirement_scope
 from .relation_requirements import R15Plan
 from .schemas import EvidenceMatch, SearchResult
 
-# R16: 원문 근거의 공백을 찾아 재검색 대상을 좁힌다.
+# Shared requirement-gap detection used by the R18/R22 search path.
 
 
 def _flat(text: str) -> str:
@@ -111,59 +110,7 @@ def retrieval_gaps(
     return gaps
 
 
-def refocus(
-    plan: R15Plan,
-    targets: set[str],
-    matches: list[EvidenceMatch],
-) -> R15Plan:
-    """기존 ID/anchor/조건/상태를 그대로 유지하고 조회 질의만 바꾼다."""
-    bodies = _bodies(plan, matches)
-    selected = []
-    for sub in plan.subquestions:
-        if sub.id not in targets:
-            continue
-        scope = requirement_scope(sub, plan)
-        if scope is None:
-            continue
-        active = scope.sub.text
-        own = bodies[sub.id]
-        subject = scope.sub.subject
-        # 검색기에는 정책 판단용 sub.text 및 request_quote를 수정하지 않고
-        # 실제 원문에서 나온 구체 항목에 우선권을 준다.
-        facets = [
-            a.request_quote
-            for a in plan.atoms
-            if a.subquestion_id == sub.id and a.kind == "facet" and a.request_quote in active
-        ]
-        missing_facets = [facet for facet in facets if _missing_terms(facet, own)]
-        missing = _missing_terms(active, own)
-        # 원문 순서를 유지한다. 키워드는 실제 원문에서 추출한 것만 사용.
-        missing_words = sorted(missing, key=lambda term: (active.casefold().find(term), term))
-        prefix = "" if subject == "general" else subject
-        fresh = [f"{prefix} {facet}" for facet in [*missing_facets, *facets]]
-        if missing_words:
-            fresh.append(f"{prefix} {' '.join(missing_words)}")
-        fresh.extend([active, topics.expansion(active), f"{prefix} {active}"])
-        # 기존 상위 질의 반복보다 새 세부 질의를 우선. 검색기의 3개 cap에 맞춤.
-        old = {" ".join(check.mask(q).split()) for q in [sub.text, *sub.queries]}
-        queries = []
-        fallback = []
-        for raw in fresh:
-            q = " ".join(check.mask(raw).split())[:300]
-            if not q or q in queries or q in fallback:
-                continue
-            (fallback if q in old else queries).append(q)
-        selected.append(sub.model_copy(update={"queries": [*queries, *fallback][:3]}, deep=True))
-    return plan.model_copy(
-        update={
-            "subquestions": selected,
-            "queries": list(dict.fromkeys(q for sub in selected for q in sub.queries)),
-        },
-        deep=True,
-    )
-
-
-# R17: 활성 요구별 질의 구성과 후보 관련성·배분.
+# R18/R22: active requirement, query and candidate relevance signals.
 
 # 범용 검색 용어. 적용 조건이나 생성할 정답을 만들지 않는다.
 _GOAL_TERMS = {
@@ -278,62 +225,6 @@ def _labels(text):
     return labels[:6]
 
 
-def query_plan(plan, *, second=False, targets=frozenset(), matches=()):
-    """전체 정책 문맥과 모든 ID/anchor를 보존하며 queries 필드만 수정한다."""
-    subs = []
-    for sub in plan.subquestions:
-        scope = requirement_scope(sub, plan)
-        if scope is None:
-            subs.append(sub.model_copy(update={"queries": []}, deep=True))
-            continue
-        active = scope.sub.text
-        # 상태 분석에서 이미 승인된 재서술은 검색 관련성에만 쓰며 적용 조건에는 쓰지 않는다.
-        terms = _ordered_terms(sub.text)
-        labels = _labels(active) or _labels(sub.text)
-        core = " ".join(dict.fromkeys([*labels, *terms[:8]]))
-        goal = " ".join(_focuses(sub.text)) or _GOAL_TERMS.get(sub.intent, "")
-        facets = _facets(plan, sub, scope)
-        compact = _clean(core)
-        contextual = _clean(f"{' '.join(labels) or ' '.join(terms[:4])} {goal}")
-        distinct_facets = [_clean(f"{facet} {goal}") for facet in facets]
-        old = [_clean(q) for q in [sub.text, *sub.queries]]
-        if second and sub.id in targets:
-            own = [
-                validation.evidence_text(m.evidence) for m in matches if sub.id in m.subquestion_ids
-            ]
-            joined = _SPACE.sub("", " ".join(own)).casefold()
-            missing = [term for term in terms if _SPACE.sub("", term) not in joined]
-            missing_facets = [
-                _clean(f"{facet} {goal}")
-                for facet in facets
-                if any(t not in joined for t in _ordered_terms(facet))
-            ]
-            fresh = [
-                *missing_facets,
-                _clean(f"{' '.join(missing[:6])} {goal}"),
-                contextual,
-                *distinct_facets,
-                compact,
-            ]
-        else:
-            fresh = [contextual, *distinct_facets[:2], compact]
-        # 선택한 세 가지의 목적을 분리: 짧은 대상/요청, 원문 facet, 상담 목적.
-        # 기존 검색기는 sub.text와 자체 확장을 별도로 유지한다.
-        candidates = []
-        for q in [*fresh, *old[1:]]:
-            q = _clean(q)
-            if q and q != old[0] and q not in candidates:
-                candidates.append(q)
-        subs.append(sub.model_copy(update={"queries": candidates[:3]}, deep=True))
-    return plan.model_copy(
-        update={
-            "subquestions": subs,
-            "queries": list(dict.fromkeys(q for s in subs for q in s.queries)),
-        },
-        deep=True,
-    )
-
-
 def _grams(text):
     # 짧은 조사/서술어 위주의 일치 신호를 줄이고 실제 출처 본문만 평가.
     return {g for g in meaningful_grams(text) if len(g) > 1}
@@ -401,193 +292,6 @@ def _features(kb, plan, sub, match):
             0.31 * literal + 0.23 * focus + 0.17 * subject_fit + 0.19 * goal_fit + 0.10 * intent_fit
         )
     return quality, covered
-
-
-def _eligible(kb, plan, matches):
-    """_Run canonical 결과를 원본 전체 정책 문맥에서 다시 확인."""
-    canonical, issues = validation.canonical_matches(
-        SearchResult(matches=list(matches), mode="r17"), kb, plan, max(1, len(matches))
-    )
-    by_id = {s.id: s for s in plan.subquestions}
-    scoped = generation.search_plan(plan)
-    masked_subs = {s.id: s for s in scoped.subquestions}
-    out = []
-    for m in canonical:
-        ids = []
-        support = m.support
-        for sid in m.subquestion_ids:
-            if sid not in by_id or requirement_scope(by_id[sid], plan) is None:
-                continue
-            if isinstance(kb, MokgongIndex):
-                record = kb.records.get(m.evidence.id)
-                actual_support = (
-                    support_for(record, masked_subs[sid], scoped)
-                    if record is not None and sid in masked_subs
-                    else None
-                )
-                if actual_support not in {"direct", "conditional"}:
-                    continue
-                if actual_support == "conditional":
-                    support = "conditional"
-            ids.append(sid)
-        if ids:
-            out.append(m.model_copy(update={"subquestion_ids": ids, "support": support}, deep=True))
-    return out, issues
-
-
-def rank_candidates(kb, plan, batches, limit):
-    """반환된 실제 후보만 합친다. 독립 귀속·조건을 보존하고 희소 요구 우선 배분."""
-    pool = {}
-    positions = defaultdict(dict)
-    issues = []
-    for batch in batches:
-        eligible, found = _eligible(kb, plan, batch)
-        issues.extend(found)
-        for rank, m in enumerate(eligible):
-            eid = m.evidence.id
-            observed_ids = tuple(m.subquestion_ids)
-            old = pool.get(eid)
-            if old is not None and old.evidence != m.evidence:
-                issues.append("r17_evidence_identity_conflict")
-                continue
-            if old is not None:
-                m = old.model_copy(
-                    update={
-                        "subquestion_ids": list(
-                            dict.fromkeys([*old.subquestion_ids, *m.subquestion_ids])
-                        ),
-                        "support": "conditional"
-                        if "conditional" in {old.support, m.support}
-                        else "direct",
-                        "score": max(old.score, m.score),
-                    },
-                    deep=True,
-                )
-            pool[eid] = m
-            # _eligible preserves the original order when within the search cap.
-            for sid in observed_ids:
-                positions[sid][eid] = min(rank, positions[sid].get(eid, rank))
-
-    scores = {}
-    facets = {}
-    for sub in plan.subquestions:
-        for eid, m in pool.items():
-            if sub.id not in m.subquestion_ids:
-                continue
-            q, cover = _features(kb, plan, sub, m)
-            rank = positions[sub.id].get(eid, limit)
-            scores[sub.id, eid] = q + 0.15 / (1 + rank / 3)
-            facets[sub.id, eid] = cover
-
-    groups = {}
-    for eid, m in pool.items():
-        rec = kb.records.get(eid) if isinstance(kb, MokgongIndex) else None
-        groups[eid] = rec.duplicate_group or eid if rec is not None else eid
-    candidates = {s.id: [eid for eid in pool if (s.id, eid) in scores] for s in plan.subquestions}
-    order = sorted(candidates, key=lambda sid: (len({groups[eid] for eid in candidates[sid]}), sid))
-    selected = {}
-    group_owner = {}
-    own_count = defaultdict(int)
-    own_facets = defaultdict(set)
-    documents = defaultdict(set)
-
-    def add(eid):
-        m = pool[eid]
-        selected[eid] = m
-        group_owner[groups[eid]] = eid
-        for sid in m.subquestion_ids:
-            own_count[sid] += 1
-            own_facets[sid].update(facets[sid, eid])
-            documents[sid].add(m.evidence.doc_id)
-
-    def pick(sid):
-        available = [
-            eid for eid in candidates[sid] if eid not in selected and groups[eid] not in group_owner
-        ]
-        if not available:
-            return False
-
-        def priority(eid):
-            novelty = len(facets[sid, eid] - own_facets[sid])
-            doc = pool[eid].evidence.doc_id
-            return (
-                scores[sid, eid]
-                + min(0.12, novelty * 0.06)
-                + (0.025 if doc not in documents[sid] else 0),
-                eid,
-            )
-
-        chosen = max(available, key=priority)
-        add(chosen)
-        return True
-
-    # 첫 1개는 실제로 부족한 요구를 우선. 그 뒤 요구별 순환 배분.
-    for sid in order:
-        if len(selected) >= limit:
-            break
-        if not own_count[sid]:
-            pick(sid)
-    while len(selected) < limit:
-        progress = False
-        for sid in sorted(order, key=lambda key: own_count[key]):
-            if len(selected) >= limit:
-                break
-            progress = pick(sid) or progress
-        if not progress:
-            break
-    return list(selected.values()), list(dict.fromkeys(issues))
-
-
-def _targets(kb, plan, matches, unresolved):
-    targets = retrieval_gaps(plan, matches, unresolved)
-    for sub in plan.subquestions:
-        if requirement_scope(sub, plan) is None:
-            targets.discard(sub.id)
-            continue
-        own = [m for m in matches if sub.id in m.subquestion_ids]
-        specific = _focuses(sub.text)
-        purpose_gap = any(
-            max(
-                (_purpose_signal(words, validation.evidence_text(m.evidence)) for m in own[:5]),
-                default=0,
-            )
-            < 0.34
-            for words in specific
-        )
-        if (
-            len(own) < 2
-            or purpose_gap
-            or max((_features(kb, plan, sub, m)[0] for m in own), default=0) < 0.32
-        ):
-            targets.add(sub.id)
-    return targets
-
-
-async def retrieve(run, plan) -> list[EvidenceMatch]:
-    """최대 검색 2회. 첫 hybrid+rule rerank, 부족시 lexical 질의만 추가."""
-    if not plan.subquestions or run.search_left <= 0:
-        return []
-    old_mode = run.mode
-    limit = min(12, run.options.evidence_limit)
-    try:
-        run.mode = "rerank"
-        first, unresolved = await run.search(query_plan(plan))
-        ranked, issues = rank_candidates(run.kb, plan, [first], limit)
-        run.trace.validation_issues.extend(issues)
-        gaps = _targets(run.kb, plan, ranked, unresolved)
-        if gaps and run.search_left and not run.trace.api_failed:
-            # 원문 전체 정책 문맥 유지. 두 번째 검색은 유료 임베딩을 요구하지 않는다.
-            run.mode = "bm25"
-            second, _ = await run.search(
-                query_plan(plan, second=True, targets=gaps, matches=ranked)
-            )
-            merged, issues = rank_candidates(run.kb, plan, [first, second], limit)
-            run.trace.validation_issues.extend(issues)
-            run.trace.warnings.append("r17_lexical_gap_search")
-            ranked = merged
-        return ranked
-    finally:
-        run.mode = old_mode
 
 
 # R18: 질문 목적과 근거 측면을 반영한 질의·후보 배분.
