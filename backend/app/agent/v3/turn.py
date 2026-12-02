@@ -183,7 +183,7 @@ async def _interpret(
                 continue
         question = masked if task.slot else task.text
         context = task.asked if task.slot else masked if masked != question else ""
-        if task.slot == "dobae.water_mark":
+        if task.slot in ("dobae.mold", "dobae.water_mark"):
             slot = next(slot for slot in BY_CODE[code].slots if slot.key == task.slot)
             context = f"{context}\n확인 중인 질문: {slot.question}"
         if not question:
@@ -327,7 +327,12 @@ async def run_turn(
     before_split: dict[TradeCode, object | None] = {}
     excluded_trades: set[TradeCode] = set()
     if ctx.mode == "llm" and button is None:
-        if g.route in ("trade", "multi") and len(g.trades) > 1:
+        # 기다리던 칸의 답은 아래에서 해당 담당에게 원래 질문 문맥과 함께 해석시킨다.
+        if (
+            g.route in ("trade", "multi")
+            and len(g.trades) > 1
+            and not (g.source == "waiting" and waiting and waiting.get("slot"))
+        ):
             before_split = await _interpret_before_split(g.trades, masked)
             requested: set[TradeCode] = set()
             contextual: set[TradeCode] = set()

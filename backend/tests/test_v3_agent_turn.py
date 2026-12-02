@@ -845,6 +845,50 @@ def test_live_waiting_distinguishes_a_followup_from_a_new_request(
         assert result.waiting is None
 
 
+def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.agent.v3.answer import Part
+    from app.agent.v3.trades import BY_CODE
+
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": "벽지가 들떠요"}
+    question = "도배랑 목공은 어디를 보면 돼요?"
+    slot_question = next(
+        slot.question for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold"
+    )
+    expected_context = f"{waiting['q']}\n확인 중인 질문: {slot_question}"
+    calls = []
+
+    def interpreter(code):
+        async def run(text, *, context=""):
+            calls.append((code, text, context))
+            return SimpleNamespace(
+                lookup_text=None,
+                requested_trades=frozenset(),
+                contextual_trades=frozenset(),
+            )
+
+        return run
+
+    specialists = {
+        code: SimpleNamespace(interpret_question=interpreter(code), run_llm=None, takes=None)
+        for code in ("dobae", "mokgong")
+    }
+    monkeypatch.setattr(gate_mod.clf, "probs", lambda _: {"trade": 0.99})
+    monkeypatch.setattr("app.agent.v3.turn.settings.jev_enabled", False)
+    monkeypatch.setattr("app.agent.v3.turn.registered", lambda: specialists)
+    monkeypatch.setitem(
+        orchestrator.AGENTS,
+        "trade",
+        lambda task, _kb: Part(route="trade", trade=task.trades[0]),
+    )
+
+    followup = turn(question, waiting=waiting, view="thread", mode="llm")
+    assert followup.source == "waiting"
+    assert followup.answer.trace.route == "trade" and followup.answer.trace.trades == ["dobae"]
+    assert calls == [("dobae", question, expected_context)]
+
+
 def test_check_period_basis_half_and_frequency():
     """v3 출력 검사도 v2 guard 기간 규칙을 그대로 쓴다(QA 세 건)."""
 
