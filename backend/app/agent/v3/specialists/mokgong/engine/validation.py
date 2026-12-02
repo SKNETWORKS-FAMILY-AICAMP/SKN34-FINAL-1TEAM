@@ -22,6 +22,7 @@ from .schemas import (
     KnowledgeIndex,
     QuestionPlan,
     SearchResult,
+    Subquestion,
     VerificationReport,
 )
 from .state import family
@@ -383,6 +384,44 @@ def _condition_expressed(text: str, applicability: str) -> bool:
                 if partner is not None and _grams(prefix[: partner.start()]):
                     return True
     return False
+
+
+def _reviewed_term_definition(
+    text: str,
+    sub: Subquestion,
+    plan: QuestionPlan,
+    chosen: list[EvidenceMatch],
+    *,
+    require_review: bool,
+) -> bool:
+    """검토된 단일 용어 정의의 의역은 시공 조건을 덧붙이지 않고 허용한다."""
+    if (
+        not require_review
+        or sub.intent != "meaning"
+        or plan.risk_flags
+        or len(chosen) != 1
+        or len(_sentences(text)) != 1
+        or _NUM.search(text)
+        or risks(sub.text)
+        or risks(text)
+    ):
+        return False
+    match = chosen[0]
+    source = match.evidence
+    if (
+        match.support != "conditional"
+        or source.source_type != "reviewed_claim"
+        or source.review_status != "author_checked"
+        or not source.doc_id.startswith("mokgong.term.")
+        or set(source.exclusions)
+        - {
+            "검토된 문장 범위만 사용; 원문 인용 허가를 뜻하지 않음",
+            "현장 조건·수치·안전 확정으로 확대하지 않음",
+        }
+    ):
+        return False
+    reviewed = evidence_text(source)
+    return _coverage(text, reviewed) >= 0.8
 
 
 def _expresses_wood_before_finish(text: str, *, require_wallpaper: bool = False) -> bool:
@@ -765,9 +804,10 @@ def _claim_issue(
             return "conditional_scope_unverified"
         # 별도 의미 검토 경로에서도 조건/점검 표현 자체는 본문에 있어야 한다.
         # 직접 추출은 적용 범위의 표현이 원문의 표기에도 연결되어야 한다.
-        if not _condition_expressed(text, applicability) or (
-            not require_review and _coverage(applicability, text) < 0.35
-        ):
+        if not (
+            _condition_expressed(text, applicability)
+            or _reviewed_term_definition(text, sub, plan, chosen, require_review=require_review)
+        ) or (not require_review and _coverage(applicability, text) < 0.35):
             return "conditional_scope_not_expressed"
     if claim.applicability and (
         len(claim.applicability) > 300
@@ -821,6 +861,12 @@ def validate(
             else:
                 issues.append("invalid_claim_review_index")
     covered: set[str] = set()
+    comparison_ids = {
+        sub.id
+        for sub in plan.subquestions
+        if sub.intent == "meaning" and re.search(r"차이|다르|다른|달라|비교|구별", sub.text)
+    }
+    rejected_comparisons: set[str] = set()
     risk = bool(plan.risk_flags or risks(question) or any(risks(s.text) for s in plan.subquestions))
     for i, claim in enumerate(draft.claims[:40]):
         if problem := _claim_issue(
@@ -831,6 +877,8 @@ def validate(
             question,
             require_review=require_review,
         ):
+            if claim.subquestion_id in comparison_ids:
+                rejected_comparisons.add(claim.subquestion_id)
             if problem != "not_answered":
                 issues.append(f"claim_{i}:{problem}")
             continue
@@ -859,7 +907,7 @@ def validate(
         accepted.append(i)
         covered.add(claim.subquestion_id)
     requested = {s.id for s in plan.subquestions}
-    missing = requested - covered
+    missing = (requested - covered) | rejected_comparisons
     if require_review and report is not None:
         # 검토 모델의 누락 표시는 유지한다. 단일 목공·도배 순서가
         # 승인된 주장과 인용 근거 양쪽에서 확인된 경우만 오판을 보정한다.

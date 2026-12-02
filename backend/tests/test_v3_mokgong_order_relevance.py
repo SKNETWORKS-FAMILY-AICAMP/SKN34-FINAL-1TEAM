@@ -670,3 +670,108 @@ def test_synthetic_index_retrieval_keeps_generic_order_narrow_and_explicit_topic
     )
     assert "mokgong.order.downlight-ceiling" in switch
     assert "mokgong.order.film-before-wallpaper" not in switch
+
+
+def test_reviewed_term_definition_survives_conditional_scope_without_widening_it():
+    plan = _plan("문선은 무엇인가요?")
+    assert len(plan.subquestions) == 1
+    assert plan.subquestions[0].intent == "meaning"
+    match = _reviewed_match(
+        "mokgong.term.synthetic-trim",
+        "문선은 문틀과 벽 사이 경계를 덮는 마감재예요.",
+        support="conditional",
+    )
+    match = match.model_copy(
+        update={
+            "evidence": match.evidence.model_copy(
+                update={
+                    "exclusions": [
+                        "검토된 문장 범위만 사용; 원문 인용 허가를 뜻하지 않음",
+                        "현장 조건·수치·안전 확정으로 확대하지 않음",
+                    ]
+                }
+            )
+        }
+    )
+    claim = Claim(
+        subquestion_id="q1",
+        text="문선은 문틀과 벽 사이의 경계를 덮는 마감재예요.",
+        evidence_ids=[match.evidence.id],
+        applicability="문틀과 벽 사이 경계를 덮는 마감재를 말할 때",
+        status="conditional",
+    )
+    draft = GenerationDraft(claims=[claim], clarification="")
+    report = VerificationReport(
+        reviews=[ClaimReview(claim_index=0, supported=True, applicable=True, safe=True, issue="")],
+        missing_subquestion_ids=[],
+        safety_complete=True,
+        clarification_necessary=False,
+    )
+
+    checked = validation.validate(
+        draft,
+        plan,
+        [match],
+        ConsultationState(),
+        plan.requested_scope,
+        report=report,
+        require_review=True,
+    )
+    assert checked.accepted_indices == [0]
+    assert checked.missing == set()
+
+    unrelated = match.model_copy(
+        update={
+            "evidence": match.evidence.model_copy(
+                update={"doc_id": "mokgong.material.synthetic-trim"}
+            )
+        }
+    )
+    rejected = validation.validate(
+        draft,
+        plan,
+        [unrelated],
+        ConsultationState(),
+        plan.requested_scope,
+        report=report,
+        require_review=True,
+    )
+    assert rejected.accepted_indices == []
+    assert "claim_0:conditional_scope_not_expressed" in rejected.issues
+
+    comparison = _plan("방문을 교체할 때 문틀과 문선은 어떻게 다른가요?")
+    comparison = comparison.model_copy(
+        update={
+            "operation": "meaning",
+            "intents": ["meaning"],
+            "subquestions": [comparison.subquestions[0].model_copy(update={"intent": "meaning"})],
+        }
+    )
+    assert comparison.subquestions[0].intent == "meaning"
+    incomplete = Claim(
+        subquestion_id="q1",
+        text="문틀은 문짝을 지지하는 프레임이에요.",
+        evidence_ids=[match.evidence.id],
+        applicability="",
+        status="conditional",
+    )
+    comparison_report = VerificationReport(
+        reviews=[
+            ClaimReview(claim_index=i, supported=True, applicable=True, safe=True, issue="")
+            for i in range(2)
+        ],
+        missing_subquestion_ids=[],
+        safety_complete=True,
+        clarification_necessary=False,
+    )
+    partial = validation.validate(
+        GenerationDraft(claims=[claim, incomplete], clarification=""),
+        comparison,
+        [match],
+        ConsultationState(),
+        comparison.requested_scope,
+        report=comparison_report,
+        require_review=True,
+    )
+    assert partial.accepted_indices == [0], partial.issues
+    assert partial.missing == {"q1"}, (partial.issues, comparison.subquestions[0].text)
