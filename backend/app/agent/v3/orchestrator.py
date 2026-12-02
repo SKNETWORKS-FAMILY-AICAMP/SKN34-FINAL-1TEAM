@@ -77,11 +77,11 @@ def split(task: Task) -> list[Task]:
     if not out:
         out.append(Task(text=task.text, route="guide", trades=[], policy=task.policy, ctx=task.ctx,
                         facts=task.facts))  # fmt: skip
-    # 같은 담당 · 같은 공종 조각은 하나로(같은 호출 되풀이 막기)
+    # 같은 담당의 다른 질문은 남기고, 내용까지 같은 조각만 중복 제거한다.
     seen: set[tuple] = set()
     uniq = []
     for t in out:
-        k = (t.route, tuple(t.trades))
+        k = (t.route, tuple(t.trades), t.text)
         if k not in seen:
             seen.add(k)
             uniq.append(t)

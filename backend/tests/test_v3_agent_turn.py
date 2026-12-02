@@ -302,6 +302,61 @@ def _part(trade, *texts, route="trade"):
     return p
 
 
+def test_multi_turn_keeps_distinct_questions_for_the_same_trade():
+    from app.agent.v3.answer import Task
+
+    first = "목공 문틀은 어떻게 교체하나요?"
+    middle = "도배는 언제 하나요?"
+    last = "목공 천장은 어떻게 마감하나요?"
+    question = f"{first} {middle} {last}"
+    task = Task(
+        text=question,
+        route="multi",
+        trades=["mokgong", "dobae"],
+        policy=[],
+        ctx=CTX,
+        facts=None,
+    )
+
+    pieces = orchestrator.split(task)
+    assert [piece.text for piece in pieces] == [first, middle, last]
+    wood = [piece for piece in pieces if piece.trades == ["mokgong"]]
+    assert len(wood) == 2
+    assert [span[2] for piece in wood for span in piece.source_spans] == [first, last]
+    assert wood[1].source_spans[0][0] == question.index(last)
+    assert turn(question).answer.trace.parts.count("trade:mokgong") == 2
+
+
+def test_multi_keeps_guide_evidence_without_rewriting_other_trade(monkeypatch):
+    from app.agent.v3.answer import Part
+    from app.agent.v3.turn import _llm
+
+    wood = Section(
+        sentences=[Sentence(text="목공 문틀 답이에요.")],
+        source="llm",
+        route="trade",
+        trade="mokgong",
+    )
+    guide = Section(
+        sentences=[Sentence(text="도배 순서 답이에요.")],
+        source="card",
+        route="guide",
+        trade="common",
+    )
+
+    async def rewrite(section, **kwargs):
+        return section.model_copy(update={"sentences": [Sentence(text="목공 자료가 없어요.")]}), []
+
+    monkeypatch.setattr(llm_mode, "rewrite", rewrite)
+    part = Part(route="multi", sections=[wood, guide])
+    checked, routes = asyncio.run(_llm(part, KB, "목공과 도배 질문", multi=True))
+    assert [sentence.text for section in checked.sections for sentence in section.sentences] == [
+        "목공 문틀 답이에요.",
+        "도배 순서 답이에요.",
+    ]
+    assert routes == []
+
+
 def test_merge_orders_by_trade_and_adds_order_sentence_only_when_asked():
     from app.agent.v3.orchestrator import merge
 

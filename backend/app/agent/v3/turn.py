@@ -79,7 +79,7 @@ def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
     return part
 
 
-async def _llm(part: Part, kb: KB, question: str) -> tuple[Part, list[str]]:
+async def _llm(part: Part, kb: KB, question: str, *, multi: bool = False) -> tuple[Part, list[str]]:
     """카드 · 조각 묶음만 다시 쓴다. 점수 높은 카드 · 정해 둔 글 · 계산 묶음은 그대로(카드 먼저)."""
     used: list[str] = []
     calc = " ".join(f"{c.label} {c.qty or ''}{c.unit} {c.amount or ''} {c.note}" for c in part.calc)
@@ -89,6 +89,10 @@ async def _llm(part: Part, kb: KB, question: str) -> tuple[Part, list[str]]:
         part.ask = None
     out = []
     for sec in part.sections:
+        if multi and sec.route == "guide":
+            # 복합 질문 전체로 한 조각의 가이드 답을 다시 쓰면 다른 담당의 답과 충돌한다.
+            out.append(sec)
+            continue
         if sec.route == "trade" and sec.trade == "mokgong" and sec.source == "llm":
             # 목공 하위 상담에서 검증한 답변과 출처는 다시 생성하지 않는다.
             out.append(sec)
@@ -425,7 +429,7 @@ async def run_turn(
             prompts = [agent_loop.VERSION, agent_verify.VERSION]
             leak = agent_loop.system(new.trade or task.trades[0])  # 바닥이 타일로 넘겼을 수 있어요
     elif ctx.mode == "llm" and g.route in ("guide", "trade", "multi"):
-        part, routes = await _llm(part, kb, masked)
+        part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
         for (code, _), result in kb.interpretations.items():
             if result is None:
                 line = f"{FAILED_TEXT}."
