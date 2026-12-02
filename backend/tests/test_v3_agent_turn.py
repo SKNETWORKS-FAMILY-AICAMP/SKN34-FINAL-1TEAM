@@ -72,6 +72,23 @@ def test_trade_question_gets_verified_card_with_cites_and_one_ask():
     }
 
 
+def test_guide_onboarding_paraphrases_use_first_steps_without_stealing_diy_tasks():
+    questions = (
+        "인테리어가 처음인데 뭐부터 시작해요?",
+        "반셀프 인테리어를 처음 시작할 때 무엇부터 준비하나요?",
+        "반셀프 인테리어를 시작하려면 어떤 순서로 준비하면 돼요?",
+        "인테리어 시작할 때 먼저 할 일 알려줘",
+    )
+    tag = "card:common.order.first-steps@1"
+    for question in questions:
+        answer = turn(question).answer
+        assert tag in answer.trace.cards, question
+        assert any(section.source == "card" for section in answer.sections), question
+
+    diy = turn("반셀프에서 직접 할 수 있는 작업").answer
+    assert tag not in diy.trace.cards
+
+
 @pytest.mark.parametrize(
     ("choice", "expected_trade"),
     [
