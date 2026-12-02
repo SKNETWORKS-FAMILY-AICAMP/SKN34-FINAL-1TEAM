@@ -101,7 +101,7 @@ def _signals(text: str, found: list[str]) -> dict[str, bool]:
 
 
 # 두 공종 낱말 사이의 이음말('몰딩 바꾸고 도배도', '타일이랑 바닥', '도배, 장판'). 이음말 없이 붙은 '욕실 타일'은 한 공종 질문
-JOIN = re.compile(r"고\s|하고|랑\s|이랑|그리고|및|,|·|도\s*(?:같이|함께)|이며")
+JOIN = re.compile(r"고\s|하고|랑\s|이랑|(?:와|과)(?=\s)|그리고|및|,|·|도\s*(?:같이|함께)|이며")
 
 
 def joined(text: str, found: list[str]) -> bool:
