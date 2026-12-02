@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>믿집 · 재재 전체 흐름 (12/1 B안 v2)</title>
+<style>
+:root{--bg:#fff;--side:#f7f7f5;--line:#e7e7e4;--line2:#efefec;--ink:#1f1f1d;--ink2:#5e5d59;--ink3:#8f8e89;--b:#1b66d8;--b2:#1856b4;--bw:#ebf2fe;--b1:#cfe1fe;--ok:#038046;--okw:#ecf9f3;--wa:#984c00;--waw:#fff4ea;--dg:#db212d;--dgw:#fff0f1;--y:#F6B830;--star:#f5a524}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Pretendard Variable","Pretendard","Malgun Gothic",sans-serif;color:var(--ink);background:var(--bg)}
+body{width:1440px;height:900px;overflow:hidden;position:relative;font-size:15px}
+button{font:inherit;cursor:pointer;color:inherit}
+/* 왼쪽 */
+.side{position:absolute;left:0;top:0;bottom:56px;width:256px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 14px;font-weight:800;font-size:18px;color:var(--b)}
+.newb{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;height:40px;padding:0 12px;font-size:14px;margin-bottom:14px}
+.sh{font-size:12px;color:var(--ink3);padding:10px 8px 4px}
+.th{display:flex;align-items:center;gap:8px;height:38px;border-radius:9px;padding:0 10px;font-size:14px;color:var(--ink2);border:0;background:none;width:100%;text-align:left;animation:in .3s}
+.th.on{background:#ebebe7;color:var(--ink);font-weight:700}
+.th .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none;background:#e3e3df;color:#555}
+.th .dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--b)}
+.th .ty{margin-left:auto;font-size:11px;color:var(--ink3)}
+.me-box{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px;font-size:13.5px;color:var(--ink2)}
+.me-box span{width:28px;height:28px;border-radius:50%;background:#3b2f25;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+/* 위 */
+.top{position:absolute;left:256px;right:0;top:0;height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line2);background:#fff;z-index:3}
+.top b{font-size:15px}.top small{color:var(--ink3);font-size:13px}
+.ph{margin-left:auto;display:flex;gap:4px;font-size:12.5px}
+.ph span{padding:4px 10px;border-radius:999px;background:#f2f2ef;color:var(--ink3)}.ph span.on{background:var(--ink);color:#fff;font-weight:700}.ph span.ok{background:var(--okw);color:var(--ok);font-weight:700}
+.pbtn{border:1px solid var(--line);background:#fff;border-radius:9px;height:34px;padding:0 12px;font-size:13px;margin-left:8px}
+/* 가운데 */
+.main{position:absolute;left:256px;right:0;top:56px;bottom:56px;display:flex}
+.conv{flex:1;position:relative;min-width:0}
+.scroll{position:absolute;inset:0 0 150px 0;overflow:hidden}
+.col{position:absolute;left:50%;transform:translateX(-50%);width:720px;bottom:10px}
+.msg{margin:22px 0;animation:in .35s ease}
+.ai .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink3);margin-bottom:6px}
+.ai .who b{color:var(--ink);font-size:14px}
+.ai .tx{font-size:15.5px;line-height:1.72}
+.ai .tx p{margin:0 0 8px}.ai .tx ul{margin:4px 0 8px;padding-left:20px}.ai .tx li{margin:2px 0}
+.ai .tx b{font-weight:700}
+.u{display:flex;justify-content:flex-end}.u span{background:#f1f1ee;border-radius:20px;padding:10px 16px;max-width:520px;font-size:15px;line-height:1.55}
+.vmsg .who b{color:#0c447c}
+.tool{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;margin:8px 0;width:fit-content;background:#fafaf8;animation:in .3s}
+.tool i{width:14px;height:14px;border:2px solid var(--b1);border-top-color:var(--b);border-radius:50%;animation:spin .8s linear infinite}
+.tool.done i{border:0;animation:none;width:auto;height:auto;color:var(--ok);font-style:normal;font-weight:800}
+.tool.done i::before{content:"✓"}
+@keyframes spin{to{transform:rotate(360deg)}}
+.think{font-size:14px;color:var(--ink3);background:linear-gradient(90deg,var(--ink3) 0%,#d4d4cf 50%,var(--ink3) 100%);background-size:200% 100%;-webkit-background-clip:text;color:transparent;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sys{text-align:center;margin:14px 0;font-size:12.5px;color:var(--ink3)}.sys span{background:#f4f4f1;border-radius:999px;padding:4px 12px}
+.day{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink3);margin:20px 0 8px}.day::before,.day::after{content:"";flex:1;height:1px;background:var(--line2)}
+/* 입력 */
+.cmp{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;width:720px}
+.sug{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sug button{border:1px solid var(--line);background:#fff;border-radius:999px;height:36px;padding:0 14px;font-size:13.5px;color:var(--ink2);animation:in .3s}
+.sug button.hit{border-color:var(--b);color:var(--b)}
+.box{border:1px solid #dcdcd7;border-radius:24px;background:#fff;padding:12px 14px 10px 18px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.tx2{min-height:26px;font-size:15.5px}.tx2:empty::before{content:"재재에게 부탁하거나 물어보세요";color:var(--ink3)}
+.brow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.ic{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink3);font-size:16px}
+.snd{margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:16px}
+.note{font-size:11.5px;color:var(--ink3);text-align:center;margin-top:8px}
+/* 오른쪽 */
+.panel{width:360px;padding:16px 20px 16px 0;position:relative}
+.pin{height:100%;border:1px solid var(--line);border-radius:16px;padding:16px;overflow:hidden;position:relative;background:#fff}
+.pin h3{margin:0 0 2px;font-size:15px}.pin .sd{font-size:12px;color:var(--ink3);margin-bottom:12px}
+.tr{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin-bottom:8px;transition:all .3s}
+.tr.on{border-color:var(--b);box-shadow:0 0 0 3px var(--bw)}
+.tr .tn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
+.st{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:#f2f2ef;color:var(--ink3)}
+.st.now{background:var(--bw);color:var(--b2)}.st.pk{background:var(--b);color:#fff}.st.later{border:1px dashed var(--ink3)}.st.wait{background:var(--waw);color:var(--wa)}.st.ok{background:var(--okw);color:var(--ok)}
+.bar8{display:flex;gap:2px;margin:8px 0 4px}.bar8 i{flex:1;height:5px;border-radius:3px;background:#ececea}.bar8 i.d{background:var(--b)}
+.tr .vs{font-size:12.5px;color:var(--ink2);min-height:17px}
+.tl{border:1px solid var(--line2);border-radius:12px;padding:8px 10px;margin-top:6px;position:relative}
+.tl h4{margin:0 0 4px;font-size:12px;color:var(--ink3);font-weight:600}
+.tlr{display:grid;grid-template-columns:34px 1fr;align-items:center;height:18px;font-size:11.5px}
+.tlb{position:relative;height:7px;background:#f1f1ee;border-radius:4px}.tlb i{position:absolute;top:0;bottom:0;border-radius:4px}.tlb i.v{background:var(--y)}.tlb i.w{background:var(--b)}
+.dv{position:absolute;inset:0;background:#fff;padding:16px;transform:translateX(30px);opacity:0;pointer-events:none;transition:all .35s}
+.dv.on{transform:none;opacity:1;pointer-events:auto}
+.back{border:0;background:none;color:var(--ink3);font-size:13px;padding:0;margin-bottom:10px}
+.dh{display:flex;gap:10px;align-items:center}.ini{width:44px;height:44px;border-radius:50%;background:#f1f1ee;display:grid;place-items:center;font-weight:800;color:#555}
+.dh b{display:block;font-size:17px}.dh small{font-size:12.5px;color:var(--ink3)}
+.dk{display:flex;justify-content:space-between;align-items:baseline;background:#f7f7f5;border-radius:12px;padding:10px 12px;margin:12px 0}.dk span{font-size:12px;color:var(--ink3)}.dk b{font-size:19px}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:10px}.tabs span{flex:1;text-align:center;font-size:13px;padding:8px 0;color:var(--ink3)}.tabs span.on{color:var(--ink);font-weight:800;border-bottom:2px solid var(--ink)}
+.kv{display:grid;grid-template-columns:80px 1fr;gap:5px 10px;font-size:13px;margin:0}.kv dt{color:var(--ink3)}.kv dd{margin:0}
+.rv{font-size:13px;border-top:1px solid var(--line2);padding:7px 0}.rv i{font-style:normal;color:var(--star)}
+.pk-tag{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--b2);background:var(--bw);border-radius:999px;padding:2px 8px}
+.dnote{position:absolute;left:16px;right:16px;bottom:16px;font-size:12px;color:var(--ink3);background:#f7f7f5;border-radius:10px;padding:9px;text-align:center}
+/* 카드 */
+.card{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px;background:#fff}
+.card.done{opacity:.7}.card.done button{pointer-events:none}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:10px}.ch h4{margin:0;font-size:15px}
+.chip{font-size:11.5px;font-weight:800;background:var(--ink);color:#fff;border-radius:999px;padding:2px 9px}
+.src{margin-left:auto;font-size:11px;color:var(--ink3);background:#f4f4f1;border-radius:6px;padding:2px 6px}
+.dots{display:flex;gap:4px;margin-left:auto}.dots i{width:22px;height:5px;border-radius:3px;background:#e7e7e4}.dots i.on{background:var(--ink)}.dots i.ok{background:#b9b9b4}.dots i.sk{background:repeating-linear-gradient(90deg,#b9b9b4 0 3px,transparent 3px 6px)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.facts{display:flex;flex-wrap:wrap;gap:6px}.facts span{font-size:12.5px;background:#f4f4f1;border-radius:7px;padding:3px 8px}
+.kpi span{font-size:12.5px;color:var(--ink3)}.kpi b{display:block;font-size:24px;letter-spacing:-.4px}.kpi small{font-size:12px;color:var(--ink3)}
+.lines{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.lines li{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--line2)}
+.grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.vc{position:relative;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;transition:border-color .15s,box-shadow .15s,transform .15s;cursor:pointer;min-height:118px}
+.vc.hov{border-color:#9cbcf0;box-shadow:0 2px 10px rgba(27,102,216,.1);transform:translateY(-1px)}
+.vc.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b)}
+.vc.off{opacity:.45}
+.selb{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--b);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .18s}
+.vc.on .selb{transform:scale(1)}
+.vt{display:flex;align-items:center;gap:6px;padding-right:28px}.vt b{font-size:14.5px}
+.bd{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;background:#f2f2ef;color:var(--ink2)}.bd.f{background:var(--okw);color:var(--ok)}.bd.full{background:var(--waw);color:var(--wa)}.bd.far{background:#eeedfe;color:#534ab7}
+.vm{font-size:12px;color:var(--ink3);margin:2px 0 6px}
+.vp{display:flex;align-items:baseline;justify-content:space-between}.vp b{font-size:17px}.vp b.na{font-size:13.5px;color:var(--ink3)}
+.info{position:relative;z-index:2;border:1px solid var(--line);background:#fff;border-radius:8px;height:30px;padding:0 9px;font-size:12px;color:var(--b);font-weight:700}
+.nav{display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)}
+.nav .cnt{margin-right:auto;font-size:13.5px;color:var(--ink2)}
+.nb{height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:0 14px;font-size:13.5px;font-weight:600}
+.nb:disabled{color:#c4c4bf;cursor:default}
+.nb.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.nb.pri:disabled{background:#e7e7e4;border-color:#e7e7e4;color:#a5a5a0}
+.nb.hit{filter:brightness(.9)}
+.warn{font-size:13px;color:var(--dg);background:var(--dgw);border-radius:10px;padding:7px 10px;margin-top:8px;animation:in .3s}
+table.q{width:100%;border-collapse:collapse;font-size:13.5px}table.q th{font-size:11.5px;color:var(--ink3);font-weight:600;text-align:right;padding:4px 6px}table.q th:first-child{text-align:left}
+table.q td{padding:7px 6px;border-top:1px solid var(--line2);text-align:right}table.q td:first-child{text-align:left}
+table.q tr.sel td{background:#f3f8ff}table.q tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--b)}
+table.q tr.std td{color:var(--ink3)}
+.week{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:10px}
+.wd{border:1px solid var(--line2);border-radius:9px;padding:4px 3px;min-height:58px;font-size:10.5px;text-align:center;color:var(--ink3)}.wd b{display:block;font-size:14px;color:var(--ink)}.wd.no{background:var(--waw)}
+.wd em{display:block;font-style:normal;border-radius:4px;margin-top:2px;font-size:10px;font-weight:700;background:var(--bw);color:var(--b2);white-space:nowrap;overflow:hidden}
+.srow{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}
+.srow b{font-size:13.5px}.srow small{display:block;font-size:11px;color:var(--ink3)}
+.sl{display:flex;gap:5px;flex-wrap:wrap}
+.slt{position:relative;border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:4px 26px 4px 8px;font-size:12px;font-weight:700;text-align:left;line-height:1.25;transition:all .15s}
+.slt small{display:block;font-size:10.5px;font-weight:600}
+.slt.ok small{color:var(--ok)}.slt.warn small{color:var(--wa)}.slt.bad small{color:var(--dg)}.slt.bad{background:var(--dgw)}
+.slt.hov{border-color:#9cbcf0}.slt.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b)}
+.slt .selb{top:50%;margin-top:-9px;right:5px;width:17px;height:17px;font-size:10px}.slt.on .selb{transform:scale(1)}
+.gx{position:relative;height:14px;margin:0 70px 4px 70px;font-size:10.5px;color:var(--ink3)}.gx span{position:absolute;transform:translateX(-50%)}
+.gr{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;height:32px;border-top:1px solid var(--line2);font-size:13px}
+.gr small{display:block;font-size:10.5px;color:var(--ink3)}
+.gb{position:relative;height:12px;background:#f4f4f1;border-radius:6px}.gb i{position:absolute;top:0;bottom:0;border-radius:6px}.gb i.ok{background:var(--b)}.gb i.bad{background:var(--dg)}
+.gr em{font-style:normal;font-size:11.5px;text-align:right;font-weight:700}.gr em.ok{color:var(--ok)}.gr em.bad{color:var(--dg)}
+.doc{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-top:8px;max-width:420px}
+.doc .fi{width:34px;height:42px;border-radius:6px;background:#e8f3ec;color:#107c41;font-weight:800;font-size:10px;display:grid;place-items:center}.doc .fi.pdf{background:var(--dgw);color:var(--dg)}
+.doc b{font-size:13.5px;display:block}.doc small{font-size:12px;color:var(--ink3)}
+.photo{width:220px;height:140px;border-radius:12px;margin-top:8px;background:repeating-linear-gradient(45deg,#e7e7e4,#e7e7e4 9px,#f2f2ef 9px,#f2f2ef 18px);display:grid;place-items:center;font-size:12px;color:var(--ink3)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ab{border:1px solid var(--line);background:#fff;border-radius:10px;height:36px;padding:0 12px;font-size:13.5px;font-weight:600}
+.ab.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.ab.hit{filter:brightness(.92)}
+.form .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line2);font-size:14px}.form .row:first-child{border-top:0}
+.form .row span{color:var(--ink3)}.form .row b{font-weight:700}
+.tip{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--y);color:#3b2f25;font-size:11px;font-weight:800;margin-left:4px}
+/* 첫 화면 */
+.home{position:absolute;left:256px;right:0;top:0;bottom:56px;background:#fff;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s}
+.home.hide{opacity:0;pointer-events:none}
+.home h1{font-size:34px;margin:14px 0 6px;letter-spacing:-.6px}.home p{color:var(--ink3);margin:0 0 26px}
+.home .cmp{position:static;transform:none}
+.tsel{display:flex;gap:8px;margin-bottom:10px}.tsel button{border:1px solid var(--line);background:#fff;border-radius:999px;height:36px;padding:0 14px;font-size:13.5px}
+.tsel button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.home{justify-content:flex-start;align-items:stretch;overflow:hidden}
+.hbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line2);font-size:15px}.hbar b{color:var(--b)}.hbar span{color:var(--ink3);font-size:13.5px}
+.hw{width:620px;margin:0 auto;padding:56px 0 0;text-align:center}.hw.left{text-align:left;padding-top:36px}
+.hw h1{font-size:34px;line-height:1.3;margin:16px 0 8px}.hw h2{font-size:26px;margin:6px 0 4px}.hw p{color:var(--ink3);margin:0}
+.bigb{width:100%;height:56px;border-radius:14px;border:0;background:var(--ink);color:#fff;font-size:17px;font-weight:700;margin-top:22px}.bigb:disabled{background:#e7e7e4;color:#a5a5a0}.bigb.hit{filter:brightness(1.3)}
+.strike{color:#b9b9b4;text-decoration:line-through;font-size:13px;margin-top:12px;text-align:center}
+.stp{font-size:13px;color:var(--b);font-weight:700;margin-bottom:8px}
+.tg3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.tgb{border:1.5px solid var(--line);background:#fff;border-radius:14px;height:76px;text-align:left;padding:10px 14px;transition:all .15s}.tgb b{display:block;font-size:17px}.tgb small{font-size:12px;color:var(--ink3)}
+.tgb.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b);background:#f6f9ff}.tgb.dis{opacity:.45}
+.fq{border:1.5px solid var(--b);border-radius:16px;padding:16px;margin:4px 0 14px;animation:in .35s}.fq .ql{font-size:18px;font-weight:700;margin-bottom:12px}
+.term{border-bottom:1px dashed var(--ink3)}.tipi{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--y);color:#3b2f25;font-size:11px;font-style:normal;font-weight:800;margin-left:4px;vertical-align:2px;cursor:pointer}
+.tipbox{font-size:14px;background:var(--waw);border-radius:10px;padding:9px 12px;margin-bottom:10px;animation:in .3s}
+.fin{height:52px;border:1px solid #cfcfca;border-radius:12px;display:flex;align-items:center;padding:0 14px;font-size:17px}
+.fnote{font-size:13px;color:var(--ink3);margin-top:8px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}.opt{height:48px;padding:0 20px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:16px}.opt.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b);font-weight:700}
+.fd{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line2);font-size:15px;color:var(--ink3);animation:in .3s}.fd b{color:var(--ink)}
+.gj{display:flex;align-items:center;gap:10px;margin:6px 0 12px;font-size:15.5px}
+.gq{border:1px solid var(--line);border-radius:12px;overflow:hidden}.gq th{padding:8px 12px!important}.gq td{padding:9px 12px!important}
+.gq tr.bl td{filter:blur(4px);opacity:.6}.gq tr.lk td{text-align:center!important;background:var(--bw);color:var(--b2);font-weight:700}
+/* 자막 · 커서 */
+.cap{position:absolute;left:0;right:0;bottom:0;height:56px;background:#1f1f1d;color:#fff;display:flex;align-items:center;gap:14px;padding:0 24px;font-size:16px;z-index:20}
+.cap .no{background:var(--y);color:#3B2F25;font-weight:800;border-radius:8px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.cap .fb{margin-left:auto;font-size:12.5px;color:#cfcfc9;white-space:nowrap}
+.cur{position:absolute;z-index:30;width:22px;height:22px;pointer-events:none;transition:left .65s cubic-bezier(.4,0,.2,1),top .65s cubic-bezier(.4,0,.2,1);left:900px;top:600px}
+.cur::before{content:"";position:absolute;left:0;top:0;border-left:11px solid #1f1f1d;border-bottom:17px solid transparent;transform:rotate(-20deg);transform-origin:0 0;filter:drop-shadow(0 0 1.5px #fff)}
+.ripple{position:absolute;z-index:29;width:34px;height:34px;border-radius:50%;background:rgba(27,102,216,.3);transform:translate(-50%,-50%) scale(.3);animation:rp .5s ease-out forwards;pointer-events:none}
+@keyframes rp{to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.skip{position:absolute;inset:0 0 56px 0;background:rgba(255,255,255,.94);z-index:25;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px}
+.skip.show{display:flex;animation:in .3s}.skip b{font-size:28px}.skip span{color:var(--ink3)}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">믿집</div>
+  <button class="newb">＋ 새 공사</button>
+  <div class="sh">내 공사</div>
+  <button class="th on" id="t-jj"><span class="av" style="background:var(--y);color:#3b2f25">재</span>재재 · 홍제 푸른숲 25평</button>
+  <div class="sh" id="vh" style="display:none">업체 채팅</div>
+  <div id="vthreads"></div>
+  <div class="me-box"><span>형</span>고객 · 서대문구 홍제동</div>
+</aside>
+<header class="top"><b id="ttl">새 공사</b><small id="tsub"></small>
+  <div class="ph" id="ph"></div><button class="pbtn" id="pbtn">플랜</button></header>
+<div class="main">
+  <section class="conv">
+    <div class="scroll"><div class="col" id="col"></div></div>
+    <div class="cmp" id="cmp"><div class="sug" id="sug"></div><div class="box"><div class="tx2" id="tx"></div><div class="brow"><span class="ic">＋</span><span class="ic">≡</span><button class="snd" id="snd">↑</button></div></div><div class="note">재재는 고르기 · 초안까지 해요. 보내기 · 수락 · 확정은 직접 눌러요.</div></div>
+  </section>
+  <aside class="panel" id="panel"><div class="pin"><div id="plan"></div><div class="dv" id="dv"></div></div></aside>
+</div>
+<div class="home" id="home"></div>
+<div class="cap"><span class="no" id="capno">믿집</span><span id="captx">재재 · 처음부터 끝까지</span><span class="fb" id="capfb"></span></div>
+<div class="cur" id="cur"></div>
+<div class="skip" id="skip"><b id="skipb"></b><span id="skips"></span></div>
+
+<script>
+let SPEED=+(new URLSearchParams(location.search).get("speed")||1);
+const SNAP=new URLSearchParams(location.search).get("snap")==="1";
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*SPEED));
+const $=s=>document.querySelector(s);
+const K="#3B2F25";
+function faceSvg(m="smile"){const mm=m==="open"?`<path d="M41 64 Q46 72 51 64 Z" fill="${K}" stroke="${K}" stroke-width="2"/>`:`<path d="M40 64 Q46 70 52 64" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round"/>`;
+return `<rect x="29" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="58" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="22" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="54" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="18" y="27" width="68" height="59" rx="19" fill="#5F5A57" stroke="${K}" stroke-width="3"/><rect x="62" y="19" width="17" height="9" rx="3" fill="#4A4543" stroke="${K}" stroke-width="2.5" transform="rotate(14 70 23)"/><rect x="14" y="26" width="61" height="53" rx="19" fill="#F6B830" stroke="${K}" stroke-width="3"/><g transform="rotate(-12 34 22)"><path d="M13 27 A22 20 0 0 1 57 27 Z" fill="#FBF1DD" stroke="${K}" stroke-width="3"/><rect x="7" y="25" width="56" height="7" rx="3.5" fill="#FBF1DD" stroke="${K}" stroke-width="3"/></g><ellipse cx="36" cy="54" rx="2.7" ry="3.8" fill="${K}"/><ellipse cx="56" cy="54" rx="2.7" ry="3.8" fill="${K}"/>${mm}<circle cx="15" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/><circle cx="74" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/>`}
+const face=(s=24)=>`<svg viewBox="-10 0 110 100" width="${s}" height="${Math.round(s*.91)}">${faceSvg()}</svg>`;
+
+
+/* ── 데이터(서대문구 4곳 · 25평 가견적 · 엑셀 '업체 목록'과 같음) ── */
+const TR=[["mokgong","목공"],["maru","마루"],["dobae","도배"]];
+const V={
+ mokgong:[{id:"m1",n:"바른목공",r:4.15,rv:33,d:38,p:1350000,b:["f", "바로 확정"],m:"카톡 08~22시 · 답 1시간 안"},{id:"m2",n:"새솜목공",r:4.83,rv:6,d:7,p:1282500,b:["", "새 업체"],m:"올해 개업 · 후기 6개 · 답 2~4시간"},{id:"m3",n:"품격목공",r:4.89,rv:45,d:50,p:1755000,b:["full", "일정 빠듯"],m:"면허 · 보험 · 실측비 5만 원(공사하면 환불)"},{id:"m4",n:"한값목공",r:3.26,rv:34,d:40,p:1215000,b:["far", "간이과세"],m:"가격 쌈 · 답 18~30시간"}],
+ maru:[{id:"f1",n:"홍제마루공방",r:4.19,rv:37,d:45,p:4125550,b:["f", "바로 확정"],m:"카톡 08~22시 · 답 1시간 안"},{id:"f2",n:"새결마루",r:4.86,rv:7,d:8,p:3742750,b:["", "새 업체"],m:"올해 개업 · 후기 7개 · 답 2~4시간"},{id:"f3",n:"연희플로어",r:4.88,rv:65,d:71,p:4463250,b:["full", "일정 빠듯"],m:"면허 · 보험 · 실측비 3만 원"},{id:"f4",n:"북가좌바닥",r:3.33,rv:36,d:45,p:3532650,b:["far", "간이과세"],m:"가격 쌈 · 답 8~16시간"}],
+ dobae:[{id:"d1",n:"바로도배",r:4.23,rv:39,d:45,p:2870296,b:["f", "바로 확정"],m:"카톡 08~22시 · 답 1시간 안"},{id:"d2",n:"알뜰도배",r:3.36,rv:44,d:58,p:2215829,b:["far", "간이과세"],m:"가격 쌈 · 답 8~14시간"},{id:"d3",n:"새길도배",r:4.71,rv:7,d:8,p:2321550,b:["", "새 업체"],m:"올해 개업 · 후기 7개 · 답 2~4시간"},{id:"d4",n:"비단벽지",r:4.88,rv:65,d:70,p:3562592,b:["full", "일정 빠듯"],m:"평점 최고 · 실측비 5만 원(공사하면 환불)"}]};
+const won=n=>n.toLocaleString("ko-KR")+"원";
+const byId=id=>Object.values(V).flat().find(v=>v.id===id);
+const tOf=id=>Object.keys(V).find(k=>V[k].some(v=>v.id===id));
+const TN=k=>TR.find(t=>t[0]===k)[1];
+const PICK={mokgong:[],maru:[],dobae:[]};const ST={mokgong:["","아직"],maru:["","아직"],dobae:["","아직"]};let PH=0,CUR=-1;const TL=[];
+
+/* ── 화면 도우미 ── */
+const col=$("#col");let LIVE=null;
+function add(html){const d=document.createElement("div");d.innerHTML=html.trim();const el=d.firstElementChild;col.appendChild(el);if(LIVE&&LIVE!==el)col.appendChild(LIVE);return el}
+async function ai(html,o={}){const el=add(`<div class="msg ai"><div class="who">${face(22)}<b>${o.name||"재재"}</b><span>${o.time||""}</span></div><div class="tx"><span class="think">재재가 생각하는 중…</span></div></div>`);
+ await sleep(o.think||900);el.querySelector(".tx").innerHTML=html+(o.card||"");await sleep(300);return el}
+async function tool(label,ms=1100){const el=add(`<div class="tool"><i></i><span>${label}</span></div>`);await sleep(ms);el.classList.add("done");return el}
+function sys(t){add(`<div class="sys"><span>${t}</span></div>`)}
+function day(t){add(`<div class="day">${t}</div>`)}
+const cur=$("#cur");
+async function move(el,dx=0,dy=0){const r=el.getBoundingClientRect();cur.style.left=(r.left+r.width/2+dx)+"px";cur.style.top=(r.top+r.height/2+dy)+"px";await sleep(700)}
+async function click(el){if(!el)return;await move(el);const r=el.getBoundingClientRect();const p=document.createElement("div");p.className="ripple";p.style.left=(r.left+r.width/2)+"px";p.style.top=(r.top+r.height/2)+"px";document.body.appendChild(p);setTimeout(()=>p.remove(),600);el.classList.add("hit");await sleep(380);el.classList.remove("hit")}
+async function hover(el){await move(el);el.classList.add("hov");await sleep(400);el.classList.remove("hov")}
+async function type(box,t){await move(box,-180);box.textContent="";for(const ch of t){box.textContent+=ch;await sleep(42)}await sleep(250)}
+async function me(t){const b=$("#tx");await type(b,t);await click($("#snd"));b.textContent="";add(`<div class="msg u"><span>${t}</span></div>`);await sleep(250)}
+function sug(list){$("#sug").innerHTML=list.map((t,i)=>`<button id="sg${i}">${t}</button>`).join("")}
+async function pickSug(i){const b=$("#sg"+i);await click(b);const t=b.textContent;sug([]);add(`<div class="msg u"><span>${t}</span></div>`);await sleep(250)}
+function cap(no,tx,fb=""){$("#capno").textContent=no;$("#captx").textContent=tx;$("#capfb").textContent=fb?"반영: "+fb:""}
+async function skip(b,s){$("#skipb").textContent=b;$("#skips").textContent=s;$("#skip").classList.add("show");await sleep(1900);$("#skip").classList.remove("show");await sleep(300)}
+async function mark(n){if(!SNAP)return;document.body.dataset.snap=n;while(document.body.dataset.ack!==n)await new Promise(r=>setTimeout(r,100))}
+
+/* 왼쪽 업체 채팅 */
+const VT={};
+function vthread(id,name,unread){$("#vh").style.display="block";if(!VT[id]){VT[id]=document.createElement("button");VT[id].className="th";VT[id].id="t-"+id;$("#vthreads").appendChild(VT[id])}
+ VT[id].innerHTML=`<span class="av">${name[0]}</span>${name}${unread?'<span class="dot"></span>':""}`}
+function setThread(id){document.querySelectorAll(".th").forEach(t=>t.classList.toggle("on",t.id==="t-"+id))}
+
+/* 위 단계 · 오른쪽 플랜 */
+function drawTop(){$("#ph").innerHTML=["업체 고르기","일정 맞추기","공사","끝"].map((t,i)=>`<span class="${i<PH?"ok":i===PH?"on":""}">${i<PH?"✓ ":""}${t}</span>`).join("")}
+const S8={mokgong:0,maru:0,dobae:0};
+function drawPlan(){drawTop();const x=d=>((d-1)/(24)*100).toFixed(1);
+ $("#plan").innerHTML=`<h3>공사 플랜</h3><div class="sd">목공 → 마루 → 도배 · 재재가 들고 있는 진행표</div>
+ ${TR.map(([k,n],i)=>`<div class="tr ${i===CUR?"on":""}"><div class="tn">${n}<span class="st ${ST[k][0]}">${ST[k][1]}</span><span style="margin-left:auto;font-size:11.5px;color:var(--ink3);font-weight:400">${PICK[k].length}/3</span></div><div class="bar8">${[0,1,2,3,4,5,6,7].map(j=>`<i class="${j<S8[k]?"d":""}"></i>`).join("")}</div><div class="vs">${PICK[k].map(id=>byId(id).n).join(" · ")||"&nbsp;"}</div></div>`).join("")}
+ <div class="tl"><h4>미니 공정표 · 12월</h4>${TR.map(([k,n])=>`<div class="tlr"><span>${n}</span><div class="tlb">${TL.filter(e=>e[0]===k).map(e=>`<i class="${e[3]}" style="left:${x(e[1])}%;width:${Math.max(2,(e[2]-e[1]+1)/24*100).toFixed(1)}%"></i>`).join("")}</div></div>`).join("")}</div>`}
+function openInfo(id,tab="rv"){const v=byId(id);const k=tOf(id);const on=PICK[k].includes(id);
+ $("#dv").innerHTML=`<button class="back" id="dback">← 플랜으로</button><div class="dh"><span class="ini">${v.n[0]}</span><div><b>${v.n}</b><small>${v.r?`★ ${v.r} · 리뷰 ${v.rv} · `:"리뷰 없음 · "}끝낸 공사 ${v.d}</small></div>${on?`<span class="pk-tag">✓ ${TN(k)}에 고름</span>`:""}</div>
+ <div class="dk"><span>25평 가견적 · 부가세 포함</span><b>${v.p?won(v.p):"실측 뒤"}</b></div><div class="tabs"><span>소개</span><span class="on">리뷰 ${v.rv}</span><span>시공 사례</span><span>자주 묻는 것</span></div>
+ ${v.id==="m3"?`<div class="rv"><i>★★★★★</i><br>마감이 정말 고급스러워요.</div><div class="rv"><i>★★★★★</i><br>자재를 하나하나 같이 골라 주셨어요.</div><div class="rv"><i>★★★★☆</i><br>일정 잡기가 조금 어려웠어요.</div>`:`<div class="rv"><i>★★★★★</i><br>${v.m}</div>`}
+ <div class="dnote">보기만 해요 · 고르기는 대화의 업체 카드에서</div>`;$("#dv").classList.add("on")}
+function closeInfo(){$("#dv").classList.remove("on")}
+
+/* ── 공종 카드(한 장) ── */
+let SC=null,STEP=0;const SKIP={};
+function vcard(v,k){const on=PICK[k].includes(v.id);return `<div class="vc ${on?"on":""}" data-v="${v.id}"><span class="selb">✓</span><div class="vt"><b>${v.n}</b>${v.b[1]?`<span class="bd ${v.b[0]}">${v.b[1]}</span>`:""}</div><div class="vm">${v.r?`★ ${v.r} · 리뷰 ${v.rv} · `:""}${v.m}</div><div class="vp">${v.p?`<b>${won(v.p)}</b>`:`<b class="na">실측 뒤 금액</b>`}<button class="info" data-i="${v.id}">업체 정보</button></div></div>`}
+function stepHtml(i){const dots=[0,1,2,3].map(j=>`<i class="${j===i?"on":j<3&&SKIP[TR[j][0]]?"sk":j<3&&PICK[TR[j][0]].length?"ok":""}"></i>`).join("");
+ if(i===3){const n=TR.reduce((a,[k])=>a+PICK[k].length,0);return `<div class="ch"><span class="chip">확인</span><h4>고른 업체 모아 보기</h4><div class="dots">${dots}</div></div>
+  <table class="q"><tr><th>공정</th><th style="text-align:left">고른 업체</th><th>가견적 범위</th></tr>${TR.map(([k,n])=>{const ps=PICK[k].map(byId).filter(v=>v.p).map(v=>v.p);return `<tr><td><b>${n}</b></td><td style="text-align:left">${PICK[k].map(id=>byId(id).n).join(" · ")||"나중에"}</td><td>${ps.length?won(Math.min(...ps))+(ps.length>1?" ~ "+won(Math.max(...ps)):""):"-"}</td></tr>`}).join("")}</table>
+  <div style="display:flex;justify-content:space-between;background:#f7f7f5;border-radius:10px;padding:8px 12px;margin-top:10px;font-size:13.5px"><span>실측 희망 기간 · 공사 시작 희망 12/14 기준</span><b>12/3(목) ~ 12/10(목)</b></div>
+  <div class="nav"><span class="cnt">${n}곳에 보낼게요</span><button class="nb prev">← 이전</button><button class="nb pri" id="sendall">${n}곳에 실측 요청 보내기</button></div>`}
+ const [k,n]=TR[i];return `<div class="ch"><span class="chip">공종 ${i+1}/3</span><h4>${n} 업체 · 서대문구 4곳</h4><div class="dots">${dots}</div></div><div class="grid4">${V[k].map(v=>vcard(v,k)).join("")}</div><div class="warn" id="w3" style="display:none">공정마다 3곳까지예요. 한 곳을 빼면 담을 수 있어요.</div>
+ <div class="nav"><span class="cnt">${PICK[k].length?`${PICK[k].length}곳 골랐어요 · 3곳까지`:"카드를 눌러 고르거나, 대화로 부탁하세요"}</span><button class="nb prev" ${i===0?"disabled":""}>← 이전</button><button class="nb skp">건너뛰기</button><button class="nb pri next">${i<2?`다음 · ${TR[i+1][1]} →`:"다 골랐어요 →"}</button></div>`}
+function redrawStep(){SC.querySelector(".card").innerHTML=stepHtml(STEP);drawPlan()}
+async function goStep(i){STEP=i;CUR=i<3?i:-1;const c=SC.querySelector(".card");c.style.transition="opacity .22s,transform .22s";c.style.opacity=0;c.style.transform="translateX(-24px)";await sleep(240);c.innerHTML=stepHtml(i);c.style.transform="translateX(24px)";void c.offsetWidth;c.style.opacity=1;c.style.transform="none";drawPlan();await sleep(380)}
+async function pickV(id,how="click"){const k=tOf(id);const el=SC.querySelector(`[data-v="${id}"]`);if(how==="click"){await hover(el);await click(el.querySelector(".vt"))}
+ if(PICK[k].includes(id))PICK[k]=PICK[k].filter(x=>x!==id);else{if(PICK[k].length>=3){$("#w3").style.display="block";return false}PICK[k].push(id)}
+ el.classList.toggle("on",PICK[k].includes(id));SC.querySelector(".nav .cnt").textContent=`${PICK[k].length}곳 골랐어요 · 3곳까지`;ST[k]=["now",`${PICK[k].length}곳 고름`];S8[k]=PICK[k].length?1:0;drawPlan();await sleep(how==="click"?250:450);return true}
+async function nav(cls){await click(SC.querySelector(".nb."+cls))}
+
+/* ── 일정 카드(한 장) ── */
+let EC=null,ESTEP=0;
+const SLOTS={m1:[["a1","12/4(금) 10:00",4,10],["a2","12/7(월) 10:00",7,10]],m3:[["a3","12/8(화) 14:00",8,14],["a4","12/9(수) 10:00",9,10]],f1:[["b1","12/5(토) 14:00",5,14],["b2","12/9(수) 10:00",9,10]],f2:[["b3","12/4(금) 10:00",4,10],["b4","12/6(일) 11:00",6,11]],d1:[["c1","12/4(금) 10:00",4,10],["c2","12/5(토) 11:00",5,11]],d2:[["c3","12/21(월) 10:00",21,10]],d3:[["c4","12/4(금) 19:00",4,19],["c5","12/10(목) 19:00",10,19]]};
+const ESEL={};let NOWORK=false;const OUT=new Set();
+const slot=sid=>Object.values(SLOTS).flat().find(s=>s[0]===sid);
+function chk(vid,s){if(s[2]>14)return["bad","희망일 뒤"];if(NOWORK&&(s[2]===7||s[2]===8))return["warn","월 · 화 회사"];
+ const cl=Object.entries(ESEL).find(([v,x])=>v!==vid&&slot(x)[2]===s[2]&&Math.abs(slot(x)[3]-s[3])<2);if(cl)return["bad",`${byId(cl[0]).n.slice(0,2)}와 같은 시간`];
+ if(s[2]===6)return["warn","일요일"];return["ok","괜찮아요"]}
+const QT=[["mokgong","m1",1350000,1380000,"작은방 천장 몰딩 추가"],["maru","f1",4125550,4090000,"걸레받이 포함"],["maru","f2",3742750,4180000,"철거 · 걸레받이 따로 추가"],["dobae","d1",2870296,2840000,"작은방 천장 빼기"],["dobae","d3",2321550,2959000,"부가세 별도 2,690,000 · 천장 추가"]];
+const QSEL={};let G=null;
+function schedHtml(i){const dots=[0,1,2,3].map(j=>`<i class="${j===i?"on":j<i?"ok":""}"></i>`).join("");
+ if(i===0){const days=[3,4,5,6,7,8,9,10],W=["목","금","토","일","월","화","수","목"];const ids=Object.keys(SLOTS).filter(v=>!OUT.has(v));const n=Object.keys(ESEL).length;const bad=Object.entries(ESEL).some(([v,x])=>chk(v,slot(x))[0]==="bad");
+  return `<div class="ch"><span class="chip">일정 1/3</span><h4>실측 날짜 한 번에 맞추기</h4><div class="dots">${dots}</div></div>
+  <div class="week">${days.map((d,j)=>`<div class="wd ${NOWORK&&(d===7||d===8)?"no":""}"><span>${W[j]}</span><b>${d}</b>${Object.entries(ESEL).filter(([v,x])=>slot(x)[2]===d).map(([v,x])=>`<em>${byId(v).n.slice(0,2)} ${slot(x)[3]}시</em>`).join("")}</div>`).join("")}</div>
+  ${Object.keys(SLOTS).map(v=>`<div class="srow" style="${OUT.has(v)?"opacity:.45":""}"><div><b>${byId(v).n}</b><small>${TN(tOf(v))}</small></div><div class="sl">${OUT.has(v)?'<span style="font-size:12.5px;color:var(--ink3)">뺐어요 · 희망일 뒤만 돼요</span>':SLOTS[v].map(s=>{const[c,l]=chk(v,s);return `<button class="slt ${c} ${ESEL[v]===s[0]?"on":""}" id="s-${s[0]}"><span class="selb">✓</span>${s[1]}<small>${{ok:"✓",warn:"!",bad:"✕"}[c]} ${l}</small></button>`}).join("")}</div></div>`).join("")}
+  <div class="nav"><span class="cnt">${bad?"✕ 겹치는 날이 있어요":`고른 날 ${n}/${ids.length}`}</span><button class="nb pri" id="eact" ${n<ids.length||bad?"disabled":""}>${n}곳 날짜 수락</button></div>`}
+ if(i===1){const ok=QSEL.mokgong&&QSEL.maru&&QSEL.dobae;return `<div class="ch"><span class="chip">일정 2/3</span><h4>실측 견적 비교 · 업체 확정</h4><span class="src">부가세 포함 · 믿집 계산</span><div class="dots">${dots}</div></div>
+  <table class="q"><tr><th>업체</th><th>가견적</th><th>실측 견적</th><th>차이</th></tr>${TR.map(([k,n])=>`<tr class="std"><td colspan="4" style="text-align:left;font-size:12px;padding-top:10px">${n}</td></tr>`+QT.filter(q=>q[0]===k).map(q=>`<tr class="${QSEL[k]===q[1]?"sel":""}" id="q-${q[1]}"><td><b>${byId(q[1]).n}</b>${q[4]?`<br><small style="color:var(--ink3)">${q[4]}</small>`:""}</td><td>${won(q[2])}</td><td><b>${won(q[3])}</b></td><td>${q[3]-q[2]>0?"+":""}${(q[3]-q[2]).toLocaleString()}</td></tr>`).join("")).join("")}</table>
+  <div class="nav"><span class="cnt">${ok?"공정마다 한 곳씩 골랐어요":"줄을 눌러 공정마다 한 곳"}</span><button class="nb pri" id="eact" ${ok?"":"disabled"}>3곳 확정</button></div>`}
+ if(i===2){const x=d=>((d-12)/12*100).toFixed(1);const bar=(f,t,c)=>`<i class="${c}" style="left:${x(f)}%;width:${((t-f+1)/12*100).toFixed(1)}%"></i>`;const mr=G?[17,18,"ok"]:[16,17,"bad"];
+  return `<div class="ch"><span class="chip">일정 3/3</span><h4>공사 날짜 · 목공 → 마루 → 도배</h4><div class="dots">${dots}</div></div>
+  <div class="gx">${[12,14,16,18,20,22].map(d=>`<span style="left:${x(d)}%">${d}</span>`).join("")}</div>
+  <div class="gr"><span>목공<small>바른목공</small></span><div class="gb">${bar(14,16,"ok")}</div><em class="ok">✓ 첫 공정</em></div>
+  <div class="gr"><span>마루<small>홍제마루</small></span><div class="gb">${bar(mr[0],mr[1],mr[2])}</div><em class="${mr[2]}">${G?"✓ 목공 다음 날":"✕ 목공 끝나는 날"}</em></div>
+  <div class="gr"><span>도배<small>바로도배</small></span><div class="gb">${bar(21,22,"ok")}</div><em class="ok">✓ 마루 뒤</em></div>
+  <div class="sl" style="margin-top:8px"><span style="font-size:12.5px;color:var(--ink3);margin-right:4px">홍제마루공방이 된다고 한 날</span><button class="slt bad ${G?"":"on"}"><span class="selb">✓</span>12/16 ~ 12/17<small>✕ 목공 끝나는 날</small></button><button class="slt ok ${G?"on":""}" id="g2"><span class="selb">✓</span>12/17 ~ 12/18<small>✓ 목공 다음 날</small></button></div>
+  <div class="nav"><span class="cnt">${G?"순서 맞아요":"✕ 순서가 겹쳐요"}</span><button class="nb pri" id="eact" ${G?"":"disabled"}>공사 날짜 3곳 수락</button></div>`}
+ return `<div class="ch"><span class="chip">완료</span><h4>일정이 다 맞춰졌어요</h4><div class="dots">${dots}</div></div><table class="q"><tr><td style="text-align:left">실측</td><td style="text-align:left">12/4 바른 · 12/5 바로 · 홍제 · 12/6 새결 · 12/10 새길</td></tr><tr><td style="text-align:left">확정</td><td style="text-align:left">바른 1,380,000원 · 홍제 4,090,000원 · 바로 2,840,000원</td></tr><tr><td style="text-align:left">공사</td><td style="text-align:left">목공 12/14~16 → 마루 12/17~18 → 도배 12/21~22</td></tr></table>`}
+function redrawE(){EC.querySelector(".card").innerHTML=schedHtml(ESTEP)}
+async function goE(i){ESTEP=i;const c=EC.querySelector(".card");c.style.transition="opacity .22s,transform .22s";c.style.opacity=0;c.style.transform="translateX(-24px)";await sleep(240);c.innerHTML=schedHtml(i);c.style.transform="translateX(24px)";void c.offsetWidth;c.style.opacity=1;c.style.transform="none";await sleep(380)}
+
+/* ── 업체 채팅 화면 ── */
+let SAVED=null;
+async function openVendor(id,name,lines){await click(VT[id]);setThread(id);VT[id].innerHTML=`<span class="av">${name[0]}</span>${name}`;SAVED=[...col.children];const l=LIVE;LIVE=null;col.innerHTML="";$("#ttl").textContent=name;$("#tsub").textContent="업체 채팅 · 이 업체와만 보이는 대화";
+ for(const [who,t,extra] of lines){if(who==="v"){add(`<div class="msg ai vmsg"><div class="who"><span class="av" style="width:22px;height:22px;border-radius:50%;background:#e6f1fb;color:#0c447c;display:grid;place-items:center;font-size:11px;font-weight:800">${name[0]}</span><b>${name}</b></div><div class="tx">${t}${extra||""}</div></div>`);await sleep(1100)}else{await me(t)}}
+ return l}
+async function backJJ(l){await click($("#t-jj"));setThread("jj");col.innerHTML="";SAVED.forEach(e=>col.appendChild(e));LIVE=l;if(LIVE)col.appendChild(LIVE);$("#ttl").textContent="홍제 푸른숲 25평";$("#tsub").textContent="서대문구 홍제동 · 목공 · 마루 · 도배"}
+
+/* ── 시나리오 ── */
+async function run(){
+ drawPlan();
+ /* 시작: 멘토 피드백(11/30 · 12/1) — 홈 '인테리어 받기' · 공사 여러 개(기본 체크 없음) · 고른 공정 칸만 한 칸씩 · 용어 '!' · 손님 결과 일부 + 가입 */
+ const H=$("#home");
+ const hbar=(t)=>`<div class="hbar"><b>믿집</b><span>${t}</span></div>`;
+ cap("① 홈","버튼은 '인테리어 받기' 하나 · 'AI 채팅에 묻기' 뺌","12/1 화면 수정 · 홈");
+ H.innerHTML=hbar("처음 인테리어")+`<div class="hw"><svg viewBox="-10 0 110 100" width="76" height="69">${faceSvg()}</svg><h1>처음 인테리어,<br>재재가 순서대로 챙겨요</h1><p>공사를 고르면 표준견적서부터 업체 · 일정까지 이어서 도와드려요</p><button class="bigb" id="go">인테리어 받기</button><div class="strike">AI 채팅에 묻기 · 뺌</div></div>`;
+ await sleep(2300);await mark("H01");await click($("#go"));
+
+ cap("② 원하는 공사 · 여러 개","기본 체크 없음 · 여러 개 고르기 · 해요/안 해요 없이 고르면 바로 그 공정 칸만 물음","멘토: 공사 다중 선택 → 확인 → 공정별 입력 단계적으로");
+ H.innerHTML=hbar("인테리어 받기")+`<div class="hw left"><div class="stp">1 / 3 · 원하는 공사</div><h2>어떤 공사를 하세요?</h2><p>여러 개 골라도 돼요</p><div class="tg3">${["목공","마루","도배","욕실","타일","필름"].map((t,i)=>`<button class="tgb" id="tg${i}"><b>${t}</b><small>${["문틀 · 몰딩 · 걸레받이","강마루 · 장판","실크 · 합지","준비 중","준비 중","준비 중"][i]}</small></button>`).join("")}</div><button class="bigb" id="tok" disabled>확인</button></div>`;
+ [3,4,5].forEach(i=>$("#tg"+i).classList.add("dis"));
+ await sleep(1300);
+ for(const i of [0,1,2]){const b=$("#tg"+i);await click(b);b.classList.add("on");$("#tok").disabled=false;$("#tok").textContent=`확인 · ${$(".tg3").querySelectorAll(".on").length}개`;await sleep(150)}
+ await sleep(500);await mark("H02");await click($("#tok"));
+
+ cap("③ 한 칸씩 입력","본인인증처럼 새 칸이 위에 생기고 쓴 칸은 아래로 쌓임 · 고른 공정(목공 · 마루 · 도배) 칸만 · 용어 옆 '!'","멘토: 고른 것만 입력 · '?' 깨짐 고침");
+ const F=[["지역","opt",["서대문구","마포구","은평구"],"서대문구","서대문구에 오는 업체로 찾아요"],["아파트 이름","text",null,"홍제 푸른숲"],["넓이","opt",["18평","25평","25평"],"25평","공급 84.9㎡로 계산해요"],["공사할 때 집","opt",["살면서 공사","빈 집"],"살면서 공사"],["공사 시작 희망일","text",null,"12월 14일 (월)"],
+  [`목공 · <span class="term">걸레받이<i class="tipi">!</i></span>`,"opt",["바꿔요","그대로"],"바꿔요",null,"벽과 바닥이 만나는 곳에 대는 띠예요. 마루를 바꾸면 같이 바꾸는 경우가 많아요.","목공 · 걸레받이"],
+  [`마루 · <span class="term">강마루 · 장판<i class="tipi">!</i></span>`,"opt",["강마루","장판"],"강마루",null,"강마루는 나무 무늬 판을 붙이고, 장판은 말아 온 바닥재를 깔아요.","마루 · 바닥"],
+  [`도배 · <span class="term">실크 · 합지<i class="tipi">!</i></span>`,"opt",["실크","합지"],"실크",null,"실크는 닦기 쉽고 오래가요. 합지는 종이라 싸고 빨리 붙여요.","도배 · 벽지"]];
+ const done=[];
+ for(const [i,f] of F.entries()){const [q,t,opts,val,note,tip,dn]=f;
+  H.innerHTML=hbar("인테리어 받기")+`<div class="hw left"><div class="stp">2 / 3 · 우리 집 · ${i+1}/${F.length}</div><div class="fq"><div class="ql">${q}</div>${tip?`<div class="tipbox" id="tipb" style="display:none">${tip}</div>`:""}${t==="text"?`<div class="fin" id="fin"></div>`:`<div class="opts">${opts.map((o,j)=>`<button class="opt" id="op${j}">${o}</button>`).join("")}</div>`}${note?`<div class="fnote">${note}</div>`:""}</div><div class="dl">${done.slice().reverse().map(d=>`<div class="fd"><span>${d[0]}</span><b>${d[1]}</b></div>`).join("")}</div></div>`;
+  await sleep(i===0?900:450);
+  if(tip){await click($(".tipi"));$("#tipb").style.display="block";await sleep(1200);if(i===5)await mark("H03")}
+  if(t==="text"){const fi=$("#fin");await move(fi);for(const ch of val){fi.textContent+=ch;await sleep(55)}await sleep(300)}
+  else{const j=opts.indexOf(val);await click($("#op"+j));$("#op"+j).classList.add("on");await sleep(300)}
+  done.push([dn||q,val]);}
+ H.innerHTML=hbar("인테리어 받기")+`<div class="hw left"><div class="stp">2 / 3 · 다 적었어요</div><div class="dl">${done.slice().reverse().map(d=>`<div class="fd"><span>${d[0]}</span><b>${d[1]}</b></div>`).join("")}</div><button class="bigb" id="calc">표준견적서 받기</button></div>`;
+ await sleep(900);await click($("#calc"));
+
+ cap("④ 손님 결과 · 가입","공정 합계만 보이고 줄별 내역은 가입 뒤 · '가입하고 재재와 이어 하기' 하나로 · 예시 질문 칩 뺌","비로그인 표준견적서 화면");
+ H.innerHTML=hbar("인테리어 받기")+`<div class="hw left"><div class="stp">3 / 3 · 표준견적서</div><div class="gj">${face(26)}<span>표준견적서를 계산했어요. 공정별 금액은 아래에 있어요.</span></div>
+ <table class="q gq"><tr><th style="text-align:left">홍제 푸른숲 25평 · 부가세 포함</th><th>금액</th></tr><tr><td>목공 · 문틀 · 걸레받이</td><td><b>1,350,000원</b></td></tr><tr><td>마루 · 강마루</td><td style="color:var(--ink3)">실측 후</td></tr><tr><td>도배 · 실크</td><td><b>2,591,919원</b></td></tr><tr class="bl"><td>도배 · 거실 천장</td><td>350,000원</td></tr><tr class="bl"><td>목공 · 걸레받이 70m</td><td>260,000원</td></tr><tr class="lk"><td colspan="2">줄별 내역 18개 · 가입하면 전체를 볼 수 있어요</td></tr></table>
+ <p style="text-align:center;margin:14px 0 0">가입하면 서대문구 업체 가견적을 받아 볼 수 있어요</p><button class="bigb" id="join">가입하고 재재와 이어 하기</button><div class="strike">업체 보기 · 예시 질문 칩 · 뺌</div></div>`;
+ await sleep(2600);await mark("H04");await click($("#join"));
+ await skip("가입 · 로그인","카카오로 가입했어요 · 적은 정보는 그대로 이어져요");
+ H.classList.add("hide");$("#ttl").textContent="홍제 푸른숲 25평";$("#tsub").textContent="서대문구 홍제동 · 목공 · 마루 · 도배";
+
+ cap("⑤ 재재 첫 말","패널은 닫힌 채 · 탭 없이 대화 하나 · 공사 순서부터","첫 진입 공사 순서 안내");
+ await ai(`홍제 푸른숲 25평 정보로 시작할게요. 공사 순서는 <b>목공 → 마루 → 도배</b>예요.`,{time:"12월 1일 오후 2:10",card:`<div class="two"><div class="card"><div class="ch"><h4>표준견적서</h4><span class="src">믿집 계산</span></div><div class="kpi"><span>목공 · 도배(실크) · 부가세 포함</span><b>3,941,919원</b><small>마루는 실측 후 확정</small></div><ul class="lines"><li><span>도배</span><b>2,591,919원</b></li><li><span>목공</span><b>1,350,000원</b></li></ul></div><div class="card"><div class="ch"><h4>공사 순서</h4><span class="src">믿집 계산</span></div><ul class="lines"><li><span>1 목공 · 3일</span><b>먼지 나는 일 먼저</b></li><li><span>2 마루 · 2일</span><b>바닥 깔기</b></li><li><span>3 도배 · 2일</span><b>마무리</b></li></ul></div></div>`});
+ PH=0;drawPlan();await sleep(1200);await mark("F01");
+
+ cap("⑥ 업체 고르기 · 한 장짜리 카드","서대문구 4곳씩 · 카드를 눌러도 되고, 대화로 부탁하면 재재가 대신 골라 둠","업체 고르기 B안 · 자동화");
+ sug(["목공 가격 비교해 줘","리뷰 좋은 순으로 보여 줘","기다리는 동안 뭐 해?"]);
+ await ai(`공정별로 업체를 먼저 다 골라 두고, 날짜는 마지막에 한 번에 맞출게요. 목공부터 볼까요?`);
+ SC=add(`<div class="msg ai"><div class="card"></div></div>`);LIVE=SC;STEP=0;CUR=0;SC.querySelector(".card").innerHTML=stepHtml(0);drawPlan();
+ await sleep(1100);
+ await pickSug(0);
+ await ai(`25평 목공 가견적이에요(부가세 포함 · 표준견적서 1,350,000원).<ul><li><b>한값목공</b> 1,215,000원 · 제일 싸지만 답이 18~30시간</li><li><b>새솜목공</b> 1,282,500원 · 새 업체, 후기 6개</li><li><b>바른목공</b> 1,350,000원 · 표준과 같고 답 1시간 안</li><li><b>품격목공</b> 1,755,000원 · 평점 4.89, 일정 빠듯</li></ul>`,{think:800});
+ await click(SC.querySelector('[data-i="m3"]'));openInfo("m3");await sleep(1600);await mark("F02");
+ await me("바른이랑 품격으로 골라 줘");
+ await tool("목공 카드에서 2곳 고르는 중",700);await pickV("m1","auto");await pickV("m3","auto");
+ await ai(`<b>바른목공 · 품격목공</b>를 골라 뒀어요. 아직 업체에 보낸 건 아니에요.`,{think:500});
+ await click($("#dback"));closeInfo();
+ await nav("next");await goStep(1);
+
+ cap("⑦ 마루 · 도배도 대화로","\"빠른 데 2곳\" · \"싼 데 3곳\" → 재재가 조건대로 고름 · 4번째는 3곳 한도 안내","주고받기 · 3곳 한도");
+ await me("마루는 빨리 되는 데 위주로 2곳");
+ await tool("마루 4곳 중 답 빠른 순으로 고르는 중",800);await pickV("f1","auto");await pickV("f2","auto");
+ await ai(`<b>홍제마루공방</b>(답 1시간 안) · <b>새결마루</b>(답 2~4시간)를 골랐어요. 북가좌바닥은 답이 8~16시간 걸려서 뺐어요.`,{think:500});
+ await nav("next");await goStep(2);
+ await me("도배는 싼 데 위주로 3곳 골라 줘");
+ await tool("도배 4곳 가견적 낮은 순 3곳 고르는 중",800);await pickV("d1","auto");await pickV("d2","auto");await pickV("d3","auto");
+ await ai(`<b>알뜰도배 2,215,829원 · 새길도배 2,321,550원 · 바로도배 2,870,296원</b>을 골랐어요.`,{think:500});
+ await me("비단벽지도 넣어 줘");
+ await pickV("d4","auto");
+ await ai(`도배는 <b>3곳까지</b>예요. 하나를 빼야 넣을 수 있어요. 알뜰도배는 답이 8~14시간 걸리고 실측이 늦을 수 있어요.`,{think:600,card:`<div class="acts"><button class="ab" id="sw">알뜰 빼고 비단 넣기</button><button class="ab" id="keep">그대로 둘게</button></div>`});
+ await click($("#keep"));$("#w3").style.display="none";
+ await nav("next");await goStep(3);await mark("F03");
+
+ cap("⑧ 보내기는 사람이 한 번","\"보내 줘\"라고 해도 재재는 버튼까지만 · 보내기 · 수락 · 확정은 직접 누름(규칙)","AI는 DB에 안 씀 · 사람 승인");
+ await me("이대로 보내 줘");
+ await ai(`보낼 준비가 됐어요. 업체에 연락이 가는 일이라 <b>보내기는 직접 눌러 주세요</b>. 한 번만 누르면 7곳에 같이 가요.`,{think:600});
+ await click($("#sendall"));SC.querySelector(".card").classList.add("done");LIVE=null;
+ for(const [k] of TR){ST[k]=["wait","답 기다림"];S8[k]=2}PH=1;CUR=-1;drawPlan();
+ sys("목공 2곳 · 마루 2곳 · 도배 3곳에 실측 요청을 보냈어요");
+ for(const id of ["m1","f1","d1"])vthread(id,byId(id).n,false);
+ await ai(`보냈어요. <b>12/2(수) 오후 2시 12분</b>까지 답이 와요. 업체와 따로 할 이야기는 왼쪽 <b>업체 채팅</b>에서 하면 돼요.`,{think:500});
+ await sleep(800);
+
+ await skip("다음 날","업체 답이 모였어요");
+ cap("⑨ 업체 채팅은 따로","업체마다 독립된 대화 · 재재 대화와 섞이지 않음","AI 비서 채팅과 업체 채팅 나누기");
+ day("12월 2일 (수)");
+ vthread("m1","바른목공",true);
+ const l1=await openVendor("m1","바른목공",[["v","안녕하세요, 바른목공이에요. 실측 때 주차가 될까요? 자재 샘플을 들고 가요."],["u","지하 2층 방문 주차 쓰시면 돼요. 803호예요"],["v","네, 그날 뵐게요. 문틀은 6개 맞죠?"],["u","네 맞아요"]]);
+ await sleep(600);await backJJ(l1);
+
+ cap("⑩ 실측 날짜 · 대화로 맞추기","\"월화 회사\" 기억 · \"겹치지 않게 골라 줘\" → 재재가 칩을 고름 · 수락은 사람이","AI는 충돌 체크 · 자동 조율은 제안까지");
+ sys("업체 6곳이 실측 날짜를 보냈어요 · 품격은 아직");
+ await ai(`실측 날짜를 한 번에 맞출게요. 업체가 된다고 한 날이에요.`,{think:600});
+ EC=add(`<div class="msg ai"><div class="card"></div></div>`);LIVE=EC;ESTEP=0;delete SLOTS.m3;EC.querySelector(".card").innerHTML=schedHtml(0);await sleep(1000);
+ await me("월화는 회사라 안 돼. 겹치지 않게 골라 줘");
+ NOWORK=true;OUT.add("d2");redrawE();
+ await tool("날짜 점검하며 겹치지 않게 고르는 중 · 같은 시간 · 휴일 · 희망일",1100);
+ for(const [v,s] of [["m1","a1"],["f1","b1"],["f2","b4"],["d1","c2"],["d3","c5"]]){ESEL[v]=s;redrawE();await sleep(260)}
+ await ai(`겹치지 않게 골랐어요.<ul><li>12/4(금) 오전 · 바른</li><li>12/5(토) 오전 바로 · 오후 홍제</li><li>12/6(일) 오전 · 새결 <b>(일요일이라 확인 필요)</b></li><li>12/10(목) 저녁 · 새길</li></ul>새결마루 12/4 10시는 바른목공과 같은 시간이라 피했어요. 알뜰도배는 12/21만 돼서 희망일보다 늦어 뺐어요.`,{think:500});
+ await mark("F04");
+ await me("좋아 수락할게");
+ await click($("#eact"));
+ sys("실측 날짜 5곳을 수락했어요");for(const [k] of TR){ST[k]=["now","실측 예정"];S8[k]=3}TL.push(["mokgong",4,4,"v"],["maru",5,6,"v"],["dobae",5,10,"v"]);drawPlan();
+ await goE(1);
+
+ await skip("12월 11일 (금)","실측이 끝나고 견적서가 왔어요");
+ cap("⑪ 견적 비교 · \"제일 싼 데로\"","재재가 공정마다 고르고 이유를 말함 · 확정은 사람 · 업체 채팅에 견적서 파일","실측 완료 = 견적서 도착");
+ day("12월 11일 (금)");
+ vthread("d1","바로도배",true);
+ const l2=await openVendor("d1","바로도배",[["v","실측 견적서 보내 드려요. 작은방 천장은 상태가 좋아서 빼고 계산했어요.",`<div class="doc"><span class="fi">XLSX</span><div><b>바로도배_실측견적서.xlsx</b><small>2,840,000원 · 부가세 포함 · 공사 2일 · 12/22까지 유효</small></div></div>`],["u","천장 빼도 괜찮을까요?"],["v","네, 얼룩이 없어서 그대로 두셔도 돼요. 원하시면 넣어 드려요."]]);
+ await sleep(500);await mark("V01");await backJJ(l2);
+ ESTEP=1;redrawE();for(const [k] of TR){ST[k]=["now","견적 도착"];S8[k]=4}drawPlan();
+ await me("공정마다 제일 싼 데로 확정해 줘");
+ await tool("실측 견적 낮은 순으로 고르는 중",700);
+ for(const [k,id] of [["mokgong","m1"],["maru","f1"],["dobae","d1"]]){QSEL[k]=id;redrawE();await sleep(300)}
+ await ai(`<b>바른 1,380,000원 · 홍제 4,090,000원 · 바로 2,840,000원</b>을 골랐어요. 합계 8,310,000원이에요(믿집 계산). 확정하면 나머지 요청은 정중히 닫혀요.`,{think:500});
+ await mark("F05");
+ await click($("#eact"));
+ sys("목공 바른목공 · 마루 홍제마루공방 · 도배 바로도배로 확정했어요");
+ for(const [k,id] of [["mokgong","m1"],["maru","f1"],["dobae","d1"]]){PICK[k]=[id];ST[k]=["pk","확정"];S8[k]=5}drawPlan();
+ await goE(2);
+
+ cap("⑫ 공사 날짜 · 순서 점검","마루가 목공 끝나는 날과 겹침 → \"순서 맞게 해 줘\" → 재재가 다른 날 칩을 고름 · 수락은 사람","공정 순서 목공 → 마루 → 도배");
+ await ai(`공사 날짜가 왔어요. 마루 12/16이 <b>목공 끝나는 날</b>과 겹쳐요.`,{think:600});
+ await me("순서 맞게 해 줘");
+ await tool("홍제마루공방이 된다고 한 날 중 목공 뒤로 고르는 중",700);G="g2";redrawE();await mark("F07");
+ await ai(`마루를 <b>12/17 ~ 18</b>로 바꿨어요. 목공 → 마루 → 도배 순서가 맞아요.`,{think:500});
+ await click($("#eact"));
+ for(const [k,a,b] of [["mokgong",14,16],["maru",17,18],["dobae",21,22]]){TL.push([k,a,b,"w"]);ST[k]=["pk",`공사 ${a}~${b}`];S8[k]=6}PH=2;drawPlan();
+ await goE(3);LIVE=null;
+ await ai(`일정이 다 맞춰졌어요. 공사 전 할 일(관리사무소 신고 · 이웃 안내)도 챙겨 드릴까요?`,{card:`<div class="acts"><button class="ab">공사 전 할 일 보기</button><button class="ab">캘린더에 넣기</button></div>`});
+ await sleep(1200);
+
+ await skip("12월 22일 (화)","공사가 모두 끝났어요");
+ cap("⑬ 최종견적서로 끝","공정마다 최종견적서 · 변경 금액 · 합계와 예산 · 엑셀 양식과 같은 숫자","공사 완료 = 최종견적서");
+ day("12월 22일 (화)");
+ vthread("f1","홍제마루공방",true);
+ const l3=await openVendor("f1","홍제마루공방",[["v","공사 끝났어요. 걸레받이는 목공에서 같이 해서 40,000원 빼고 최종견적서 올렸어요.",`<div class="doc"><span class="fi pdf">PDF</span><div><b>홍제마루공방_최종견적서.pdf</b><small>최종 4,050,000원 · 부가세 포함 · 12/18 끝</small></div></div><div class="photo">시공 사진</div>`],["u","깔끔하네요 감사합니다!"]]);
+ await sleep(500);await backJJ(l3);
+ for(const [k] of TR){ST[k]=["ok","끝"];S8[k]=8}PH=3;drawPlan();
+ await ai(`<b>공사가 모두 끝났어요.</b> 최종견적서 3개가 왔어요.`,{card:`<div class="card"><div class="ch"><h4>최종견적서</h4><span class="src">부가세 포함 · 믿집 계산</span></div><table class="q"><tr><th>공정 · 업체</th><th>실측 견적</th><th>변경</th><th>최종</th></tr><tr><td>목공 · 바른목공</td><td>1,380,000</td><td>0</td><td><b>1,380,000</b></td></tr><tr><td>마루 · 홍제마루공방</td><td>4,090,000</td><td>−40,000</td><td><b>4,050,000</b></td></tr><tr><td>도배 · 바로도배</td><td>2,840,000</td><td>0</td><td><b>2,840,000</b></td></tr><tr><td><b>합계</b></td><td>8,310,000</td><td>−40,000</td><td><b>8,270,000원</b></td></tr></table><div style="font-size:13.5px;margin-top:8px">목공 · 도배 4,220,000원 · 예산 4,500,000원보다 <b>280,000원 남아요</b></div><div class="acts"><button class="ab pri">리뷰 쓰기</button><button class="ab">최종견적서 모아 받기</button></div></div>`});
+ await mark("F06");
+ await sleep(2400);
+ cap("끝","대화 하나로 처음부터 끝까지 · 재재는 고르기 · 초안 · 점검까지, 보내기 · 수락 · 확정은 사람 · 업체 채팅은 따로","");
+ cur.style.left="1400px";cur.style.top="20px";
+ await sleep(3500);document.body.dataset.done="1";
+}
+setTimeout(run,700);
+</script>
+</body>
+</html>

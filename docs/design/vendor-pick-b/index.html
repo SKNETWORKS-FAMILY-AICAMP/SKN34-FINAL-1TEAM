@@ -109,7 +109,7 @@ button{font:inherit;cursor:pointer}
 .tr.on{border-color:var(--b600);box-shadow:0 0 0 3px var(--b50)}
 .tr .tn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
 .st{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--g100);color:var(--g600)}
-.st.cur{background:var(--b50);color:var(--b700)}.st.pk{background:var(--b600);color:#fff}.st.later{background:var(--g100);color:var(--g600);border:1px dashed var(--g400)}.st.sent{background:var(--waw);color:var(--wa)}
+.st.now{background:var(--b50);color:var(--b700)}.st.pk{background:var(--b600);color:#fff}.st.later{background:var(--g100);color:var(--g600);border:1px dashed var(--g400)}.st.sent{background:var(--waw);color:var(--wa)}
 .tr .cnt3{margin-left:auto;font-size:12px;color:var(--g500);font-weight:400}
 .slot3{display:flex;gap:4px;margin:8px 0 6px}.slot3 i{flex:1;height:6px;border-radius:3px;background:var(--g200);transition:background .3s}.slot3 i.f{background:var(--b600)}
 .tr .vs{font-size:13px;color:var(--g700);min-height:18px}
@@ -206,7 +206,7 @@ body.m .info{height:32px;font-size:12px}
 <body>
 <div class="top"><div class="wrap">
   <div class="logo">믿집</div>
-  <div class="ptitle">래미안대치 32평 <small>강남구 대치동 · 목공 · 도배 · 마루</small></div>
+  <div class="ptitle">홍제 푸른숲 25평 <small>서대문구 홍제동 · 목공 · 도배 · 마루</small></div>
   <div class="phase" id="phase"></div>
 </div></div>
 
@@ -233,48 +233,28 @@ const K="#3B2F25";
 function face(m="smile"){const mm=m==="open"?`<path d="M41 64 Q46 72 51 64 Z" fill="${K}" stroke="${K}" stroke-width="2"/>`:m==="flat"?`<path d="M41 66 L51 66" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round"/>`:`<path d="M40 64 Q46 70 52 64" fill="none" stroke="${K}" stroke-width="2.5" stroke-linecap="round"/>`;
 return `<svg viewBox="-10 0 110 100" width="40" height="36" aria-hidden="true"><rect x="29" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="58" y="82" width="10" height="10" fill="#5F5A57" stroke="${K}" stroke-width="2.5"/><rect x="22" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="54" y="89" width="21" height="9" rx="4.5" fill="#4A4543" stroke="${K}" stroke-width="2.5"/><rect x="18" y="27" width="68" height="59" rx="19" fill="#5F5A57" stroke="${K}" stroke-width="3"/><rect x="62" y="19" width="17" height="9" rx="3" fill="#4A4543" stroke="${K}" stroke-width="2.5" transform="rotate(14 70 23)"/><rect x="14" y="26" width="61" height="53" rx="19" fill="#F6B830" stroke="${K}" stroke-width="3"/><path d="M30 31 Q56 27 66 42 Q71 55 67 70" fill="none" stroke="#C98A12" stroke-width="1.6" stroke-linecap="round"/><g transform="rotate(-12 34 22)"><path d="M13 27 A22 20 0 0 1 57 27 Z" fill="#FBF1DD" stroke="${K}" stroke-width="3"/><rect x="7" y="25" width="56" height="7" rx="3.5" fill="#FBF1DD" stroke="${K}" stroke-width="3"/></g><ellipse cx="36" cy="54" rx="2.7" ry="3.8" fill="${K}"/><ellipse cx="56" cy="54" rx="2.7" ry="3.8" fill="${K}"/>${mm}<circle cx="15" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/><circle cx="74" cy="68" r="6" fill="#F6B830" stroke="${K}" stroke-width="2.5"/></svg>`}
 
-/* ── 데이터: 강남구 시드 업체(backend/app/demo_assets/mock_vendors.json) · 32평 = 공급 105.8㎡ 가견적 ── */
+/* ── 데이터: 서대문구 시드 업체(#280 · backend/app/demo_assets/mock_vendors.json) · 25평 = 공급 84.9㎡ 가견적 ── */
 const TR=[{k:"mokgong",n:"목공"},{k:"maru",n:"마루"},{k:"dobae",n:"도배"}];
 const V={
  mokgong:[
-  {id:"m1",n:"한마당인테리어",r:4.6,rv:131,done:180,p:"1,805,000원",badge:["fast","바로 실측"],why:["답이 빨라요 · 보통 1~3시간","목공 · 도배 팀이 같이 다녀요"],
-   since:2007,fee:"없음",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"1~3시간",intro:"목공 · 도배 팀이 함께 다녀요. 큰 평수도 빨리 끝내요.",
-   reviews:["큰 평수인데도 금방 끝났어요.","목공 팀과 도배 팀이 손발이 잘 맞아요."],pf:["잠실 42평 전체","대치동 34평 문 교체","분당 32평 몰딩","고덕 25평 합지"],
-   faq:[["진행","실측 다음 날 견적서를 드리고, 확정하면 목공 · 도배 날을 같이 잡아요."],["기간","42평 전체 기준 목공 2일 · 도배 2일이에요."]]},
-  {id:"m2",n:"곧은선목공",r:null,rv:0,done:0,p:null,badge:["none","단가 확인 전"],why:["몰딩 · 아트월 전문","실측비 3만 원 · 계약하면 돌려줘요"],
-   since:2023,fee:"30,000원 (계약하면 돌려줘요)",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"고급 몰딩 · 아트월 목공을 해요. 단가표는 준비 중이에요.",
-   reviews:[],pf:["반포 45평 아트월"],faq:[["가격","실측한 길이(m) · 개수와 고르신 자재로 계산해요."]]},
-  {id:"m3",n:"품격인테리어",r:4.9,rv:52,done:61,p:"2,470,000원",badge:["full","일정 꽉 참"],why:["평점 4.9 · 고급 자재","하자 2년 다시 해 줘요"],
-   since:2006,fee:"50,000원 (계약하면 돌려줘요)",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"고급 자재로 목공 · 도배를 함께 해요. 일정은 한 달 전에 잡아 주세요.",
-   reviews:["마감이 정말 고급스러워요.","자재를 하나하나 같이 골라 주셨어요."],pf:["압구정 48평 전체","반포 34평 아트월 + 실크","서초 42평 문 교체","도곡 32평 안방"],
-   faq:[["진행","현장 실측 뒤 자재 샘플을 들고 한 번 더 찾아가 같이 골라요."],["하자","2년 안에 하자는 다시 해 드려요."]]}],
+  {id: "m1", n: "바른목공", r: 4.15, rv: 33, done: 38, p: "1,350,000원", badge: ["fast", "바로 확정"], why: ["답이 빨라요 · 1시간 안", "카톡 08~22시"], since: 2020, fee: "없음", lic: "—", ins: "영업배상책임보험 가입", reply: "1시간 안", intro: "카톡 답은 1시간 안에 드려요. 어디까지 손볼지 사진으로 같이 정해요.", reviews: ["만족해요. 자재가 하루 늦게 와서 일정이 조금 밀렸어요.", "몰딩 이음새가 하나도 안 보여요."], pf: ["북가좌동 25평 무몰딩", "연희동 25평 걸레받이"], faq: [["진행", "몰딩 · 걸레받이 · 문 사진을 카톡으로 보내 주시면 바로 범위를 같이 정해요. 목공은 도배 전에 끝내요."], ["가격", "실측한 길이(m)와 고르신 자재로 계산해요. 견적서 줄마다 설명을 붙여 드려요."]]},
+  {id: "m2", n: "새솜목공", r: 4.83, rv: 6, done: 7, p: "1,282,500원", badge: ["none", "새 업체"], why: ["올해 문 연 새 업체 · 후기 6개", "평점 4.83 · 가격 적당"], since: 2026, fee: "없음", lic: "—", ins: "영업배상책임보험 가입", reply: "2~4시간", intro: "올해 새로 연 목공 업체예요. 후기는 아직 적지만 몰딩 · 문 · 천장을 꼼꼼히 해 드려요.", reviews: ["몰딩 이음새가 하나도 안 보여요.", "만족해요. 자재가 하루 늦게 와서 일정이 조금 밀렸어요."], pf: ["연희동 25평 몰딩 · 걸레받이"], faq: [["진행", "천장 높이를 레이저로 재고 평탄화 범위를 정해요."], ["가격", "실측한 길이(m) · 개수와 고르신 자재로 계산해요."]]},
+  {id: "m3", n: "품격목공", r: 4.89, rv: 45, done: 50, p: "1,755,000원", badge: ["full", "일정 빠듯"], why: ["평점 4.89 · 면허 · 보험", "실측비 5만 원 · 공사하면 돌려줘요"], since: 2006, fee: "50,000원 (공사하면 돌려줘요)", lic: "실내건축공사업 등록", ins: "영업배상책임보험 가입", reply: "5~10시간", intro: "고급 자재로 몰딩 · 문 · 천장을 해요. 마감 높이 1mm까지 맞춰요.", reviews: ["몰딩 이음새가 하나도 안 보여요.", "만족해요. 자재가 하루 늦게 와서 일정이 조금 밀렸어요."], pf: ["홍제동 48평 문 교체", "연희동 34평 무몰딩"], faq: [["진행", "현장 실측 뒤 자재 샘플을 들고 한 번 더 찾아가 같이 골라요. 목공은 도배 전에 끝내요."], ["가격", "실측한 길이(m) · 개수와 고르신 자재 등급으로 계산해요. 등급마다 견적을 나눠 드려요."]]}],
  dobae:[
-  {id:"d1",n:"포근벽지",r:4.7,rv:30,done:38,p:"3,227,290원",badge:["fast","바로 실측"],why:["반려동물 집 경험이 많아요","긁힘에 강한 벽지를 권해요"],
-   since:2016,fee:"20,000원",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"2~4시간",intro:"고양이 · 강아지 있는 집을 많이 했어요. 긁힘에 강한 벽지를 권해 드려요.",
-   reviews:["고양이가 있어서 걱정했는데 방 하나씩 나눠서 해 주셨어요.","강아지가 긁어도 자국이 잘 안 남아요."],pf:["가락동 32평 고양이 방","대치동 34평 거실","반포동 25평 안방","문정동 24평 거실 합지"],
-   faq:[["기간","빈 집 2일, 반려동물과 사는 집은 방마다 나눠 3일이에요."]]},
-  {id:"d2",n:"새집도배",r:4.8,rv:86,done:120,p:"3,306,820원",badge:["full","일정 꽉 참"],why:["새 아파트 입주 도배 경험","끝낸 공사 120건"],
-   since:2012,fee:"없음",lic:"실내건축공사업 등록",ins:"영업배상책임보험 가입",reply:"2~5시간",intro:"송파 · 강남 새 아파트 입주 도배를 많이 해요. 일정은 미리 잡아 주세요.",
-   reviews:["인기 많은 이유가 있어요.","입주 날짜에 딱 맞춰 끝내 주셨어요."],pf:["헬리오시티 34평","개포 32평 입주","위례 25평"],
-   faq:[["진행","일정이 차 있어 실측은 2~3주 뒤에 잡힐 때가 많아요. 입주 날을 먼저 알려 주세요."]]},
-  {id:"d3",n:"달빛도배",r:4.5,rv:37,done:52,p:"3,423,420원",badge:null,why:["평일 저녁 · 주말 실측","실측비 없음"],
-   since:2017,fee:"없음",lic:"—",ins:"영업배상책임보험 가입",reply:"4~8시간",intro:"평일 저녁 · 주말 실측도 돼요. 퇴근 뒤에 연락 주세요.",
-   reviews:["퇴근하고 저녁에 실측해 주셔서 편했어요.","주말에 공사해 주셔서 휴가를 안 써도 됐어요."],pf:["신림동 24평","사당동 32평 안방","서초동 33평 거실"],
-   faq:[["하자","1년 안에 들뜸 · 이음매 벌어짐은 다시 해 드려요."]]}],
+  {id: "d1", n: "바로도배", r: 4.23, rv: 39, done: 45, p: "2,870,296원", badge: ["fast", "바로 확정"], why: ["답이 빨라요 · 1시간 안", "카톡 08~22시"], since: 2021, fee: "없음", lic: "—", ins: "영업배상책임보험 가입", reply: "1시간 안", intro: "문의 주시면 1시간 안에 답해요. 실측부터 공사 끝날 때까지 사진으로 진행 상황을 보내 드려요.", reviews: ["전체적으로 만족해요. 첫날 조금 늦게 오셨지만 미리 연락 주셨어요.", "약속한 날에 정확히 끝내 주셨어요."], pf: ["북가좌동 25평 거실", "연희동 25평 안방"], faq: [["진행", "카톡으로 집 사진을 보내 주시면 바로 대략적인 범위를 말씀드려요. 실측 날도 카톡으로 편하게 잡아요."], ["가격", "실측한 면적과 고르신 벽지로 계산해요. 견적서 항목마다 왜 들어가는지 설명해 드려요."]]},
+  {id: "d2", n: "알뜰도배", r: 3.36, rv: 44, done: 58, p: "2,215,829원", badge: ["full", "답 느림"], why: ["가격이 제일 싸요 · 간이과세", "답 8~14시간 · 평점 3.36"], since: 2018, fee: "없음", lic: "—", ins: "—", reply: "8~14시간", intro: "합리적인 값으로 해 드려요.", reviews: ["보통이에요. 이음매가 조금 보이는 곳이 있어요.", "이음매가 벌어져서 다시 불렀어요. 고쳐 주시긴 했어요."], pf: ["북가좌동 24평 합지"], faq: [["진행", "전화로 날을 잡아요."], ["가격", "실측한 면적과 고르신 벽지로 계산해요. 자재비와 인건비를 나눠 견적서에 적어 드려요."]]},
+  {id: "d3", n: "새길도배", r: 4.71, rv: 7, done: 8, p: "2,321,550원", badge: null, why: ["올해 문 연 새 업체 · 후기 7개", "평점 4.71 · 가격 적당"], since: 2026, fee: "없음", lic: "—", ins: "영업배상책임보험 가입", reply: "2~4시간", intro: "올해 새로 연 도배 업체예요. 후기는 아직 적지만 첫 고객님들께 더 꼼꼼히 해 드려요.", reviews: ["약속한 날에 정확히 끝내 주셨어요.", "전체적으로 만족해요. 첫날 조금 늦게 오셨지만 미리 연락 주셨어요."], pf: ["홍제동 24평 거실", "북가좌동 25평 안방"], faq: [["진행", "카카오톡으로 사진을 보내 주시면 실측 전에 대략 상태를 먼저 봐 드려요."], ["가격", "실측한 면적과 고르신 벽지로 계산해요. 자재비와 인건비를 나눠 견적서에 적어 드려요."]]}],
  maru:[
-  {id:"f1",n:"개포바닥",r:4.4,rv:31,done:33,p:"4,430,800원",badge:["fast","바로 실측"],why:["이사 날짜가 급한 집도 맞춰요","데코타일 · 강마루"],
-   since:2015,fee:"없음",lic:"—",ins:"—",reply:"2~5시간",intro:"데코타일 · 강마루를 빠르게 깔아요.",reviews:[],pf:[],faq:[]},
-  {id:"f2",n:"도곡마루공방",r:4.5,rv:48,done:52,p:"5,176,600원",badge:null,why:["철거부터 걸레받이까지 한 번에","강마루 · 데코타일"],
-   since:2013,fee:"없음",lic:"—",ins:"—",reply:"3~7시간",intro:"기존 바닥 철거부터 걸레받이까지 한 번에 맡아요.",reviews:[],pf:[],faq:[]},
-  {id:"f3",n:"대치플로어",r:4.7,rv:67,done:71,p:"5,604,500원",badge:null,why:["수입 · 국산 강마루","헤링본 무늬 상담"],
-   since:2010,fee:"30,000원",lic:"—",ins:"—",reply:"1~3시간",intro:"수입 · 국산 강마루를 다뤄요.",reviews:[],pf:[],faq:[]}]};
+  {id: "f1", n: "홍제마루공방", r: 4.19, rv: 37, done: 45, p: "4,125,550원", badge: ["fast", "바로 확정"], why: ["답이 빨라요 · 1시간 안", "강마루 · 데코타일"], since: 2011, fee: "없음", lic: "—", ins: "영업배상책임보험 가입", reply: "1시간 안", intro: "카톡 답은 1시간 안에 드려요. 마루 샘플 사진을 먼저 보내 드리고 같이 골라요.", reviews: ["만족해요. 자재가 하루 늦게 와서 일정이 조금 밀렸어요.", "바닥이 들뜬 곳 없이 평평해요."], pf: ["홍제동 25평 강마루", "북가좌동 24평 데코타일"], faq: [["진행", "바닥 사진을 카톡으로 보내 주시면 철거가 필요한지 먼저 말씀드려요. 깔고 나면 사진으로 보여 드려요."], ["가격", "실측 면적과 고르신 바닥재로 계산해요. 철거 · 폐기물은 실측 때 같이 말씀드려요."]]},
+  {id: "f2", n: "새결마루", r: 4.86, rv: 7, done: 8, p: "3,742,750원", badge: null, why: ["올해 문 연 새 업체 · 후기 7개", "평점 4.86 · 가격 적당"], since: 2026, fee: "없음", lic: "실내건축공사업 등록", ins: "영업배상책임보험 가입", reply: "2~4시간", intro: "올해 새로 연 마루 업체예요. 후기는 아직 적지만 문턱 · 걸레받이 높이까지 같이 봐 드려요.", reviews: ["바닥이 들뜬 곳 없이 평평해요.", "만족해요. 자재가 하루 늦게 와서 일정이 조금 밀렸어요."], pf: ["홍제동 25평 강마루"], faq: [["진행", "실측 때 바닥 수평과 들뜬 곳을 먼저 보고, 샘플을 보여 드려요. 도배가 끝난 뒤 깔아요."], ["가격", "실측한 면적(㎡)과 고르신 바닥재로 계산해요. 깔기와 자재를 나눠 적어 드려요."]]},
+  {id: "f3", n: "연희플로어", r: 4.88, rv: 65, done: 71, p: "4,463,250원", badge: null, why: ["평점 4.88 · 면허 · 보험", "실측비 3만 원"], since: 2006, fee: "30,000원 (공사하면 돌려줘요)", lic: "실내건축공사업 등록", ins: "영업배상책임보험 가입", reply: "5~10시간", intro: "수입 · 국산 강마루를 다뤄요. 값은 높지만 수평 보수부터 마감까지 확실히 해요.", reviews: ["바닥이 들뜬 곳 없이 평평해요.", "만족해요. 자재가 하루 늦게 와서 일정이 조금 밀렸어요."], pf: ["연희동 45평 강마루", "홍제동 34평 강마루"], faq: [["진행", "샘플을 집에 가져가 빛 아래서 같이 골라요. 수평이 안 맞으면 먼저 보수해요."], ["가격", "실측 면적과 마루 품번으로 계산해요. 무늬 시공은 자재 손실이 커서 따로 적어 드려요."]]}]};
 const PICK={mokgong:[],dobae:[],maru:[]};const STATE={mokgong:"",dobae:"",maru:""};let CUR=0;let PH=0;
 const byId=id=>Object.values(V).flat().find(v=>v.id===id);
 const tradeOf=id=>Object.keys(V).find(k=>V[k].some(v=>v.id===id));
 
 /* ── 옆 칸 플랜 ── */
 function drawPhase(){document.getElementById("phase").innerHTML=(MOBILE?["업체","일정","공사"]:["업체 고르기","일정 맞추기","공사"]).map((t,i)=>`<span class="${i<PH?"ok":i===PH?"on":""}">${i<PH?"✓ ":""}${i+1} ${t}</span>`).join("<i>›</i>")}
-function stLabel(k,i){const s=STATE[k];if(s==="later")return ["later","나중에"];if(s==="sent")return ["sent","답 기다림"];if(i===CUR&&PH===0)return ["cur","고르는 중"];if(PICK[k].length)return ["pk",`${PICK[k].length}곳 고름`];return ["","아직"]}
+function stLabel(k,i){const s=STATE[k];if(s==="later")return ["later","나중에"];if(s==="sent")return ["sent","답 기다림"];if(i===CUR&&PH===0)return ["now","고르는 중"];if(PICK[k].length)return ["pk",`${PICK[k].length}곳 고름`];return ["","아직"]}
 function drawPlan(){
  drawPhase();
  const p=document.getElementById("plan");
@@ -294,7 +274,7 @@ function detailHtml(v,tab){const t=tradeOf(v.id);const on=PICK[t].includes(v.id)
   :tab==="pf"?(v.pf.length?`<div class="pf">${v.pf.map(x=>`<div><div class="im"></div><p>${x}</p></div>`).join("")}</div>`:"<div style='color:var(--g500)'>등록한 사례가 없어요</div>")
   :(v.faq.length?v.faq.map(([q,a])=>`<div class="faq"><b>${q}</b>${a}</div>`).join(""):"<div style='color:var(--g500)'>등록한 답이 없어요</div>");
  return `<button class="back" id="dback">← 플랜으로</button><div class="dh"><span class="ini">${v.n[0]}</span><div><b>${v.n}</b><small>${v.r?`★ ${v.r} · 리뷰 ${v.rv} · `:"리뷰 없음 · "}끝낸 공사 ${v.done}</small></div>${on?`<span class="pk-tag">✓ ${T(t)}에 고름</span>`:""}</div>
- <div class="dkpi"><span>32평 가견적 · 부가세 포함</span><b>${v.p||"실측 뒤"}</b></div>
+ <div class="dkpi"><span>25평 가견적 · 부가세 포함</span><b>${v.p||"실측 뒤"}</b></div>
  <div class="tabs">${tabs.map(([k,l])=>`<button id="tab-${k}" class="${k===tab?"on":""}">${l}</button>`).join("")}</div><div class="tabc">${body}</div>
  <div class="dnote">고르기는 채팅의 업체 카드에서 해요</div>`}
 const T=k=>TR.find(t=>t.k===k).n;
@@ -330,7 +310,7 @@ function stepBody(i){
   <div class="navbar"><span class="cnt">${n}곳에 보낼게요</span><button class="nb prev">← 이전</button><button class="nb pri sendall" id="bigsend">${n}곳에 실측 요청 보내기</button></div>`}
  const t=TR[i];
  return `<div class="stephd"><span class="stepno">공종 ${i+1}/3</span><h3>${t.n} 업체</h3><div class="sdots">${dots(i)}</div></div>
- ${t.k==="dobae"?`<div class="tip">한마당인테리어는 도배도 해요. 목공과 같이 맡기면 날짜 맞추기가 쉬워요</div>`:t.k==="maru"?`<div class="tip">마루는 목공 다음, 도배 전에 깔아요</div>`:""}
+ ${t.k==="dobae"?`<div class="tip">도배는 목공이 끝난 뒤에 해요. 날짜는 목공 → 마루 → 도배 순서로 맞춰요</div>`:t.k==="maru"?`<div class="tip">마루는 목공 다음, 도배 전에 깔아요</div>`:""}
  <ul class="reco">${V[t.k].map(v=>`<li class="vc ${PICK[t.k].includes(v.id)?"on":""} ${DV===v.id?"viewing":""}" data-v="${v.id}"><button class="cover" aria-pressed="${PICK[t.k].includes(v.id)}" aria-label="${v.n} 고르기"></button><span class="selb" aria-hidden="true">✓</span><div class="vph"><span class="ini">${v.n[0]}</span>${v.badge?`<span class="badge ${v.badge[0]}">${v.badge[1]}</span>`:""}</div>
  <div class="vin"><div class="vname"><b>${v.n}</b><span class="rate">${v.r?`<i>★</i> ${v.r} · 리뷰 ${v.rv}`:"리뷰 없음"}</span></div><div class="amt"><span>가견적 · 부가세 포함</span>${v.p?`<b>${v.p}</b>`:`<b class="na">실측 뒤 금액</b>`}</div><ul class="why">${v.why.map(w=>`<li>${w}</li>`).join("")}</ul></div>
  <div class="vfoot"><span>끝낸 공사 ${v.done}</span><button class="info" data-i="${v.id}">업체 정보 ›</button></div></li>`).join("")}</ul>
@@ -353,8 +333,8 @@ async function run(){
  await sleep(1600);
  cap("① 기본 정보","우리 집 · 표준견적서 카드는 성민 v4 비서 모양","v4 비서 브랜치 참고");
  time("12월 1일 (화) 오후 2:10");
- await say(`래미안대치 32평 정보와 표준견적서예요. 이 금액을 기준으로 업체를 볼게요.`,{think:900,card:`<div class="two"><div class="card"><div class="ctop"><h3>우리 집</h3></div><ul class="facts"><li>강남구 대치동</li><li>래미안대치</li><li>방 3 · 욕실 2</li><li>사는 중</li></ul><div class="area"><span>이 집 면적</span><b>공급 105.8㎡</b><span>32평</span><span class="src" style="margin-left:auto">믿집 계산</span></div></div>
- <div class="card"><div class="ctop"><h3>표준견적서</h3><span class="src">믿집 계산</span></div><div class="kpi"><span>목공 · 도배 · 실크</span><b>4,991,330원</b><small>부가세 포함 · 마루는 실측 후 확정</small></div><ul class="lines"><li><span>도배</span><b>3,091,330원</b></li><li><span>목공</span><b>1,900,000원</b></li></ul></div></div>`});
+ await say(`홍제 푸른숲 25평 정보와 표준견적서예요. 이 금액을 기준으로 업체를 볼게요.`,{think:900,card:`<div class="two"><div class="card"><div class="ctop"><h3>우리 집</h3></div><ul class="facts"><li>서대문구 홍제동</li><li>홍제 푸른숲</li><li>방 3 · 욕실 2</li><li>사는 중</li></ul><div class="area"><span>이 집 면적</span><b>공급 84.9㎡</b><span>25평</span><span class="src" style="margin-left:auto">믿집 계산</span></div></div>
+ <div class="card"><div class="ctop"><h3>표준견적서</h3><span class="src">믿집 계산</span></div><div class="kpi"><span>목공 · 도배 · 실크</span><b>3,941,919원</b><small>부가세 포함 · 마루는 실측 후 확정</small></div><ul class="lines"><li><span>도배</span><b>2,591,919원</b></li><li><span>목공</span><b>1,350,000원</b></li></ul></div></div>`});
  await sleep(1500);await mark("B01");
 
  cap("② 한 장짜리 공종 카드","공사 순서대로 목공 → 마루 → 도배 · 카드 전체를 누르면 골라짐 · 올리면 테두리 · 고르면 파란 테두리 + ✓","선택은 카드 테두리로");
@@ -366,8 +346,8 @@ async function run(){
 
  cap("③ 업체 정보는 버튼 하나","카드 안 '업체 정보' → 오른쪽에 정보 · 리뷰만(고르기 버튼 없음) · 고른 건 표시만","자세히 하나로 · 사이드는 보기만");
  await info("m3","rv");await sleep(1600);await mark("B03");await tab("faq");await sleep(1200);
- await me("품격은 왜 이렇게 비싸? 곧은선은 왜 금액이 없어?");
- await say(`품격인테리어는 고급 자재를 써서 단가가 높아요(가견적 2,470,000원, 표준견적서보다 570,000원 높아요). 일정이 꽉 차 있어 답이 늦을 수 있어요.<br>곧은선목공은 아직 단가를 확인하지 않아서 <b>실측 뒤에 금액</b>이 나와요.`,{think:900});
+ await me("품격은 왜 이렇게 비싸? 새솜은 왜 후기가 적어?");
+ await say(`품격목공은 평점이 4.89로 제일 높고 면허 · 보험이 있어서 단가가 높아요(가견적 1,755,000원, 표준견적서보다 405,000원 높아요). 일정이 빠듯해 답이 5~10시간 걸려요.<br>새솜목공은 올해 문을 연 <b>새 업체</b>라 후기가 6개예요. 평점은 4.83이에요.`,{think:900});
  await toggle("m3");await sleep(400);
  await clickEl(document.getElementById("dback"));closeDetail();
 
@@ -379,13 +359,13 @@ async function run(){
  await sleep(500);
  await toggle("d1");await toggle("d3");
  await info("d2","faq");await sleep(1400);
- await me("새집도배는 실측이 2~3주 뒤면 늦지 않아?");
- await say(`공사 시작 희망일이 12/14라 늦을 수 있어요. 도배는 목공 · 마루 뒤라 <b>여유가 조금 있지만</b>, 실측이 늦으면 일정 맞추기에서 빼면 돼요.`,{think:900});
+ await me("알뜰도배는 답이 느리다던데 괜찮아?");
+ await say(`답이 8~14시간 걸리고 평점이 3.36이에요. 대신 가견적이 2,215,829원으로 제일 싸요(간이과세라 부가세가 따로 붙지 않아요). 도배는 목공 · 마루 뒤라 <b>여유가 조금 있고</b>, 답이 늦으면 일정 맞추기에서 빼면 돼요.`,{think:900});
  await toggle("d2");
  await clickEl(document.getElementById("dback"));closeDetail();
 
  cap("⑤ 이전으로 돌아가 고치기","이전은 고른 것을 그대로 둔 채 되돌아감 · 건너뛴 마루를 다시 골라 넣기","이전 버튼");
- await me("아 마루는 개포바닥 넣을게");
+ await me("아 마루는 홍제마루공방 넣을게");
  await nav("prev");await go(1,-1);
  await toggle("f1");await sleep(400);
  await nav("next");await go(2,1);
@@ -397,7 +377,7 @@ async function run(){
  await clickEl(document.getElementById("bigsend"));
  STATE.mokgong="sent";STATE.maru="sent";STATE.dobae="sent";PH=1;CUR=-1;FLOAT=null;CARD.classList.add("done");drawPlan();
  sys("목공 2곳 · 마루 1곳 · 도배 3곳에 실측 요청을 보냈어요");
- await say(`보냈어요. <b>12/2(수) 오후 2시 12분</b>까지 답이 와요.<br>품격인테리어 · 새집도배는 일정이 꽉 차 있어 늦을 수 있어요. 답이 모이면 <b>일정 맞추기</b>에서 목공 → 마루 → 도배 순서로 날짜를 한 번에 정해 드릴게요.`,{card:`<div class="qbtns"><button class="qb">일정 맞추기 미리 보기</button></div>`});
+ await say(`보냈어요. <b>12/2(수) 오후 2시 12분</b>까지 답이 와요.<br>품격목공은 일정이 빠듯하고 알뜰도배는 답이 느려서 늦을 수 있어요. 답이 모이면 <b>일정 맞추기</b>에서 목공 → 마루 → 도배 순서로 날짜를 한 번에 정해 드릴게요.`,{card:`<div class="qbtns"><button class="qb">일정 맞추기 미리 보기</button></div>`});
  await sleep(2400);
  cap("끝 · 다음은 일정 맞추기","한 장짜리 카드 안에서 공종 1/3 → 2/3 → 3/3 → 확인 → 한 번에 요청","");
  cur.style.left=MOBILE?"360px":"1380px";cur.style.top="30px";

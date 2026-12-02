@@ -1,0 +1,200 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>공사 1 · 2 · 3개 경우 비교</title><style>
+:root{--bg:#fff;--side:#f7f7f5;--line:#e7e7e4;--line2:#efefec;--ink:#1f1f1d;--ink2:#5e5d59;--ink3:#8f8e89;--b:#1b66d8;--b2:#1856b4;--bw:#ebf2fe;--b1:#cfe1fe;--ok:#038046;--okw:#ecf9f3;--wa:#984c00;--waw:#fff4ea;--dg:#db212d;--dgw:#fff0f1;--y:#F6B830;--star:#f5a524}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Pretendard Variable","Pretendard","Malgun Gothic",sans-serif;color:var(--ink);background:var(--bg)}
+body{font-size:15px;background:#f7f7f5}
+button{font:inherit;cursor:pointer;color:inherit}
+/* 왼쪽 */
+.side{position:absolute;left:0;top:0;bottom:56px;width:256px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 14px;font-weight:800;font-size:18px;color:var(--b)}
+.newb{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;height:40px;padding:0 12px;font-size:14px;margin-bottom:14px}
+.sh{font-size:12px;color:var(--ink3);padding:10px 8px 4px}
+.th{display:flex;align-items:center;gap:8px;height:38px;border-radius:9px;padding:0 10px;font-size:14px;color:var(--ink2);border:0;background:none;width:100%;text-align:left;animation:in .3s}
+.th.on{background:#ebebe7;color:var(--ink);font-weight:700}
+.th .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none;background:#e3e3df;color:#555}
+.th .dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--b)}
+.th .ty{margin-left:auto;font-size:11px;color:var(--ink3)}
+.me-box{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px;font-size:13.5px;color:var(--ink2)}
+.me-box span{width:28px;height:28px;border-radius:50%;background:#3b2f25;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+/* 위 */
+.top{position:absolute;left:256px;right:0;top:0;height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line2);background:#fff;z-index:3}
+.top b{font-size:15px}.top small{color:var(--ink3);font-size:13px}
+.ph{margin-left:auto;display:flex;gap:4px;font-size:12.5px}
+.ph span{padding:4px 10px;border-radius:999px;background:#f2f2ef;color:var(--ink3)}.ph span.on{background:var(--ink);color:#fff;font-weight:700}.ph span.ok{background:var(--okw);color:var(--ok);font-weight:700}
+.pbtn{border:1px solid var(--line);background:#fff;border-radius:9px;height:34px;padding:0 12px;font-size:13px;margin-left:8px}
+/* 가운데 */
+.main{position:absolute;left:256px;right:0;top:56px;bottom:56px;display:flex}
+.conv{flex:1;position:relative;min-width:0}
+.scroll{position:absolute;inset:0 0 150px 0;overflow:hidden}
+.col{position:absolute;left:50%;transform:translateX(-50%);width:720px;bottom:10px}
+.msg{margin:22px 0;animation:in .35s ease}
+.ai .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink3);margin-bottom:6px}
+.ai .who b{color:var(--ink);font-size:14px}
+.ai .tx{font-size:15.5px;line-height:1.72}
+.ai .tx p{margin:0 0 8px}.ai .tx ul{margin:4px 0 8px;padding-left:20px}.ai .tx li{margin:2px 0}
+.ai .tx b{font-weight:700}
+.u{display:flex;justify-content:flex-end}.u span{background:#f1f1ee;border-radius:20px;padding:10px 16px;max-width:520px;font-size:15px;line-height:1.55}
+.vmsg .who b{color:#0c447c}
+.tool{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;margin:8px 0;width:fit-content;background:#fafaf8;animation:in .3s}
+.tool i{width:14px;height:14px;border:2px solid var(--b1);border-top-color:var(--b);border-radius:50%;animation:spin .8s linear infinite}
+.tool.done i{border:0;animation:none;width:auto;height:auto;color:var(--ok);font-style:normal;font-weight:800}
+.tool.done i::before{content:"✓"}
+@keyframes spin{to{transform:rotate(360deg)}}
+.think{font-size:14px;color:var(--ink3);background:linear-gradient(90deg,var(--ink3) 0%,#d4d4cf 50%,var(--ink3) 100%);background-size:200% 100%;-webkit-background-clip:text;color:transparent;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sys{text-align:center;margin:14px 0;font-size:12.5px;color:var(--ink3)}.sys span{background:#f4f4f1;border-radius:999px;padding:4px 12px}
+.day{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink3);margin:20px 0 8px}.day::before,.day::after{content:"";flex:1;height:1px;background:var(--line2)}
+/* 입력 */
+.cmp{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;width:720px}
+.sug{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sug button{border:1px solid var(--line);background:#fff;border-radius:999px;height:36px;padding:0 14px;font-size:13.5px;color:var(--ink2);animation:in .3s}
+.sug button.hit{border-color:var(--b);color:var(--b)}
+.box{border:1px solid #dcdcd7;border-radius:24px;background:#fff;padding:12px 14px 10px 18px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.tx2{min-height:26px;font-size:15.5px}.tx2:empty::before{content:"재재에게 부탁하거나 물어보세요";color:var(--ink3)}
+.brow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.ic{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink3);font-size:16px}
+.snd{margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:16px}
+.note{font-size:11.5px;color:var(--ink3);text-align:center;margin-top:8px}
+/* 오른쪽 */
+.panel{width:360px;padding:16px 20px 16px 0;position:relative}
+.pin{height:100%;border:1px solid var(--line);border-radius:16px;padding:16px;overflow:hidden;position:relative;background:#fff}
+.pin h3{margin:0 0 2px;font-size:15px}.pin .sd{font-size:12px;color:var(--ink3);margin-bottom:12px}
+.tr{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin-bottom:8px;transition:all .3s}
+.tr.on{border-color:var(--b);box-shadow:0 0 0 3px var(--bw)}
+.tr .tn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
+.st{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:#f2f2ef;color:var(--ink3)}
+.st.now{background:var(--bw);color:var(--b2)}.st.pk{background:var(--b);color:#fff}.st.later{border:1px dashed var(--ink3)}.st.wait{background:var(--waw);color:var(--wa)}.st.ok{background:var(--okw);color:var(--ok)}
+.bar8{display:flex;gap:2px;margin:8px 0 4px}.bar8 i{flex:1;height:5px;border-radius:3px;background:#ececea}.bar8 i.d{background:var(--b)}
+.tr .vs{font-size:12.5px;color:var(--ink2);min-height:17px}
+.tl{border:1px solid var(--line2);border-radius:12px;padding:8px 10px;margin-top:6px;position:relative}
+.tl h4{margin:0 0 4px;font-size:12px;color:var(--ink3);font-weight:600}
+.tlr{display:grid;grid-template-columns:34px 1fr;align-items:center;height:18px;font-size:11.5px}
+.tlb{position:relative;height:7px;background:#f1f1ee;border-radius:4px}.tlb i{position:absolute;top:0;bottom:0;border-radius:4px}.tlb i.v{background:var(--y)}.tlb i.w{background:var(--b)}
+.dv{position:absolute;inset:0;background:#fff;padding:16px;transform:translateX(30px);opacity:0;pointer-events:none;transition:all .35s}
+.dv.on{transform:none;opacity:1;pointer-events:auto}
+.back{border:0;background:none;color:var(--ink3);font-size:13px;padding:0;margin-bottom:10px}
+.dh{display:flex;gap:10px;align-items:center}.ini{width:44px;height:44px;border-radius:50%;background:#f1f1ee;display:grid;place-items:center;font-weight:800;color:#555}
+.dh b{display:block;font-size:17px}.dh small{font-size:12.5px;color:var(--ink3)}
+.dk{display:flex;justify-content:space-between;align-items:baseline;background:#f7f7f5;border-radius:12px;padding:10px 12px;margin:12px 0}.dk span{font-size:12px;color:var(--ink3)}.dk b{font-size:19px}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:10px}.tabs span{flex:1;text-align:center;font-size:13px;padding:8px 0;color:var(--ink3)}.tabs span.on{color:var(--ink);font-weight:800;border-bottom:2px solid var(--ink)}
+.kv{display:grid;grid-template-columns:80px 1fr;gap:5px 10px;font-size:13px;margin:0}.kv dt{color:var(--ink3)}.kv dd{margin:0}
+.rv{font-size:13px;border-top:1px solid var(--line2);padding:7px 0}.rv i{font-style:normal;color:var(--star)}
+.pk-tag{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--b2);background:var(--bw);border-radius:999px;padding:2px 8px}
+.dnote{position:absolute;left:16px;right:16px;bottom:16px;font-size:12px;color:var(--ink3);background:#f7f7f5;border-radius:10px;padding:9px;text-align:center}
+/* 카드 */
+.card{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px;background:#fff}
+.card.done{opacity:.7}.card.done button{pointer-events:none}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:10px}.ch h4{margin:0;font-size:15px}
+.chip{font-size:11.5px;font-weight:800;background:var(--ink);color:#fff;border-radius:999px;padding:2px 9px}
+.src{margin-left:auto;font-size:11px;color:var(--ink3);background:#f4f4f1;border-radius:6px;padding:2px 6px}
+.dots{display:flex;gap:4px;margin-left:auto}.dots i{width:22px;height:5px;border-radius:3px;background:#e7e7e4}.dots i.on{background:var(--ink)}.dots i.ok{background:#b9b9b4}.dots i.sk{background:repeating-linear-gradient(90deg,#b9b9b4 0 3px,transparent 3px 6px)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.facts{display:flex;flex-wrap:wrap;gap:6px}.facts span{font-size:12.5px;background:#f4f4f1;border-radius:7px;padding:3px 8px}
+.kpi span{font-size:12.5px;color:var(--ink3)}.kpi b{display:block;font-size:24px;letter-spacing:-.4px}.kpi small{font-size:12px;color:var(--ink3)}
+.lines{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.lines li{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--line2)}
+.grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.vc{position:relative;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;transition:border-color .15s,box-shadow .15s,transform .15s;cursor:pointer;min-height:118px}
+.vc.hov{border-color:#9cbcf0;box-shadow:0 2px 10px rgba(27,102,216,.1);transform:translateY(-1px)}
+.vc.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b)}
+.vc.off{opacity:.45}
+.selb{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--b);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;transform:scale(0);transition:transform .18s}
+.vc.on .selb{transform:scale(1)}
+.vt{display:flex;align-items:center;gap:6px;padding-right:28px}.vt b{font-size:14.5px}
+.bd{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;background:#f2f2ef;color:var(--ink2)}.bd.f{background:var(--okw);color:var(--ok)}.bd.full{background:var(--waw);color:var(--wa)}.bd.far{background:#eeedfe;color:#534ab7}
+.vm{font-size:12px;color:var(--ink3);margin:2px 0 6px}
+.vp{display:flex;align-items:baseline;justify-content:space-between}.vp b{font-size:17px}.vp b.na{font-size:13.5px;color:var(--ink3)}
+.info{position:relative;z-index:2;border:1px solid var(--line);background:#fff;border-radius:8px;height:30px;padding:0 9px;font-size:12px;color:var(--b);font-weight:700}
+.nav{display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)}
+.nav .cnt{margin-right:auto;font-size:13.5px;color:var(--ink2)}
+.nb{height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:0 14px;font-size:13.5px;font-weight:600}
+.nb:disabled{color:#c4c4bf;cursor:default}
+.nb.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.nb.pri:disabled{background:#e7e7e4;border-color:#e7e7e4;color:#a5a5a0}
+.nb.hit{filter:brightness(.9)}
+.warn{font-size:13px;color:var(--dg);background:var(--dgw);border-radius:10px;padding:7px 10px;margin-top:8px;animation:in .3s}
+table.q{width:100%;border-collapse:collapse;font-size:13.5px}table.q th{font-size:11.5px;color:var(--ink3);font-weight:600;text-align:right;padding:4px 6px}table.q th:first-child{text-align:left}
+table.q td{padding:7px 6px;border-top:1px solid var(--line2);text-align:right}table.q td:first-child{text-align:left}
+table.q tr.sel td{background:#f3f8ff}table.q tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--b)}
+table.q tr.std td{color:var(--ink3)}
+.week{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:10px}
+.wd{border:1px solid var(--line2);border-radius:9px;padding:4px 3px;min-height:58px;font-size:10.5px;text-align:center;color:var(--ink3)}.wd b{display:block;font-size:14px;color:var(--ink)}.wd.no{background:var(--waw)}
+.wd em{display:block;font-style:normal;border-radius:4px;margin-top:2px;font-size:10px;font-weight:700;background:var(--bw);color:var(--b2);white-space:nowrap;overflow:hidden}
+.srow{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}
+.srow b{font-size:13.5px}.srow small{display:block;font-size:11px;color:var(--ink3)}
+.sl{display:flex;gap:5px;flex-wrap:wrap}
+.slt{position:relative;border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:4px 26px 4px 8px;font-size:12px;font-weight:700;text-align:left;line-height:1.25;transition:all .15s}
+.slt small{display:block;font-size:10.5px;font-weight:600}
+.slt.ok small{color:var(--ok)}.slt.warn small{color:var(--wa)}.slt.bad small{color:var(--dg)}.slt.bad{background:var(--dgw)}
+.slt.hov{border-color:#9cbcf0}.slt.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b)}
+.slt .selb{top:50%;margin-top:-9px;right:5px;width:17px;height:17px;font-size:10px}.slt.on .selb{transform:scale(1)}
+.gx{position:relative;height:14px;margin:0 70px 4px 70px;font-size:10.5px;color:var(--ink3)}.gx span{position:absolute;transform:translateX(-50%)}
+.gr{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;height:32px;border-top:1px solid var(--line2);font-size:13px}
+.gr small{display:block;font-size:10.5px;color:var(--ink3)}
+.gb{position:relative;height:12px;background:#f4f4f1;border-radius:6px}.gb i{position:absolute;top:0;bottom:0;border-radius:6px}.gb i.ok{background:var(--b)}.gb i.bad{background:var(--dg)}
+.gr em{font-style:normal;font-size:11.5px;text-align:right;font-weight:700}.gr em.ok{color:var(--ok)}.gr em.bad{color:var(--dg)}
+.doc{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-top:8px;max-width:420px}
+.doc .fi{width:34px;height:42px;border-radius:6px;background:#e8f3ec;color:#107c41;font-weight:800;font-size:10px;display:grid;place-items:center}.doc .fi.pdf{background:var(--dgw);color:var(--dg)}
+.doc b{font-size:13.5px;display:block}.doc small{font-size:12px;color:var(--ink3)}
+.photo{width:220px;height:140px;border-radius:12px;margin-top:8px;background:repeating-linear-gradient(45deg,#e7e7e4,#e7e7e4 9px,#f2f2ef 9px,#f2f2ef 18px);display:grid;place-items:center;font-size:12px;color:var(--ink3)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ab{border:1px solid var(--line);background:#fff;border-radius:10px;height:36px;padding:0 12px;font-size:13.5px;font-weight:600}
+.ab.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.ab.hit{filter:brightness(.92)}
+.form .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line2);font-size:14px}.form .row:first-child{border-top:0}
+.form .row span{color:var(--ink3)}.form .row b{font-weight:700}
+.tip{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--y);color:#3b2f25;font-size:11px;font-weight:800;margin-left:4px}
+/* 첫 화면 */
+.home{position:absolute;left:256px;right:0;top:0;bottom:56px;background:#fff;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s}
+.home.hide{opacity:0;pointer-events:none}
+.home h1{font-size:34px;margin:14px 0 6px;letter-spacing:-.6px}.home p{color:var(--ink3);margin:0 0 26px}
+.home .cmp{position:static;transform:none}
+.tsel{display:flex;gap:8px;margin-bottom:10px}.tsel button{border:1px solid var(--line);background:#fff;border-radius:999px;height:36px;padding:0 14px;font-size:13.5px}
+.tsel button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.home{justify-content:flex-start;align-items:stretch;overflow:hidden}
+.hbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--line2);font-size:15px}.hbar b{color:var(--b)}.hbar span{color:var(--ink3);font-size:13.5px}
+.hw{width:620px;margin:0 auto;padding:56px 0 0;text-align:center}.hw.left{text-align:left;padding-top:36px}
+.hw h1{font-size:34px;line-height:1.3;margin:16px 0 8px}.hw h2{font-size:26px;margin:6px 0 4px}.hw p{color:var(--ink3);margin:0}
+.bigb{width:100%;height:56px;border-radius:14px;border:0;background:var(--ink);color:#fff;font-size:17px;font-weight:700;margin-top:22px}.bigb:disabled{background:#e7e7e4;color:#a5a5a0}.bigb.hit{filter:brightness(1.3)}
+.strike{color:#b9b9b4;text-decoration:line-through;font-size:13px;margin-top:12px;text-align:center}
+.stp{font-size:13px;color:var(--b);font-weight:700;margin-bottom:8px}
+.tg3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.tgb{border:1.5px solid var(--line);background:#fff;border-radius:14px;height:76px;text-align:left;padding:10px 14px;transition:all .15s}.tgb b{display:block;font-size:17px}.tgb small{font-size:12px;color:var(--ink3)}
+.tgb.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b);background:#f6f9ff}.tgb.dis{opacity:.45}
+.fq{border:1.5px solid var(--b);border-radius:16px;padding:16px;margin:4px 0 14px;animation:in .35s}.fq .ql{font-size:18px;font-weight:700;margin-bottom:12px}
+.term{border-bottom:1px dashed var(--ink3)}.tipi{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--y);color:#3b2f25;font-size:11px;font-style:normal;font-weight:800;margin-left:4px;vertical-align:2px;cursor:pointer}
+.tipbox{font-size:14px;background:var(--waw);border-radius:10px;padding:9px 12px;margin-bottom:10px;animation:in .3s}
+.fin{height:52px;border:1px solid #cfcfca;border-radius:12px;display:flex;align-items:center;padding:0 14px;font-size:17px}
+.fnote{font-size:13px;color:var(--ink3);margin-top:8px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}.opt{height:48px;padding:0 20px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:16px}.opt.on{border-color:var(--b);box-shadow:0 0 0 1.5px var(--b);font-weight:700}
+.fd{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line2);font-size:15px;color:var(--ink3);animation:in .3s}.fd b{color:var(--ink)}
+.gj{display:flex;align-items:center;gap:10px;margin:6px 0 12px;font-size:15.5px}
+.gq{border:1px solid var(--line);border-radius:12px;overflow:hidden}.gq th{padding:8px 12px!important}.gq td{padding:9px 12px!important}
+.gq tr.bl td{filter:blur(4px);opacity:.6}.gq tr.lk td{text-align:center!important;background:var(--bw);color:var(--b2);font-weight:700}
+/* 자막 · 커서 */
+.cap{position:absolute;left:0;right:0;bottom:0;height:56px;background:#1f1f1d;color:#fff;display:flex;align-items:center;gap:14px;padding:0 24px;font-size:16px;z-index:20}
+.cap .no{background:var(--y);color:#3B2F25;font-weight:800;border-radius:8px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.cap .fb{margin-left:auto;font-size:12.5px;color:#cfcfc9;white-space:nowrap}
+.cur{position:absolute;z-index:30;width:22px;height:22px;pointer-events:none;transition:left .65s cubic-bezier(.4,0,.2,1),top .65s cubic-bezier(.4,0,.2,1);left:900px;top:600px}
+.cur::before{content:"";position:absolute;left:0;top:0;border-left:11px solid #1f1f1d;border-bottom:17px solid transparent;transform:rotate(-20deg);transform-origin:0 0;filter:drop-shadow(0 0 1.5px #fff)}
+.ripple{position:absolute;z-index:29;width:34px;height:34px;border-radius:50%;background:rgba(27,102,216,.3);transform:translate(-50%,-50%) scale(.3);animation:rp .5s ease-out forwards;pointer-events:none}
+@keyframes rp{to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.skip{position:absolute;inset:0 0 56px 0;background:rgba(255,255,255,.94);z-index:25;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px}
+.skip.show{display:flex;animation:in .3s}.skip b{font-size:28px}.skip span{color:var(--ink3)}
+
+.page{max-width:1360px;margin:0 auto;padding:28px 24px 60px}h1{font-size:26px;margin:0}.lead{color:var(--ink3);margin:4px 0 18px;font-size:14px}
+.grid{display:grid;grid-template-columns:150px repeat(3,1fr);gap:12px;align-items:start}
+.colh{font-weight:800;font-size:16px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px}
+.rowh{font-size:13.5px;font-weight:700;color:var(--ink2);padding-top:12px}
+.cell{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.card.sm{padding:10px 12px;margin-top:6px}.card.sm .nav{margin-top:8px;padding-top:8px}.card.sm .nb{height:32px;padding:0 10px;font-size:12.5px}
+.tg3.mini{margin-top:0}.tg3.mini .tgb{height:48px;padding:6px 10px}.tg3.mini .tgb b{font-size:15px}
+.fd{padding:5px 2px;font-size:13px}.fd.tr2{background:#f6f9ff}
+.gx{display:none}.gr{grid-template-columns:44px 1fr 86px;height:28px;font-size:12.5px}
+.diff{width:100%;border-collapse:collapse;background:#fff;margin-top:26px;font-size:14px}.diff th,.diff td{border:1px solid var(--line);padding:8px 10px;text-align:left}.diff th{background:#f4f4f1}
+</style></head><body><div class="page">
+<h1>공사 1 · 2 · 3개 — 경우별로 무엇이 달라지나</h1><div class="lead">같은 집(홍제 푸른숲 25평 · 서대문구) · 같은 업체(서대문구 4곳) · 공사 순서 목공 → 마루 → 도배 · 금액은 엑셀 '서대문구-업체4곳-견적서-최종견적서'와 같은 시연 값</div>
+<div class="grid"><div></div><div class="colh">도배만 (1개)</div><div class="colh">목공 + 도배 (2개)</div><div class="colh">목공 + 마루 + 도배 (3개)</div>
+<div class="rowh">원하는 공사 고르기</div><div class="cell"><div class="tg3 mini"><div class="tgb "><b>목공</b></div><div class="tgb "><b>마루</b></div><div class="tgb on"><b>도배</b></div></div></div><div class="cell"><div class="tg3 mini"><div class="tgb on"><b>목공</b></div><div class="tgb "><b>마루</b></div><div class="tgb on"><b>도배</b></div></div></div><div class="cell"><div class="tg3 mini"><div class="tgb on"><b>목공</b></div><div class="tgb on"><b>마루</b></div><div class="tgb on"><b>도배</b></div></div></div><div class="rowh">한 칸씩 입력(고른 공정 칸만)</div><div class="cell"><div class="stp">칸 6개 = 공통 5 + 공정 1</div><div class="fd "><span>지역</span><b>서대문구</b></div><div class="fd "><span>아파트 이름</span><b>홍제 푸른숲</b></div><div class="fd "><span>넓이</span><b>25평</b></div><div class="fd "><span>공사할 때 집</span><b>살면서 공사</b></div><div class="fd "><span>공사 시작 희망일</span><b>12월 14일</b></div><div class="fd tr2"><span>도배 · 실크 · 합지 !</span><b>실크</b></div></div><div class="cell"><div class="stp">칸 7개 = 공통 5 + 공정 2</div><div class="fd "><span>지역</span><b>서대문구</b></div><div class="fd "><span>아파트 이름</span><b>홍제 푸른숲</b></div><div class="fd "><span>넓이</span><b>25평</b></div><div class="fd "><span>공사할 때 집</span><b>살면서 공사</b></div><div class="fd "><span>공사 시작 희망일</span><b>12월 14일</b></div><div class="fd tr2"><span>목공 · 걸레받이 !</span><b>바꿔요</b></div><div class="fd tr2"><span>도배 · 실크 · 합지 !</span><b>실크</b></div></div><div class="cell"><div class="stp">칸 8개 = 공통 5 + 공정 3</div><div class="fd "><span>지역</span><b>서대문구</b></div><div class="fd "><span>아파트 이름</span><b>홍제 푸른숲</b></div><div class="fd "><span>넓이</span><b>25평</b></div><div class="fd "><span>공사할 때 집</span><b>살면서 공사</b></div><div class="fd "><span>공사 시작 희망일</span><b>12월 14일</b></div><div class="fd tr2"><span>목공 · 걸레받이 !</span><b>바꿔요</b></div><div class="fd tr2"><span>마루 · 강마루 · 장판 !</span><b>강마루</b></div><div class="fd tr2"><span>도배 · 실크 · 합지 !</span><b>실크</b></div></div><div class="rowh">손님 표준견적서</div><div class="cell"><table class="q gq"><tr><th style="text-align:left">표준견적서 · 부가세 포함</th><th>금액</th></tr><tr><td>도배</td><td><b>2,591,919원</b></td></tr><tr class="lk"><td colspan="2">줄별 내역은 가입 뒤</td></tr></table></div><div class="cell"><table class="q gq"><tr><th style="text-align:left">표준견적서 · 부가세 포함</th><th>금액</th></tr><tr><td>목공</td><td><b>1,350,000원</b></td></tr><tr><td>도배</td><td><b>2,591,919원</b></td></tr><tr class="lk"><td colspan="2">줄별 내역은 가입 뒤</td></tr></table></div><div class="cell"><table class="q gq"><tr><th style="text-align:left">표준견적서 · 부가세 포함</th><th>금액</th></tr><tr><td>목공</td><td><b>1,350,000원</b></td></tr><tr><td>마루</td><td><span style=color:var(--ink3)>실측 후</span></td></tr><tr><td>도배</td><td><b>2,591,919원</b></td></tr><tr class="lk"><td colspan="2">줄별 내역은 가입 뒤</td></tr></table></div><div class="rowh">재재 첫 말 · 공사 순서</div><div class="cell"><div class="tx" style="font-size:14px">도배 하나라 <b>순서 걱정 없이</b> 업체만 고르면 돼요. 살면서 하는 집이라 방마다 나눠 하는 업체가 좋아요.</div><div class="card"><div class="ch"><h4>공사 순서</h4><span class="src">믿집 계산</span></div><ul class="lines"><li><span>1 도배 · 2일</span></li></ul></div></div><div class="cell"><div class="tx" style="font-size:14px">공사 순서는 <b>목공 → 도배</b>예요. 앞 공정이 끝나야 다음 공정을 해요.</div><div class="card"><div class="ch"><h4>공사 순서</h4><span class="src">믿집 계산</span></div><ul class="lines"><li><span>1 목공 · 3일</span></li><li><span>2 도배 · 2일</span></li></ul></div></div><div class="cell"><div class="tx" style="font-size:14px">공사 순서는 <b>목공 → 마루 → 도배</b>예요. 앞 공정이 끝나야 다음 공정을 해요.</div><div class="card"><div class="ch"><h4>공사 순서</h4><span class="src">믿집 계산</span></div><ul class="lines"><li><span>1 목공 · 3일</span></li><li><span>2 마루 · 2일</span></li><li><span>3 도배 · 2일</span></li></ul></div></div><div class="rowh">업체 고르기 카드(한 장)</div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">업체 고르기</span><h4>도배 업체 · 4곳</h4><div class="dots"><i class="on"></i><i class=""></i></div></div><div class="nav"><button class="nb">건너뛰기</button><button class="nb pri">다 골랐어요 →</button></div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">공종 1/2</span><h4>목공 업체 · 4곳</h4><div class="dots"><i class="on"></i><i class=""></i><i class=""></i></div></div><div class="nav"><button class="nb" disabled>← 이전</button><button class="nb">건너뛰기</button><button class="nb pri">다음 · 도배 →</button></div></div><div class="card sm"><div class="ch"><span class="chip">공종 2/2</span><h4>도배 업체 · 4곳</h4><div class="dots"><i class="ok"></i><i class="on"></i><i class=""></i></div></div><div class="nav"><button class="nb">← 이전</button><button class="nb">건너뛰기</button><button class="nb pri">다 골랐어요 →</button></div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">공종 1/3</span><h4>목공 업체 · 4곳</h4><div class="dots"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div></div><div class="nav"><button class="nb" disabled>← 이전</button><button class="nb">건너뛰기</button><button class="nb pri">다음 · 마루 →</button></div></div><div class="card sm"><div class="ch"><span class="chip">공종 2/3</span><h4>마루 업체 · 4곳</h4><div class="dots"><i class="ok"></i><i class="on"></i><i class=""></i><i class=""></i></div></div><div class="nav"><button class="nb">← 이전</button><button class="nb">건너뛰기</button><button class="nb pri">다음 · 도배 →</button></div></div><div class="card sm"><div class="ch"><span class="chip">공종 3/3</span><h4>도배 업체 · 4곳</h4><div class="dots"><i class="ok"></i><i class="ok"></i><i class="on"></i><i class=""></i></div></div><div class="nav"><button class="nb">← 이전</button><button class="nb">건너뛰기</button><button class="nb pri">다 골랐어요 →</button></div></div></div><div class="rowh">확인 · 한 번에 요청</div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">확인</span><h4>모아 보기</h4></div><table class="q"><tr><td><b>도배</b></td><td style="text-align:left">바로 · 알뜰 · 새길</td></tr></table><div class="nav"><span class="cnt">3곳</span><button class="nb pri">3곳에 실측 요청 보내기</button></div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">확인</span><h4>모아 보기</h4></div><table class="q"><tr><td><b>목공</b></td><td style="text-align:left">바른 · 품격</td></tr><tr><td><b>도배</b></td><td style="text-align:left">바로 · 알뜰 · 새길</td></tr></table><div class="nav"><span class="cnt">5곳</span><button class="nb pri">5곳에 실측 요청 보내기</button></div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">확인</span><h4>모아 보기</h4></div><table class="q"><tr><td><b>목공</b></td><td style="text-align:left">바른 · 품격</td></tr><tr><td><b>마루</b></td><td style="text-align:left">홍제 · 새결</td></tr><tr><td><b>도배</b></td><td style="text-align:left">바로 · 알뜰 · 새길</td></tr></table><div class="nav"><span class="cnt">7곳</span><button class="nb pri">7곳에 실측 요청 보내기</button></div></div></div><div class="rowh">실측 날짜</div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">일정 1/3</span><h4>실측 날짜</h4></div><div style="font-size:13px">업체 3곳 줄 · 업체끼리 같은 시간만 ✕ (한 공정)</div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">일정 1/3</span><h4>실측 날짜</h4></div><div style="font-size:13px">업체 5곳 줄 · 실측은 순서 상관없음 · 같은 시간만 ✕</div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">일정 1/3</span><h4>실측 날짜</h4></div><div style="font-size:13px">업체 7곳 줄 · 실측은 순서 상관없음 · 같은 시간만 ✕</div></div></div><div class="rowh">공사 날짜</div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">일정 3/3</span><h4>공사 날짜</h4></div><div class="gr"><span>도배</span><div class="gb"><i class="ok" style="left:16.7%;width:16.7%"></i></div><em class="ok">✓ 첫 공정</em></div><div style="font-size:12.5px;color:var(--ink3);margin-top:6px">순서 점검 없음(한 공정) · 12/15 끝</div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">일정 3/3</span><h4>공사 날짜</h4></div><div class="gr"><span>목공</span><div class="gb"><i class="ok" style="left:16.7%;width:25.0%"></i></div><em class="ok">✓ 첫 공정</em></div><div class="gr"><span>도배</span><div class="gb"><i class="ok" style="left:41.7%;width:16.7%"></i></div><em class="ok">✓ 목공 뒤</em></div><div style="font-size:12.5px;color:var(--ink3);margin-top:6px">순서 점검: 목공 → 도배 · 앞 공정 끝난 다음 날부터 · 12/18 끝</div></div></div><div class="cell"><div class="card sm"><div class="ch"><span class="chip">일정 3/3</span><h4>공사 날짜</h4></div><div class="gr"><span>목공</span><div class="gb"><i class="ok" style="left:16.7%;width:25.0%"></i></div><em class="ok">✓ 첫 공정</em></div><div class="gr"><span>마루</span><div class="gb"><i class="ok" style="left:41.7%;width:16.7%"></i></div><em class="ok">✓ 목공 뒤</em></div><div class="gr"><span>도배</span><div class="gb"><i class="ok" style="left:75.0%;width:16.7%"></i></div><em class="ok">✓ 마루 뒤</em></div><div style="font-size:12.5px;color:var(--ink3);margin-top:6px">순서 점검: 목공 → 마루 → 도배 · 앞 공정 끝난 다음 날부터 · 12/22 끝</div></div></div><div class="rowh">오른쪽 플랜</div><div class="cell"><div class="tr"><div class="tn">도배<span class="st now">3곳 고름</span></div><div class="bar8"><i class=d></i><i class=d></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div style="font-size:12px;color:var(--ink3)">공정 1개면 폰 위 줄도 1칸 · 미니 공정표 1줄</div></div><div class="cell"><div class="tr"><div class="tn">목공<span class="st now">2곳 고름</span></div><div class="bar8"><i class=d></i><i class=d></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="tr"><div class="tn">도배<span class="st now">3곳 고름</span></div><div class="bar8"><i class=d></i><i class=d></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="cell"><div class="tr"><div class="tn">목공<span class="st now">2곳 고름</span></div><div class="bar8"><i class=d></i><i class=d></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="tr"><div class="tn">마루<span class="st now">2곳 고름</span></div><div class="bar8"><i class=d></i><i class=d></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="tr"><div class="tn">도배<span class="st now">3곳 고름</span></div><div class="bar8"><i class=d></i><i class=d></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="rowh">최종견적서</div><div class="cell"><div class="card sm"><div class="ch"><h4>최종견적서</h4><span class="src">부가세 포함</span></div><table class="q"><tr><td>도배 · 바로도배</td><td><b>2,840,000원</b></td></tr><tr><td><b>합계</b></td><td><b>2,840,000원</b></td></tr></table></div></div><div class="cell"><div class="card sm"><div class="ch"><h4>최종견적서</h4><span class="src">부가세 포함</span></div><table class="q"><tr><td>목공 · 바른목공</td><td><b>1,380,000원</b></td></tr><tr><td>도배 · 바로도배</td><td><b>2,840,000원</b></td></tr><tr><td><b>합계</b></td><td><b>4,220,000원</b></td></tr></table></div></div><div class="cell"><div class="card sm"><div class="ch"><h4>최종견적서</h4><span class="src">부가세 포함</span></div><table class="q"><tr><td>목공 · 바른목공</td><td><b>1,380,000원</b></td></tr><tr><td>마루 · 홍제마루공방</td><td><b>4,050,000원</b></td></tr><tr><td>도배 · 바로도배</td><td><b>2,840,000원</b></td></tr><tr><td><b>합계</b></td><td><b>8,270,000원</b></td></tr></table></div></div>
+</div>
+<table class="diff"><tr><th>달라지는 것</th><th>도배만 (1개)</th><th>목공 + 도배 (2개)</th><th>목공 + 마루 + 도배 (3개)</th></tr><tr><td><b>입력 칸</b></td><td>6개</td><td>7개</td><td>8개</td></tr><tr><td><b>업체 고르기</b></td><td>카드 1칸 · '업체 고르기' · 이전 없음</td><td>공종 1/2 → 2/2 → 확인</td><td>공종 1/3 → 2/3 → 3/3 → 확인</td></tr><tr><td><b>요청 수</b></td><td>3곳</td><td>5곳</td><td>7곳</td></tr><tr><td><b>공정 순서 점검</b></td><td>없음</td><td>목공 → 도배</td><td>목공 → 마루 → 도배</td></tr><tr><td><b>겹침이 생기는 곳</b></td><td>업체끼리 같은 실측 시간만</td><td>+ 도배가 목공 끝나는 날과 겹침</td><td>+ 마루가 목공 끝나는 날과 겹침</td></tr><tr><td><b>공사 기간</b></td><td>12/14 ~ 15 (2일)</td><td>12/14 ~ 18 (5일)</td><td>12/14 ~ 22 (9일)</td></tr><tr><td><b>최종 합계</b></td><td>2,840,000원</td><td>4,220,000원</td><td>8,270,000원</td></tr><tr><td><b>재재가 덜 말할 것</b></td><td>순서 · 다른 공정 이야기 안 함</td><td>마루 이야기 안 함</td><td>-</td></tr></table>
+</div></body></html>
