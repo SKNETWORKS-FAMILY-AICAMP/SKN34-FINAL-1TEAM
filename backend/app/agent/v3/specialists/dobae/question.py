@@ -36,9 +36,16 @@ _AFTER_LIFTING = re.compile(
     r"(?:지\s*(?:않|못)|(?:는|\s*있으?)?\s*(?:다면|으면|면|경우)|도|\s*(?:은|이)?\s*없)"
 )
 _WATER_MARK = r"물\s*(?:자국|얼룩)"
-_MOISTURE = rf"곰팡이|{_WATER_MARK}|결로|누수|젖(?:은|었|어)"
+_MOISTURE = rf"곰팡이|{_WATER_MARK}|결로|누수"
 _MOISTURE_GROUP = re.compile(rf"(?:{_MOISTURE})(?:(?:이나|나|와|과|랑|하고)\s*(?:{_MOISTURE}))*")
 _ABSENT = re.compile(r"\s*(?:(?:은|는|이|가|도)\s*)?(?:없|안\s*보|보이지\s*않)")
+_WET_OBSERVED = re.compile(
+    r"젖(?:은|었|어)|축축(?:해|하|했|한)|습기(?:가|는|도)?\s*(?:남아|있|차|느껴)"
+)
+_WET_NEGATED = re.compile(
+    r"안\s*젖(?:은|었|어)?|젖지\s*않|축축하지\s*않|습기(?:가|는|도)?\s*없|말랐|말라\s*있|건조(?:됐|되었|완료)"
+)
+_WET_UNCERTAIN = re.compile(r"(?:습기|축축|젖).{0,16}(?:있는지|있나요|한지|었는지|모르|의심)")
 
 
 ComparisonCriterion = Literal["care", "price", "texture", "durability", "other"]
@@ -407,6 +414,8 @@ def read_conditions(question: str) -> Conditions:
     lifting = False
     water_mark = mold = None
     other_moisture = False
+    observed_moisture = None
+    uncertain = set()
     for clause in _CLAUSE.split(question):
         wallpaper = _WALLPAPER.search(clause)
         if wallpaper and not lifting:
@@ -426,8 +435,18 @@ def read_conditions(question: str) -> Conditions:
                 water_mark = present
             if "곰팡이" in group[0]:
                 mold = present
-            if re.search(r"결로|누수|젖", group[0]):
+            if re.search(r"결로|누수", group[0]):
                 other_moisture = present
+        wet_events = [
+            *((match.end(), True) for match in _WET_OBSERVED.finditer(clause)),
+            *((match.end(), False) for match in _WET_NEGATED.finditer(clause)),
+            *((match.end(), None) for match in _WET_UNCERTAIN.finditer(clause)),
+        ]
+        for _, observed_moisture in sorted(wet_events, key=lambda item: item[0]):
+            if observed_moisture is None:
+                uncertain.add("moisture")
+            else:
+                uncertain.discard("moisture")
 
     furniture = FURNITURE.search(question) if _LIVING.search(question) else None
     one_wall = ONE_WALL.search(question)
@@ -435,7 +454,9 @@ def read_conditions(question: str) -> Conditions:
         lifting=lifting,
         water_mark=water_mark,
         mold=mold,
-        moisture=mold is True or water_mark is True or other_moisture,
+        moisture=mold is True or water_mark is True or other_moisture or observed_moisture is True,
+        observed_moisture=observed_moisture,
+        uncertain=frozenset(uncertain),
         furniture=furniture[0] if furniture else None,
         one_wall=bool(
             one_wall and re.match(r"\s*만(?!\s*(?:말고|아니라|빼고))", question[one_wall.end() :])

@@ -191,6 +191,8 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
         or conditions.lifting
         or conditions.water_mark
         or interpreted_moisture
+        or conditions.observed_moisture is not None
+        or "moisture" in conditions.uncertain
         or task.slot in {"dobae.mold", "dobae.water_mark"}
     ):
         pair = _MATERIAL_PAIR.search(question) if not use_model else None

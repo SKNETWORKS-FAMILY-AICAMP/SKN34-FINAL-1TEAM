@@ -381,6 +381,14 @@ async def run_turn(
             g = g.model_copy(update={"route": "trade", "trades": [waiting["trade"]]})
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
                 slot=slot, value=value, asked=asked)  # fmt: skip
+    if ctx.mode == "free" and task.route == "trade" and task.trades == ["dobae"]:
+        from app.agent.v3.specialists.dobae.question import read_conditions
+
+        observed = read_conditions(task.search_text)
+        if observed.observed_moisture is not None or "moisture" in observed.uncertain:
+            kb = replace(
+                kb, interpretations={**kb.interpretations, ("dobae", task.search_text): observed}
+            )
     if task.slot == "dobae.mold" and task.trades == ["dobae"]:
         from app.agent.v3.specialists.dobae.question import read_conditions
 

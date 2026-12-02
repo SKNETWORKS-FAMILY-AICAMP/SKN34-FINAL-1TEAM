@@ -1255,6 +1255,56 @@ def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypat
     assert second.answer.vendor
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "벽지 뒤쪽이 젖었어요.",
+        "벽지 뒤쪽이 축축해요.",
+        "벽지 뒤쪽에 습기가 남아 있어요.",
+    ],
+)
+def test_free_mode_records_observed_moisture_in_answer_and_vendor(question):
+    from app.agent.v3.specialists.dobae.question import read_conditions
+
+    conditions = read_conditions(question)
+    assert conditions.observed_moisture is True
+    assert conditions.moisture is True
+    answer = asyncio.run(run_turn(question, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" in answer.plain()
+    assert "습기가 확인된 부분" in " ".join(answer.vendor)
+
+
+def test_free_mode_moisture_uncertainty_and_dry_correction():
+    from app.agent.v3.specialists.dobae.question import read_conditions, water_mark_choice
+
+    uncertain = "벽지 뒤쪽에 습기가 있는지 모르겠어요."
+    conditions = read_conditions(uncertain)
+    assert conditions.observed_moisture is None
+    assert "moisture" in conditions.uncertain
+    answer = asyncio.run(run_turn(uncertain, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" not in answer.plain()
+    assert "습기가 남아 있는지" in " ".join(answer.vendor)
+
+    dried = "벽지가 젖었는데 지금은 말랐어요."
+    conditions = read_conditions(dried)
+    assert conditions.observed_moisture is False
+    answer = asyncio.run(run_turn(dried, CTX, kb=repo_kb())).answer
+    assert "습기가 확인된 부분" not in answer.plain()
+    assert answer.vendor == []
+
+    prior = "벽지 뒤쪽이 젖었어요. 곰팡이는 없어요."
+    followed = water_mark_choice(prior, "있어요")
+    assert followed and followed.observed_moisture is True
+    assert followed.water_mark is True
+    assert "습기가 확인된 부분" in followed.inspection_area
+
+    after_dry = water_mark_choice(f"{prior} 지금은 말랐어요.", "있어요")
+    assert after_dry and after_dry.observed_moisture is False
+    assert "습기가 확인된 부분" not in after_dry.inspection_area
+    assert read_conditions("곰팡이가 보여요.").observed_moisture is None
+    assert read_conditions("벽지 뒤에 누수 흔적이 있어요.").observed_moisture is None
+
+
 @pytest.mark.parametrize("duration_only", [True, False])
 def test_dobae_vendor_request_uses_duration_intent(monkeypatch, duration_only):
     from app.agent.v3.specialists.dobae.question import interpret_question
