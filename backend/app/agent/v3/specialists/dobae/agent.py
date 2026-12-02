@@ -295,7 +295,9 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
                 f"새 벽지로 덮기 전에 {', '.join(conditions.inspection_checks)} "
                 "실측 때 업체에 확인해 달라고 요청하세요."
             )
-        elif task.slot or conditions.moisture:
+        elif conditions.moisture or (
+            task.slot is not None and not (task.slot == "dobae.mold" and conditions.mold is False)
+        ):
             lines.append(
                 "새 벽지로 덮기 전에 해당 부분과 주변 벽지에 습기가 남아 있는지, "
                 "누수·결로 가능성과 벽지 뒤쪽 바탕 손상 여부를 실측 때 업체에 확인해 달라고 요청하세요."
@@ -312,10 +314,13 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
     )
 
     unknown_sign = conditions.mold is None or conditions.water_mark is None
+    missing_sign = (
+        task.slot == "dobae.mold" and conditions.mold is False and conditions.water_mark is None
+    )
     if (
-        conditions.lifting
+        ((conditions.lifting is True and not task.slot) or missing_sign)
         and unknown_sign
-        and not (tile or conditions.moisture or task.slot or NO_EXTRACT.intersection(task.policy))
+        and not (tile or conditions.moisture or NO_EXTRACT.intersection(task.policy))
     ):
         slot = next(slot for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold")
         prompt = slot.question

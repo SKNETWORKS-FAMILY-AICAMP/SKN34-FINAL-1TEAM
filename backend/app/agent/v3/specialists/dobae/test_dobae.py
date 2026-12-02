@@ -1115,6 +1115,42 @@ def test_current_fact_overrides_prior_group_and_slot_question_is_not_evidence(mo
     assert conditions.moisture is False
 
 
+def test_mold_correction_asks_about_unconfirmed_water_mark_without_generic_moisture_check(
+    monkeypatch,
+):
+    previous = "벽지에 곰팡이가 보여요."
+    question = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        payload = json.loads(messages[-1][1])
+        assert payload["질문"] == question
+        assert payload["문맥"] == previous
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": ["mold"], "value": True, "quote": previous},
+                    {"symptoms": ["mold"], "value": False, "quote": question},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    answer = asyncio.run(run_turn(question, ctx, kb=repo_kb(), waiting=waiting)).answer
+
+    assert answer.ask is not None
+    assert answer.ask.question == "벽에 물자국이 있나요?"
+    assert answer.vendor == []
+    plain = answer.plain()
+    assert "습기가 남아 있는지" not in plain
+    assert "누수·결로 가능성" not in plain
+    assert "벽지 뒤쪽 바탕 손상 여부" not in plain
+
+
 @pytest.mark.parametrize("duration_only", [True, False])
 def test_dobae_vendor_request_uses_duration_intent(monkeypatch, duration_only):
     from app.agent.v3.specialists.dobae.question import interpret_question
