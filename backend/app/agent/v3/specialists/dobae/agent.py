@@ -191,7 +191,7 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
         or conditions.lifting
         or conditions.water_mark
         or interpreted_moisture
-        or task.slot == "dobae.mold"
+        or task.slot in {"dobae.mold", "dobae.water_mark"}
     ):
         pair = _MATERIAL_PAIR.search(question) if not use_model else None
         general = bool(pair and _GENERAL_COMPARISON.match(question, pair.end()))
@@ -295,9 +295,7 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
                 f"새 벽지로 덮기 전에 {', '.join(conditions.inspection_checks)} "
                 "실측 때 업체에 확인해 달라고 요청하세요."
             )
-        elif conditions.moisture or (
-            task.slot is not None and not (task.slot == "dobae.mold" and conditions.mold is False)
-        ):
+        elif conditions.moisture or (task.slot == "dobae.mold" and conditions.mold is not False):
             lines.append(
                 "새 벽지로 덮기 전에 해당 부분과 주변 벽지에 습기가 남아 있는지, "
                 "누수·결로 가능성과 벽지 뒤쪽 바탕 손상 여부를 실측 때 업체에 확인해 달라고 요청하세요."
@@ -322,11 +320,11 @@ def run(task: Task, kb: KB, run_common: TradeRunner) -> Part:
         and unknown_sign
         and not (tile or conditions.moisture or NO_EXTRACT.intersection(task.policy))
     ):
-        slot = next(slot for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold")
+        water_mark_only = conditions.mold is False and conditions.water_mark is None
+        slot_key = "dobae.water_mark" if water_mark_only else "dobae.mold"
+        slot = next(slot for slot in BY_CODE["dobae"].slots if slot.key == slot_key)
         prompt = slot.question
-        if conditions.mold is False:
-            prompt = "벽에 물자국이 있나요?"
-        elif conditions.water_mark is False:
+        if conditions.water_mark is False and not water_mark_only:
             prompt = "벽에 곰팡이가 있나요?"
         part.ask = AskSlot(
             trade="dobae", slot=slot.key, question=prompt, options=list(slot.options)

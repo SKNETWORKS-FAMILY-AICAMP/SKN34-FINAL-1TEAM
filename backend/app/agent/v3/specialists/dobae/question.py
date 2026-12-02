@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -406,7 +406,7 @@ def conditions_for(kb: KB, question: str) -> Conditions:
 def read_conditions(question: str) -> Conditions:
     lifting = False
     water_mark = mold = None
-    moisture = False
+    other_moisture = False
     for clause in _CLAUSE.split(question):
         wallpaper = _WALLPAPER.search(clause)
         if wallpaper and not lifting:
@@ -426,7 +426,8 @@ def read_conditions(question: str) -> Conditions:
                 water_mark = present
             if "곰팡이" in group[0]:
                 mold = present
-            moisture |= present
+            if re.search(r"결로|누수|젖", group[0]):
+                other_moisture = present
 
     furniture = FURNITURE.search(question) if _LIVING.search(question) else None
     one_wall = ONE_WALL.search(question)
@@ -434,7 +435,7 @@ def read_conditions(question: str) -> Conditions:
         lifting=lifting,
         water_mark=water_mark,
         mold=mold,
-        moisture=moisture,
+        moisture=mold is True or water_mark is True or other_moisture,
         furniture=furniture[0] if furniture else None,
         one_wall=bool(
             one_wall and re.match(r"\s*만(?!\s*(?:말고|아니라|빼고))", question[one_wall.end() :])
@@ -442,4 +443,32 @@ def read_conditions(question: str) -> Conditions:
         ceiling_excluded=bool(_CEILING_EXCLUDED.search(question)),
         small_room=bool(re.search(r"작은\s*방", question)),
         tile_surface=bool(TILE_SURFACE.search(question)),
+    )
+
+
+def water_mark_choice(previous: str, value: str) -> Conditions | None:
+    """물자국 확인 슬롯의 짧은 답을 이전 고객 관찰에 적용한다."""
+    choices = {
+        "있어요": True,
+        "없어요": False,
+        "아직 몰라요": None,
+        "네": True,
+        "아니요": False,
+        "모르겠어요": None,
+    }
+    reply = value.strip()
+    if reply not in choices:
+        return None
+    prior = read_conditions(previous)
+    water_mark = choices[reply]
+    uncertain = set(prior.uncertain)
+    if water_mark is None:
+        uncertain.add("water_mark")
+    else:
+        uncertain.discard("water_mark")
+    return replace(
+        prior,
+        water_mark=water_mark,
+        moisture=prior.mold is True or water_mark is True or prior.observed_moisture is True,
+        uncertain=frozenset(uncertain),
     )

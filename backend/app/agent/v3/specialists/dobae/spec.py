@@ -51,6 +51,9 @@ def build(spec_type: type[TradeSpec], slot_type: type[Slot]) -> TradeSpec:
                 "dobae.mold", "벽에 곰팡이나 물자국이 있나요?", ("있어요", "없어요", "아직 몰라요")
             ),
             slot_type(
+                "dobae.water_mark", "벽에 물자국이 있나요?", ("있어요", "없어요", "아직 몰라요")
+            ),
+            slot_type(
                 "dobae.area_basis",
                 "넣으신 면적이 공급면적인가요, 전용면적인가요?",
                 ("공급면적이에요", "전용면적이에요", "아직 몰라요"),

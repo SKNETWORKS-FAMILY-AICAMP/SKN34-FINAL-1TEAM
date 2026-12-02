@@ -1151,6 +1151,110 @@ def test_mold_correction_asks_about_unconfirmed_water_mark_without_generic_moist
     assert "벽지 뒤쪽 바탕 손상 여부" not in plain
 
 
+def test_explicit_mold_denial_does_not_depend_on_model_symptom_extraction(monkeypatch):
+    previous = "벽지에 곰팡이가 보여요."
+    correction = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        return schema.model_validate({"facts": [], "symptom_groups": [], "request": None})
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    result = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))
+
+    assert result.answer.ask and result.answer.ask.slot == "dobae.water_mark"
+    assert result.answer.vendor == []
+    assert "곰팡이가 보이는 부분" not in result.answer.plain()
+    assert "습기가 남아 있는지" not in result.answer.plain()
+
+
+@pytest.mark.parametrize("use_button", [False, True])
+@pytest.mark.parametrize("mode", ["free", "llm"])
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [("있어요", True), ("없어요", False), ("아직 몰라요", None)],
+)
+def test_water_mark_followup_uses_its_question_slot(monkeypatch, use_button, mode, reply, expected):
+    previous = "벽지에 곰팡이가 보여요."
+    correction = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        payload = json.loads(messages[-1][1])
+        assert payload["질문"] == correction
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": ["mold"], "value": True, "quote": previous},
+                    {"symptoms": ["mold"], "value": False, "quote": correction},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": mode, "view": "thread"})
+    original_wait = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=original_wait))
+    assert first.answer.ask and first.answer.ask.question == "벽에 물자국이 있나요?"
+    assert first.answer.ask.slot == "dobae.water_mark"
+    assert first.waiting and first.waiting["q"] == f"{previous}\n{correction}"
+
+    button = (
+        Button(route="trade", trade="dobae", slot="dobae.water_mark", value=reply)
+        if use_button
+        else None
+    )
+    second = asyncio.run(run_turn(reply, ctx, kb=repo_kb(), waiting=first.waiting, button=button))
+    assert second.answer.ask is None
+    assert second.waiting is None
+    answer = second.answer.plain()
+    vendor = " ".join(second.answer.vendor)
+    assert "곰팡이가 보이는 부분" not in answer + vendor
+    if expected is True:
+        assert "물자국이 생긴 부분" in answer + vendor
+        assert second.answer.vendor
+    elif expected is False:
+        assert "물자국이 생긴 부분" not in answer + vendor
+        assert second.answer.vendor == []
+    else:
+        assert "물자국이 있는지" in answer + vendor
+        assert second.answer.vendor
+
+
+def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypatch):
+    previous = "벽지가 들떴고 곰팡이가 보여요."
+    correction = "다시 보니 곰팡이는 없어요."
+
+    async def structured(role, schema, messages):
+        return schema.model_validate(
+            {
+                "facts": [],
+                "symptom_groups": [
+                    {"symptoms": ["lifting", "mold"], "value": True, "quote": previous},
+                    {"symptoms": ["mold"], "value": False, "quote": correction},
+                ],
+                "request": None,
+            }
+        )
+
+    monkeypatch.setattr(llm, "structured", structured)
+    monkeypatch.setattr(llm.settings, "jev_enabled", False)
+    ctx = CTX.model_copy(update={"mode": "llm", "view": "thread"})
+    waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": previous}
+    first = asyncio.run(run_turn(correction, ctx, kb=repo_kb(), waiting=waiting))
+    assert first.waiting and first.waiting["slot"] == "dobae.water_mark"
+    second = asyncio.run(run_turn("없어요", ctx, kb=repo_kb(), waiting=first.waiting))
+    assert second.answer.ask is None
+    assert "벽지가 들뜬 부분" in second.answer.plain()
+    assert "곰팡이가 보이는 부분" not in second.answer.plain()
+    assert "물자국이 생긴 부분" not in second.answer.plain()
+    assert second.answer.vendor
+
+
 @pytest.mark.parametrize("duration_only", [True, False])
 def test_dobae_vendor_request_uses_duration_intent(monkeypatch, duration_only):
     from app.agent.v3.specialists.dobae.question import interpret_question

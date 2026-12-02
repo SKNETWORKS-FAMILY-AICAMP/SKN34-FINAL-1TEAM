@@ -171,6 +171,10 @@ async def _interpret(
         if task.route != "trade" or not task.trades:
             continue
         code = task.trades[0]
+        seeded = kb.interpretations.get((code, task.search_text))
+        if seeded is not None:
+            results[code, task.search_text] = seeded
+            continue
         if code in before_split:
             results[code, task.search_text] = before_split[code]
             continue
@@ -190,6 +194,9 @@ async def _interpret(
                 continue
         question = masked if task.slot else task.text
         context = task.asked if task.slot else masked if masked != question else ""
+        if task.slot == "dobae.water_mark":
+            slot = next(slot for slot in BY_CODE[code].slots if slot.key == task.slot)
+            context = f"{context}\n확인 중인 질문: {slot.question}"
         if not question:
             continue
         try:
@@ -374,6 +381,26 @@ async def run_turn(
             g = g.model_copy(update={"route": "trade", "trades": [waiting["trade"]]})
     task = Task(text=masked, route=g.route, trades=g.trades, policy=g.policy, ctx=ctx, facts=facts,
                 slot=slot, value=value, asked=asked)  # fmt: skip
+    if task.slot == "dobae.mold" and task.trades == ["dobae"]:
+        from app.agent.v3.specialists.dobae.question import read_conditions
+
+        current = read_conditions(masked)
+        if current.mold is False and not re.search(
+            r"물자국|습기|들뜨|젖|누수|결로|도배|시공|작업|방법|언제|어떻게|견적|가구|바탕|\?",
+            masked,
+        ):
+            corrected = read_conditions(task.search_text)
+            kb = replace(
+                kb, interpretations={**kb.interpretations, ("dobae", task.search_text): corrected}
+            )
+    if task.slot == "dobae.water_mark" and task.trades == ["dobae"]:
+        from app.agent.v3.specialists.dobae.question import water_mark_choice
+
+        parsed = water_mark_choice(task.asked, task.value or "")
+        if parsed is not None:
+            kb = replace(
+                kb, interpretations={**kb.interpretations, ("dobae", task.search_text): parsed}
+            )
     tasks = orchestrator.split(task) if g.route == "multi" else [task]
     if g.route == "multi" and excluded_trades:
         tasks = [
@@ -468,5 +495,13 @@ async def run_turn(
     )  # 결론 한 줄 · 이 집 견적서 카드 · 업체에 요청할 말
     new_wait = None
     if ans.ask is not None:
-        new_wait = {"route": "trade", "trade": ans.ask.trade, "slot": ans.ask.slot, "q": masked}
+        question_context = masked
+        if ans.ask.slot == "dobae.water_mark" and waiting and waiting.get("q"):
+            question_context = f"{waiting['q']}\n{masked}"[-TEXT_MAX:]
+        new_wait = {
+            "route": "trade",
+            "trade": ans.ask.trade,
+            "slot": ans.ask.slot,
+            "q": question_context,
+        }
     return TurnResult(ans, new_wait, g.label, g.confidence, g.source)
