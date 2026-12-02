@@ -51,17 +51,6 @@ class TurnResult:
     source: str
 
 
-def ignore_words(facts: ProjectFacts | None) -> list[str]:
-    """업체 이름(예: '마루와벽')을 공종 낱말로 읽지 않게."""
-    if facts is None:
-        return []
-    names = list(facts.visit_draft.vendors) if facts.visit_draft else []
-    if facts.visit_draft:
-        names += [r.vendor for r in facts.visit_draft.ranges]
-    names += [e.vendor for e in facts.estimates]
-    return sorted({n for n in names if n}, key=len, reverse=True)
-
-
 def _out(text: str, flags: list[str], facts: ProjectFacts | None) -> Part:
     part = Part(route="out_of_scope")
     found = trades_in(text)
@@ -252,7 +241,7 @@ async def run_turn(
     load_vectors: VectorLookup | None = None,
 ) -> TurnResult:
     masked = check.mask(text or "").strip()[:TEXT_MAX]
-    ignored = ignore_words(facts)
+    ignored = gate_mod.ignore_words(facts)
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
     g = gate_mod.gate(

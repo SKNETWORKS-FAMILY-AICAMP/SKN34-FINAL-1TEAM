@@ -11,6 +11,7 @@ from v3_kb import repo_kb
 
 from app.agent import llm
 from app.agent.v3 import check, llm_mode, orchestrator
+from app.agent.v3 import gate as gate_mod
 from app.agent.v3.schemas import (
     AgentAnswer,
     Button,
@@ -342,6 +343,50 @@ def test_multi_turn_keeps_distinct_questions_for_the_same_trade():
     assert [span[2] for piece in wood for span in piece.source_spans] == [first, last]
     assert wood[1].source_spans[0][0] == question.index(last)
     assert turn(question).answer.trace.parts.count("trade:mokgong") == 2
+
+
+def test_orchestrator_split_does_not_route_project_vendor_name_as_trade(monkeypatch):
+    from app.agent.v3.answer import Task
+
+    question = (
+        "마루와벽 업체에 목공 문틀 교체를 문의하려면 어떤 점을 확인해야 해요? "
+        "그리고 도배 공정은 어떤 순서로 진행해요?"
+    )
+    monkeypatch.setattr(gate_mod.clf, "probs", lambda _text: {"trade": 0.99})
+    assert "마루와벽" in FACTS.visit_draft.vendors
+
+    ignored = gate_mod.ignore_words(FACTS)
+    initial = gate_mod.gate(question, has_project=True, ignore=ignored)
+    assert initial.route == "multi"
+    assert initial.trades == ["mokgong", "dobae"]
+
+    task = Task(
+        text=question,
+        route=initial.route,
+        trades=initial.trades,
+        policy=initial.policy,
+        ctx=CTX,
+        facts=FACTS,
+    )
+    pieces = orchestrator.split(task)
+    assigned_trades = [trade for piece in pieces for trade in piece.trades]
+
+    assert assigned_trades == ["mokgong", "dobae"]
+    wood = next(piece for piece in pieces if piece.trades == ["mokgong"])
+    assert wood.source_question == question
+    assert all(question[start:end] == quote for start, end, quote in wood.source_spans)
+    real_gate = gate_mod.gate
+    first_piece = gate_mod.parts_of(question)[0]
+
+    def hide_first_piece_trades(text, **kwargs):
+        result = real_gate(text, **kwargs)
+        if text == first_piece:
+            return result.model_copy(update={"route": "out_of_scope", "trades": []})
+        return result
+
+    monkeypatch.setattr(gate_mod, "gate", hide_first_piece_trades)
+    fallback_pieces = orchestrator.split(task)
+    assert [trade for piece in fallback_pieces for trade in piece.trades] == ["mokgong", "dobae"]
 
 
 def test_multi_keeps_guide_evidence_without_rewriting_other_trade(monkeypatch):

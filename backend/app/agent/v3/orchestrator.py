@@ -16,7 +16,7 @@ from app.agent.v3 import gate as gate_mod
 from app.agent.v3 import guide, quote_explain, schedule_agent, templates, trade_agent
 from app.agent.v3.answer import KB, Part, Task
 from app.agent.v3.schemas import Route, Section, Sentence, TradeCode
-from app.agent.v3.trades import BY_CODE, ORDER_CITES, ORDER_RULES, mention_spans, rules, trades_in
+from app.agent.v3.trades import BY_CODE, ORDER_CITES, ORDER_RULES, mention_spans, rules
 
 MAX_PARTS = 3
 # 공사 순서 · 같이 하기를 묻는 말. 없으면 순서 문장을 붙이지 않아요('뭐가 더 쉬워요?'에 순서는 딴말)
@@ -36,6 +36,7 @@ def split(task: Task) -> list[Task]:
     """조각 Task 목록. 조각의 route가 다시 multi · 되묻기면 공종이 있으면 trade, 없으면 가이드."""
     out: list[Task] = []
     has_project = task.facts is not None
+    ignored = gate_mod.ignore_words(task.facts)
     pieces = gate_mod.parts_of(task.text)
     if len(pieces) >= 2:
         source_cursor = 0
@@ -45,9 +46,9 @@ def split(task: Task) -> list[Task]:
                 raise ValueError("orchestrator_source_piece_not_found")
             source_end = source_start + len(p)
             source_cursor = source_end
-            g = gate_mod.gate(p, view=task.ctx.view, has_project=has_project)
+            g = gate_mod.gate(p, view=task.ctx.view, has_project=has_project, ignore=ignored)
             route: Route = g.route
-            tr = g.trades or trades_in(p)
+            tr = g.trades or gate_mod.trade_codes(p, ignored)
             if route in ("multi", "ask_back", "out_of_scope"):
                 route = "trade" if tr else "guide"
             if route == "trade" and len(tr) >= 2:

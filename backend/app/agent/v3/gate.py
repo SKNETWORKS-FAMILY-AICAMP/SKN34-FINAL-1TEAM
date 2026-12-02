@@ -13,7 +13,7 @@ from itertools import pairwise
 
 from app.agent import intent as clf
 from app.agent.v3 import policy, trades
-from app.agent.v3.schemas import Button, Choice, GateResult, Route, View
+from app.agent.v3.schemas import Button, Choice, GateResult, ProjectFacts, Route, TradeCode, View
 
 THRESHOLD = 0.7  # settings.intent_confidence_threshold와 같은 값(E1 기준값 곡선으로 다시 봄)
 LABEL_ROUTE: dict[str, Route] = {
@@ -75,6 +75,21 @@ def _strip(text: str, ignore: list[str]) -> str:
         if w:
             text = text.replace(w, " ")
     return text
+
+
+def ignore_words(facts: ProjectFacts | None) -> list[str]:
+    """업체 이름을 공종 낱말로 읽지 않게 한다."""
+    if facts is None:
+        return []
+    names = list(facts.visit_draft.vendors) if facts.visit_draft else []
+    if facts.visit_draft:
+        names += [item.vendor for item in facts.visit_draft.ranges]
+    names += [item.vendor for item in facts.estimates]
+    return sorted({name for name in names if name}, key=len, reverse=True)
+
+
+def trade_codes(text: str, ignore: list[str] | None = None) -> list[TradeCode]:
+    return trades.trades_in(_strip(text or "", ignore or []))
 
 
 def _signals(text: str, found: list[str]) -> dict[str, bool]:
