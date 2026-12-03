@@ -13,6 +13,7 @@ from app.agent.v3.answer import Part, Task
 from app.agent.v3.schemas import Section, Sentence, TurnContext
 from app.agent.v3.specialists import registered
 from app.agent.v3.specialists.mokgong import agent
+from app.agent.v3.turn import run_turn
 from app.config import settings
 
 QUESTION = "목공 자재를 고를 때 무엇을 확인해야 하나요?"
@@ -223,23 +224,28 @@ def test_orchestrator_routes_mokgong_to_registered_agent(monkeypatch: pytest.Mon
     assert failed == 0
 
 
-def test_common_price_card_is_rejected_for_method_goal_only(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("question", "expected_card"),
+    [
+        ("천장 평탄화는 어떤 상태면 안 해도 괜찮아요?", "mokgong.method.ceiling-flattening"),
+        ("천장 평탄화는 견적서에 어떻게 적혀요?", "mokgong.price.quote-units"),
+        ("방문을 교체할 때 문틀과 문선은 어떻게 다른가요?", "mokgong.term.door-frame-casing"),
+    ],
+)
+def test_free_turn_card_matches_mokgong_question_goal(
+    monkeypatch: pytest.MonkeyPatch, question: str, expected_card: str
 ) -> None:
-    kb = repo_kb()
-    card = kb.cards.by_id["mokgong.price.quote-units"]
-    common = Part(
-        route="trade",
-        trade="mokgong",
-        used_cards=[card.tag],
-        used_chunks=card.cites(),
-    )
-    monkeypatch.setattr(agent.bm25, "policy_of", lambda _: ([], set()))
-
-    question = "천장 평탄화는 어떤 상태면 안 해도 괜찮아요?"
-    price_question = "천장 평탄화는 견적서에 어떻게 적혀요?"
-    assert not agent._common_answer_approved(common, kb, question)
-    assert agent._common_answer_approved(common, kb, price_question)
+    monkeypatch.setattr(settings, "llm_live", False)
+    ctx = TurnContext(user_id=uuid4(), today=date(2026, 12, 1), mode="free")
+    answer = asyncio.run(run_turn(question, ctx, kb=repo_kb())).answer
+    assert any(c.startswith(f"card:{expected_card}@") for c in answer.trace.cards)
+    if expected_card == "mokgong.method.ceiling-flattening":
+        assert "card:mokgong.price.quote-units@2" not in answer.trace.cards
+    if expected_card == "mokgong.term.door-frame-casing":
+        section = next(s for s in answer.sections if s.source == "card")
+        assert "문틀" in answer.lead
+        assert any("문선" in sentence.text for sentence in section.sentences)
+        assert {"K914", "K178", "K5032"} <= {source["ref"] for source in section.sources}
 
 
 @pytest.mark.parametrize("status", ["complete", "partial"])

@@ -180,7 +180,16 @@ def knowledge(
     hits = search(kb, q, trade)
     top = [h.ref for h in hits.hits[:8]]
     want = [trade] if trade and trade != "common" else None
-    matches = cards.find(kb.cards, q, trades=want, intents=intents, k=4)
+    method_goal = False
+    if trade == "mokgong":
+        from app.agent.v3.specialists.mokgong import topics
+
+        method_goal = topics.main_goal(q) == "method"
+    matches = [
+        m
+        for m in cards.find(kb.cards, q, trades=want, intents=intents, k=4)
+        if not (method_goal and "price" in m.card.policy)
+    ]
     restricted = NO_EXTRACT & set(policy)
     lookup_text = q if restricted else _lookup_text(kb, q, trade)
     # 담당이 원문과 정확히 연결한 카드가 있으면 그 결정을 유지한다.
@@ -190,11 +199,19 @@ def knowledge(
         interpreted = kb.interpretations.get((trade, q)) if trade else None
         for card_id in getattr(interpreted, "preferred_cards", ()):
             preferred = kb.cards.by_id.get(card_id)
-            if preferred and _supported_card(kb, preferred, q, trade, intents):
+            if (
+                preferred
+                and not (method_goal and "price" in preferred.policy)
+                and _supported_card(kb, preferred, q, trade, intents)
+            ):
                 use_card(part, kb, preferred, route=route, trade=trade, facts=facts)
                 return "card"
     if lookup_text != q:
-        matches = cards.find(kb.cards, lookup_text, trades=want, intents=intents, k=4)
+        matches = [
+            m
+            for m in cards.find(kb.cards, lookup_text, trades=want, intents=intents, k=4)
+            if not (method_goal and "price" in m.card.policy)
+        ]
     # 검색 맞물림 후보: 위 조각을 인용한 카드(열쇠 말이 달라도 근거가 같은 카드)
     seen = {m.card.id for m in matches}
     allow = set(want or ()) | {"common"} if want else None
@@ -202,6 +219,7 @@ def knowledge(
         i for r in top for i in kb.cards.by_cite.get(r, [])
         if kb.cards.cards[i].id not in seen and (allow is None or kb.cards.cards[i].trade in allow)
         and (intents is None or kb.cards.cards[i].intent in intents)
+        and not (method_goal and "price" in kb.cards.cards[i].policy)
     ]  # fmt: skip
     matches += cards.score(kb.cards, lookup_text, list(dict.fromkeys(extra)))
     if lookup_text != q:
