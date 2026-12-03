@@ -310,6 +310,7 @@ def _common_answer_approved(part: Part, kb: KB, question: str) -> bool:
     """Accept only current reviewed cards or exact-manifest direct extracts."""
     if part.used_cards:
         _, excluded = bm25.policy_of(question)
+        goal = topics.main_goal(question, tuple(topics.topics(question)))
         for tag in part.used_cards:
             card_id = tag.removeprefix("card:").split("@", 1)[0]
             card = kb.cards.by_id.get(card_id)
@@ -320,6 +321,9 @@ def _common_answer_approved(part: Part, kb: KB, question: str) -> bool:
                 or card.verified.status not in {"author_checked", "ok"}
                 or (card.review_by is not None and card.review_by < date.today())
             ):
+                return False
+            # 가격 카드가 천장 평탄화 같은 낱말만 겹쳐 공법 질문에 붙는 일을 막는다.
+            if "price" in card.policy and goal == "method":
                 return False
             refs = list(card.cites())
             if not refs or any(

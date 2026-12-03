@@ -223,6 +223,25 @@ def test_orchestrator_routes_mokgong_to_registered_agent(monkeypatch: pytest.Mon
     assert failed == 0
 
 
+def test_common_price_card_is_rejected_for_method_goal_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kb = repo_kb()
+    card = kb.cards.by_id["mokgong.price.quote-units"]
+    common = Part(
+        route="trade",
+        trade="mokgong",
+        used_cards=[card.tag],
+        used_chunks=card.cites(),
+    )
+    monkeypatch.setattr(agent.bm25, "policy_of", lambda _: ([], set()))
+
+    question = "천장 평탄화는 어떤 상태면 안 해도 괜찮아요?"
+    price_question = "천장 평탄화는 견적서에 어떻게 적혀요?"
+    assert not agent._common_answer_approved(common, kb, question)
+    assert agent._common_answer_approved(common, kb, price_question)
+
+
 @pytest.mark.parametrize("status", ["complete", "partial"])
 def test_public_part_preserves_source_citation_and_notice(status: str) -> None:
     claim_text = "몰딩 규격은 현장 치수를 확인한 뒤 정해야 합니다."
