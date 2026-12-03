@@ -114,7 +114,11 @@ async def jev_choice(text: str, instructions: str, criteria: dict[str, str]) -> 
 
 
 async def structured[T: BaseModel](
-    role: Role, schema: type[T], messages: list[tuple[str, str]]
+    role: Role,
+    schema: type[T],
+    messages: list[tuple[str, str]],
+    *,
+    timeout: float = 30,
 ) -> T:
     """messages(("system" | "user", 글))를 보내고 schema 모양으로 받는다."""
     if not settings.llm_live:
@@ -128,7 +132,7 @@ async def structured[T: BaseModel](
         model=name,
         api_key=settings.openai_api_key,
         reasoning_effort=effort,
-        timeout=30,
+        timeout=timeout,
         max_retries=1,
     ).with_structured_output(schema, method="json_schema", strict=True)
     try:  # 공급자 오류 · 시간 초과 · 모양 틀림을 한곳에서 LLMError로. 입력값은 남기지 않음

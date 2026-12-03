@@ -102,7 +102,7 @@ class ProjectModel:
 
             with get_usage_metadata_callback() as cb:
                 try:
-                    result = await llm.structured("trade", schema, messages)
+                    result = await llm.structured("trade", schema, messages, timeout=20)
                 finally:
                     record.usage = cb.usage_metadata or None
             record.ok = True
