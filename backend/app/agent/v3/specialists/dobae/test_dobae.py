@@ -3357,3 +3357,23 @@ def test_free_mode_latest_wet_observation_overrides_earlier_denial():
     answer = asyncio.run(run_turn(question, CTX, kb=repo_kb())).answer
     assert "습기가 확인된 부분" in answer.plain()
     assert "습기가 확인된 부분" in " ".join(answer.vendor)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("벽지 들뜸 이 없어요", {"lifting": False}),
+        ("벽지가 떨어져 있으면 어떻게 해요?", {"lifting": False}),
+        ("곰팡이 는 없어요", {"mold": False}),
+        ("물 자국 이 안 보여요", {"water_mark": False}),
+        ("벽 한 면 만 도배하고 천장 은 아예 안 해요", {"one_wall": True, "ceiling_excluded": True}),
+        ("벽 한 면 만 말고 전체 도배해요", {"one_wall": False}),
+    ],
+)
+def test_condition_parsing_handles_repeated_whitespace(question, expected):
+    from app.agent.v3.specialists.dobae.question import read_conditions
+
+    for separator in (" ", " \t  ", " " * 1024):
+        conditions = read_conditions(question.replace(" ", separator))
+        for field, value in expected.items():
+            assert getattr(conditions, field) is value

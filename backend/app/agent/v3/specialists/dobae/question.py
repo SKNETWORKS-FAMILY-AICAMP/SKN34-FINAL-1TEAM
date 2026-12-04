@@ -25,7 +25,7 @@ FURNITURE = re.compile(r"장롱|장농|붙박이\s*장|(?:장식|수납)장|가�
 ONE_WALL = re.compile(r"(?:한\s*쪽\s*벽|벽(?:면)?\s*(?:한\s*(?:면|쪽)|1\s*면))")
 _LIVING = re.compile(r"살면서|사는\s*중|거주\s*(?:중|하면서)|생활하면서")
 _CEILING_EXCLUDED = re.compile(
-    r"천장\s*(?:은|을|도)?\s*(?:그대로|빼|제외|(?:아예\s*)?안\s*(?:해|하|할|건드))"
+    r"천장 ?(?:은|을|도)? ?(?:그대로|빼|제외|(?:아예 ?)?안 ?(?:해|하|할|건드))"
 )
 _CLAUSE = re.compile(r"[.!?\n,]+")
 _WALLPAPER = re.compile(r"벽지|도배")
@@ -33,12 +33,12 @@ _LIFTING = re.compile(r"들뜨|들뜬|들뜸|들떠|들떴|벗겨|박리")
 _DETACHED = re.compile(r"벽지(?:가|는|도)?\s*(?:벽(?:면)?에서\s*)?(?:떨어지|떨어져|떨어졌)")
 _BEFORE_LIFTING = re.compile(r"(?:안|못)\s*$")
 _AFTER_LIFTING = re.compile(
-    r"(?:지\s*(?:않|못)|(?:는|\s*있으?)?\s*(?:다면|으면|면|경우)|도|\s*(?:은|이)?\s*없)"
+    r"(?:지 ?(?:않|못)|(?:는| ?있으?)? ?(?:다면|으면|면|경우)|도| ?(?:은|이)? ?없)"
 )
 _WATER_MARK = r"물\s*(?:자국|얼룩)"
 _MOISTURE = rf"곰팡이|{_WATER_MARK}|결로|누수|젖(?:은|었|어)"
 _MOISTURE_GROUP = re.compile(rf"(?:{_MOISTURE})(?:(?:이나|나|와|과|랑|하고)\s*(?:{_MOISTURE}))*")
-_ABSENT = re.compile(r"\s*(?:(?:은|는|이|가|도)\s*)?(?:없|안\s*보|보이지\s*않)")
+_ABSENT = re.compile(r" ?(?:(?:은|는|이|가|도) ?)?(?:없|안 ?보|보이지 ?않)")
 
 
 ComparisonCriterion = Literal["care", "price", "texture", "durability", "other"]
@@ -766,7 +766,9 @@ def read_conditions(question: str) -> Conditions:
     other_moisture = False
     observed_moisture = None
     uncertain = set()
-    for clause in _CLAUSE.split(question):
+    for raw_clause in _CLAUSE.split(question):
+        # 연속 공백을 한 칸으로 줄여 선택적 조사 주변의 정규식 역추적을 제한한다.
+        clause = " ".join(raw_clause.split())
         wallpaper = _WALLPAPER.search(clause)
         if wallpaper and not lifting:
             # '떨어지다'는 가구 등에도 쓰이므로 벽지가 떨어지는 문장만 받는다.
@@ -799,7 +801,8 @@ def read_conditions(question: str) -> Conditions:
                 uncertain.discard("moisture")
 
     furniture = FURNITURE.search(question) if _LIVING.search(question) else None
-    one_wall = ONE_WALL.search(question)
+    normalized = " ".join(question.split())
+    one_wall = ONE_WALL.search(normalized)
     return Conditions(
         lifting=lifting,
         water_mark=water_mark,
@@ -809,9 +812,9 @@ def read_conditions(question: str) -> Conditions:
         uncertain=frozenset(uncertain),
         furniture=furniture[0] if furniture else None,
         one_wall=bool(
-            one_wall and re.match(r"\s*만(?!\s*(?:말고|아니라|빼고))", question[one_wall.end() :])
+            one_wall and re.match(r" ?만(?! ?(?:말고|아니라|빼고))", normalized[one_wall.end() :])
         ),
-        ceiling_excluded=bool(_CEILING_EXCLUDED.search(question)),
+        ceiling_excluded=bool(_CEILING_EXCLUDED.search(normalized)),
         small_room=bool(re.search(r"작은\s*방", question)),
         tile_surface=bool(TILE_SURFACE.search(question)),
     )
