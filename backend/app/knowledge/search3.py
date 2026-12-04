@@ -6,22 +6,26 @@ bm25.search는 도배 · 목공 두 공정만 알아서 다른 공종 조각을 
 """
 
 from collections.abc import Mapping
+from time import perf_counter
+from weakref import ReferenceType, ref
 
-from app.knowledge import bm25
+from app.knowledge import bm25, search_diagnostics
 
-_scope_cache: dict[int, tuple[Mapping[str, str], dict[str, frozenset[str]]]] = {}
+_scope_cache: dict[
+    int, tuple[ReferenceType[bm25.Index], Mapping[str, str], dict[str, frozenset[str]]]
+] = {}
 
 
 def scopes(ix: bm25.Index, tags: Mapping[str, str]) -> dict[str, frozenset[str]]:
     """조각 번호 → 공종 코드 묶음(표시가 없거나 공통뿐이면 {'common'}). 색인마다 한 번 만든다."""
     hit = _scope_cache.get(id(ix))
-    if hit and hit[0] is tags:
-        return hit[1]
+    if hit and hit[0]() is ix and hit[1] is tags:
+        return hit[2]
     out: dict[str, frozenset[str]] = {}
     for x in ix.items:
         got = {tags.get(t) for t in x.chunk.trades} - {None, "common"}
         out[x.chunk.ref] = frozenset(got) if got else frozenset({"common"})  # type: ignore[arg-type]
-    _scope_cache[id(ix)] = (tags, out)
+    _scope_cache[id(ix)] = (ref(ix), tags, out)
     return out
 
 
@@ -41,9 +45,21 @@ def search(
     법 · 안전 · 금액 질문은 블로그 · 후기를 뺀다(bm25.POLICY). exclude_kinds: 더 뺄 출처 종류(예: 책).
     synonyms: 동의어로 바꾼 검색어로도 찾을지.
     """
-    if not ix.items:
-        return bm25.Result([], False, [])
+    observed = search_diagnostics.active.get() is not None
+    started = perf_counter() if observed else None
     main = (q or "")[:80]
+    if not ix.items:
+        result = bm25.Result([], False, [])
+        if started is not None:
+            return search_diagnostics.record(
+                main,
+                result,
+                top10=[],
+                trades=tuple(trades),
+                elapsed_ms=(perf_counter() - started) * 1000,
+                actual_k=k,
+            )
+        return result
     qs_all = [main]
     syn = bm25._syn_query(main) if synonyms else None
     if syn and syn not in qs_all:
@@ -72,10 +88,24 @@ def search(
                 b -= bm25.CONF["out_w"]
         return b
 
-    ranked = sorted(((s + bonus(x), x) for x, s in fused.items()), key=lambda p: -p[0])[:k]
+    ranked_all = sorted(((s + bonus(x), x) for x, s in fused.items()), key=lambda p: -p[0])
+    ranked = ranked_all[:k]
     best = max(bm25._coverage(qq, ranked[0][1]) for qq in qs_all) if ranked else 0.0
     hits = [make_hit(item, score) for score, item in ranked]
-    return bm25.Result(hits, best >= bm25.CONF["enough_cov"], kinds)
+    result = bm25.Result(hits, best >= bm25.CONF["enough_cov"], kinds)
+    if started is None:
+        return result
+    elapsed_ms = (perf_counter() - started) * 1000
+    # 실제 검색 결과를 그대로 두고 같은 정렬의 뒤쪽 후보만 진단에 추가한다.
+    top10 = hits[:10] + [make_hit(item, score) for score, item in ranked_all[len(hits) : 10]]
+    return search_diagnostics.record(
+        main,
+        result,
+        top10=top10,
+        trades=tuple(trades),
+        elapsed_ms=elapsed_ms,
+        actual_k=k,
+    )
 
 
 def make_hit(x: bm25.Item, s: float) -> bm25.Hit:

@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
+from app.agent import usage_diagnostics
 from app.config import settings
 
 Role = Literal["orchestrator", "trade", "quote_explanation", "schedule"]
@@ -49,18 +50,24 @@ async def embed_texts(texts: list[str]) -> tuple[str, list[list[float]]] | None:
     from openai import AsyncOpenAI, OpenAIError
 
     model = settings.openai_embedding_model
-    client = AsyncOpenAI(
-        api_key=settings.openai_api_key.get_secret_value(), timeout=10, max_retries=1
-    )
-    try:  # 공급자 오류 · 시간 초과는 조용히 임베딩 없이. 입력값은 남기지 않음
-        r = await client.embeddings.create(
-            model=model, input=[t[:300] for t in texts], dimensions=EMBED_DIMENSIONS
+    async with usage_diagnostics.openai_client(
+        "embedding", model, "embed", 10, "http_client"
+    ) as observed:
+        client = AsyncOpenAI(
+            api_key=settings.openai_api_key.get_secret_value(),
+            timeout=10,
+            max_retries=1,
+            **observed,
         )
-        return model, [list(d.embedding) for d in sorted(r.data, key=lambda d: d.index)]
-    except OpenAIError:
-        return None
-    finally:
-        await client.close()
+        try:  # 공급자 오류 · 시간 초과는 조용히 임베딩 없이. 입력값은 남기지 않음
+            r = await client.embeddings.create(
+                model=model, input=[t[:300] for t in texts], dimensions=EMBED_DIMENSIONS
+            )
+            return model, [list(d.embedding) for d in sorted(r.data, key=lambda d: d.index)]
+        except OpenAIError:
+            return None
+        finally:
+            await client.close()
 
 
 async def embed_query(text: str) -> tuple[str, list[float]] | None:
@@ -96,17 +103,24 @@ async def structured[T: BaseModel](
 
     # 설정 오류(빠진 키 이름 · 틀린 값)는 LLMError로 가리지 않고 그대로 낸다
     name, effort = model_for(role)
-    model = ChatOpenAI(
-        model=name,
-        api_key=settings.openai_api_key,
-        reasoning_effort=effort,
-        timeout=timeout,
-        max_retries=1,
-    ).with_structured_output(schema, method="json_schema", strict=True)
-    try:  # 공급자 오류 · 시간 초과 · 모양 틀림을 한곳에서 LLMError로. 입력값은 남기지 않음
-        return schema.model_validate(await model.ainvoke(sent))
-    except Exception as e:
-        raise LLMError(f"{role} 호출 실패") from e
+    with usage_diagnostics.stage(f"structured_{role}"):
+        async with usage_diagnostics.openai_client(
+            "openai", name, role, timeout, "http_async_client"
+        ) as observed:
+            model = ChatOpenAI(
+                model=name,
+                api_key=settings.openai_api_key,
+                reasoning_effort=effort,
+                timeout=timeout,
+                max_retries=1,
+                **observed,
+            ).with_structured_output(schema, method="json_schema", strict=True)
+            try:
+                result = await model.ainvoke(sent)
+                with usage_diagnostics.stage("structured_validation"):
+                    return schema.model_validate(result)
+            except Exception as error:
+                raise LLMError(f"{role} 호출 실패") from error
 
 
 CHAT_STUB_TEXT = "지금은 AI 답변을 쓸 수 없어요. 버튼으로 이어서 진행해 주세요."
@@ -152,31 +166,36 @@ async def chat_tools(system: str, messages: list[dict], tools: list[dict]) -> di
             msgs.append(AIMessage(parts(m["content"]), tool_calls=calls))
         else:
             msgs.append(ToolMessage(parts(m["content"]), tool_call_id=m.get("tool_call_id") or ""))
-    model = ChatOpenAI(
-        model=settings.openai_agent_model,
-        api_key=settings.openai_api_key,
-        reasoning_effort=settings.openai_reasoning_effort,
-        timeout=30,
-        max_retries=1,
-    )
-    if tools:
-        model = model.bind_tools(
-            [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": t["name"],
-                        "description": t.get("description", ""),
-                        "parameters": t.get("parameters") or {"type": "object", "properties": {}},
-                    },
-                }
-                for t in tools
-            ]
+    async with usage_diagnostics.openai_client(
+        "openai", settings.openai_agent_model, "chat_tools", 30, "http_async_client"
+    ) as observed:
+        model = ChatOpenAI(
+            model=settings.openai_agent_model,
+            api_key=settings.openai_api_key,
+            reasoning_effort=settings.openai_reasoning_effort,
+            timeout=30,
+            max_retries=1,
+            **observed,
         )
-    try:  # 공급자 오류 · 시간 초과를 한곳에서 LLMError로. 입력값은 남기지 않음
-        r = await model.ainvoke(msgs)
-    except Exception as e:
-        raise LLMError("chat 호출 실패") from e
+        if tools:
+            model = model.bind_tools(
+                [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": t["name"],
+                            "description": t.get("description", ""),
+                            "parameters": t.get("parameters")
+                            or {"type": "object", "properties": {}},
+                        },
+                    }
+                    for t in tools
+                ]
+            )
+        try:  # 공급자 오류 · 시간 초과를 한곳에서 LLMError로. 입력값은 남기지 않음
+            r = await model.ainvoke(msgs)
+        except Exception as e:
+            raise LLMError("chat 호출 실패") from e
     calls = [
         {"id": c.get("id") or "", "name": c["name"], "arguments": c.get("args") or {}}
         for c in r.tool_calls
