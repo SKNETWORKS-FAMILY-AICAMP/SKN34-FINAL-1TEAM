@@ -115,7 +115,7 @@ def test_vendor_request_uses_saved_line_state_without_quantity(state):
     from app.agent.v3.schemas import StandardLineFact
 
     line = StandardLineFact(key="waste", name="폐기물 처리", state=state)
-    first, _ = _vendor("폐기물 비용도 포함인가요?", line)
+    first, _ = _vendor("폐기물 비용도 포함인가요?", line, dobae_details=True)
     assert STATE_NOTE[state] in first
     assert "들었어요" not in first
     assert "업체" in first
@@ -132,7 +132,13 @@ def test_cited_conclusion_keeps_sentence_reference_without_api_change():
     original = AgentAnswer(sections=[Section(sentences=[sentence], source="card", route="trade")])
     result = house.shape(
         original,
-        Task(text="벽지 바탕을 확인해 주세요", route="trade", trades=["dobae"], policy=[], ctx=CTX),
+        Task(
+            text="벽지 바탕을 확인해 주세요",
+            route="trade",
+            trades=["dobae"],
+            policy=[],
+            ctx=CTX.model_copy(update={"mode": "llm"}),
+        ),
         vendor_request=("바탕 상태를 확인해 주세요.",),
     )
     assert result.plain().count(sentence.text) == 1
