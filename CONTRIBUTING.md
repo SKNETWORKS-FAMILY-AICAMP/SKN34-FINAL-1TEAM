@@ -14,6 +14,8 @@
 6. **승격 PR:** 공식 저장소의 `dev` → `main`으로 PR을 올립니다. 포함 작업·검증·배포 영향을 적고 리뷰 후 **merge commit**으로 병합합니다.
 7. **스테이징:** 공식 `main` push의 필수 CI가 모두 성공하면 해당 SHA의 [Deploy staging](.github/workflows/deploy-staging.yml)을 호출하고 실제 웹·API 상태를 확인합니다. `dev` 병합만으로는 배포하지 않습니다.
 
+지난 #266은 squash 승격으로 두 브랜치의 커밋 이력이 갈라졌습니다. 다음 승격 전에 당시 `dev`와 `main`의 파일 상태가 같음을 확인하고, `main`의 조상을 `dev`에 잇는 PR을 **merge commit**으로 병합합니다. 이 이력 연결 PR을 squash하면 충돌이 다시 남습니다.
+
 브랜치 이름은 영어 소문자·하이픈을 사용하고 커밋 제목은 `type: 한국어 요약`으로 씁니다. type: `feat`·`fix`·`docs`·`test`·`chore`·`refactor`·`prompt`·`eval`. 다른 사람의 PR에 임의 동기화 merge 커밋을 넣지 않습니다.
 
 ## fork 최신화 예시
