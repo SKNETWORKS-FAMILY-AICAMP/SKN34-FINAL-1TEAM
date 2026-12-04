@@ -15,7 +15,7 @@
 .fm { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 12px 16px; border-top: 1px solid var(--line); }
 .q { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 11px 12px; resize: none; line-height: 1.5; }
 
-/* 창 맨 위: 지금 공사의 표준견적서 합계 */
+/* 창 맨 위: 지금 공사의 시장견적서 합계 */
 .std { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-block: -10px -12px; font-size: var(--fs-sm); }
 .std strong { font-size: var(--fs-md); }
 .box { display: inline-flex; align-items: center; min-height: 28px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-s); font-size: var(--fs-sm); font-weight: 700; color: var(--ink); white-space: nowrap; }

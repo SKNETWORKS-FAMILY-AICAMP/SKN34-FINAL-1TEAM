@@ -1,4 +1,4 @@
-/* 시장 단가 표준견적서(/estimate). 틀은 내 공사 표준견적서(start/standard.module.css)와 같다 */
+/* 시장 단가 시장견적서(/estimate). 틀은 내 공사 시장견적서(start/standard.module.css)와 같다 */
 .group { display: flex; flex-direction: column; gap: 12px; padding: var(--mj-pad-group); border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); min-width: 0; word-break: keep-all; }
 .h2 { margin: 0; font-size: var(--mj-type-title-s); font-weight: var(--mj-weight-bold); line-height: var(--mj-lh-title); color: var(--mj-text); }
 
@@ -67,3 +67,44 @@
 .peekRest { position: relative; }
 .peekBlur { filter: blur(5px); user-select: none; pointer-events: none; }
 .peekNote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 16px; text-align: center; font-weight: var(--mj-weight-semibold); color: var(--mj-text); background: color-mix(in srgb, var(--mj-surface) 40%, transparent); }
+
+/* 많이 사는 평형 단추(12/4, 인테리어 시작 넓이 칸과 같은 모양) */
+.types { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.types small { color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
+.type { min-height: 40px; min-width: 64px; padding: 0 12px; border: 1px solid var(--mj-line); border-radius: 999px; background: var(--mj-surface); color: var(--mj-text); font: inherit; font-size: var(--mj-type-label); font-weight: var(--mj-weight-semibold); cursor: pointer; }
+.type:hover { border-color: var(--mj-primary); }
+.typeOn { border-color: var(--mj-primary); background: var(--mj-primary-weak); color: var(--mj-primary); }
+
+/* 12/4 시안: 파란 합계 칸 · 접는 조건 줄 · 공정마다 체크 + 금액 */
+.hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 28px 32px; border-radius: var(--mj-radius-group); background: var(--mj-primary); color: var(--mj-on-primary); }
+.heroMain { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.heroMain b { font-size: var(--mj-type-amount); font-weight: var(--mj-weight-bold); line-height: 1.15; }
+.heroMain span { font-size: var(--mj-type-label); opacity: .9; }
+.heroTrades { display: flex; flex-direction: column; gap: 6px; min-width: 200px; margin: 0; padding: 0; list-style: none; font-size: var(--mj-type-label); }
+.heroTrades li { display: flex; justify-content: space-between; gap: 24px; }
+.heroTrades b { font-weight: var(--mj-weight-bold); }
+.condHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.condHead small { font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.fold { border-top: 1px solid var(--mj-line-soft); }
+.foldHead { display: grid; grid-template-columns: 1fr auto 20px; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--mj-text); text-align: left; cursor: pointer; }
+.foldHead b { font-size: var(--mj-type-body); font-weight: var(--mj-weight-bold); }
+.foldHead b small { font-size: var(--mj-type-caption); font-weight: var(--mj-weight-regular); color: var(--mj-text-mute); }
+.foldHead span { font-size: var(--mj-type-label); color: var(--mj-text-sub); }
+.foldHead i { font-style: normal; color: var(--mj-text-mute); text-align: center; }
+.foldBody { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 16px; }
+.sizeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sizeRow > * { margin: 0; }
+.sizeNote { font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.tradeSet { display: flex; flex-direction: column; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--mj-line-soft); min-width: 0; }
+.tradeRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--mj-line-soft); font-size: var(--mj-type-label); color: var(--mj-text-sub); }
+.tradeRow > span { font-weight: var(--mj-weight-semibold); color: var(--mj-text); }
+.tradeOpen { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: var(--mj-weight-semibold); color: var(--mj-text); cursor: pointer; }
+.tradeOpen i { font-style: normal; color: var(--mj-text-mute); }
+.tradeSub { padding: 10px 0 14px 34px; border-bottom: 1px solid var(--mj-line-soft); }
+.tradeOff { color: var(--mj-text-mute); }
+.tradeOff > span { font-weight: var(--mj-weight-regular); color: var(--mj-text-mute); }
+@media (max-width: 599px) {
+  .hero { padding: 20px; }
+  .heroTrades { min-width: 0; width: 100%; }
+  .tradeSub { padding-left: 0; }
+}

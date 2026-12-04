@@ -1,4 +1,4 @@
-"""#207 표준견적서 기준 = 업체 견적서 시장 단가(2026-11-26 팀 결정): 비교 기준 금액이 화면의 시장 단가 견적과 같고,
+"""#207 시장견적서 기준 = 업체 견적서 시장 단가(2026-11-26 팀 결정): 비교 기준 금액이 화면의 시장 단가 견적과 같고,
 목공을 고른 공사는 시장 단가 견적에 목공도 들어가요. 부분 공사는 고른 공간 몫으로 센 시장 단가(2026-11-30)."""
 
 from decimal import Decimal
@@ -61,7 +61,7 @@ def test_mokgong_basis_counts_only_chosen_items():
 
 
 def test_market_parts_are_per_trade_and_sum_up(api):
-    """공정 탭: 공정마다 그 공정만 계산한 표준견적서와 그 합계. 남의 공사는 404"""
+    """공정 탭: 공정마다 그 공정만 계산한 시장견적서와 그 합계. 남의 공사는 404"""
     signup(api, "parts@mitjip.test")
     both = create(api, v2_body())  # 도배 + 목공
     assert both.status_code == 201, both.text
@@ -84,7 +84,7 @@ def test_market_parts_are_per_trade_and_sum_up(api):
 
 
 def test_mokgong_basis_follows_molding_and_skirting_choice():
-    """몰딩 · 걸레받이도 고른 것만: 하나를 빼면 비교 기준이 줄고, 화면 표준견적서와 같은 값이에요(#215 리뷰 후속)"""
+    """몰딩 · 걸레받이도 고른 것만: 하나를 빼면 비교 기준이 줄고, 화면 시장견적서와 같은 값이에요(#215 리뷰 후속)"""
     both = basis_total("mokgong", "84", "exclusive", None, "full", ["molding", "base"])
     mold = basis_total("mokgong", "84", "exclusive", None, "full", ["molding"])
     skirt = basis_total("mokgong", "84", "exclusive", None, "full", ["base"])

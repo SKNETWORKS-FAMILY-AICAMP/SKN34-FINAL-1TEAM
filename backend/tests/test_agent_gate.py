@@ -74,7 +74,7 @@ def test_gate_clears_waiting():
 
 
 def test_clear_other_intent_leaves_waiting_agent():
-    found = gate_of("표준견적서에 철거비가 따로 계산이라고 되어 있는데 왜 그래요?", waiting="trade")
+    found = gate_of("시장견적서에 철거비가 따로 계산이라고 되어 있는데 왜 그래요?", waiting="trade")
     assert (found.label, found.source) == ("quote_explanation", "model")
 
 
@@ -166,7 +166,7 @@ def test_confident_out_of_scope_with_trade_word_goes_to_trade(monkeypatch):
 @pytest.mark.parametrize("label", ["quote_explanation", "schedule"])
 def test_no_project_goes_to_orchestrator(label):
     message = {
-        "quote_explanation": "표준견적서에 철거비가 따로 계산이라고 되어 있는데 왜 그래요?",
+        "quote_explanation": "시장견적서에 철거비가 따로 계산이라고 되어 있는데 왜 그래요?",
         "schedule": "공사 날짜 언제로 잡혔어요?",
     }[label]
     assert gate_of(message, ctx=WITH_PROJECT).label == label

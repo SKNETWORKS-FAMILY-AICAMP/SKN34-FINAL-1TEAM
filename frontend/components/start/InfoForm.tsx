@@ -1,9 +1,9 @@
 "use client";
 // 도배 기본 정보(C02 · C03 · D11): '어떤 공사 · 우리 집 · 희망' 세 묶음. 웹 ≥1024는 오른쪽 '넣은 내용' 요약 칸.
-// - 손님: 답은 이 기기에만 저장돼요(mj_guest_v3). '표준견적서 보기'를 누르면 가입 없이 /start/standard로 가요(N1 A).
-// - 로그인한 고객: 같은 답으로 POST /projects(Idempotency-Key = 기기 답의 key) → 내 공사 표준견적서로 가요.
+// - 손님: 답은 이 기기에만 저장돼요(mj_guest_v3). '시장견적서 보기'를 누르면 가입 없이 /start/standard로 가요(N1 A).
+// - 로그인한 고객: 같은 답으로 POST /projects(Idempotency-Key = 기기 답의 key) → 내 공사 시장견적서로 가요.
 // - 고치기(?edit=): 그 공사 값을 채우고 PATCH /projects/{id}(첫 요청 뒤에는 서버가 409 locked, 화면은 C50).
-// - 검사는 '표준견적서 보기'를 누를 때 한 번(I6 B): 맨 위 '고칠 칸이 n개 있어요' + 칸 아래 오류 + 첫 틀린 칸으로 옮겨 가요.
+// - 검사는 '시장견적서 보기'를 누를 때 한 번(I6 B): 맨 위 '고칠 칸이 n개 있어요' + 칸 아래 오류 + 첫 틀린 칸으로 옮겨 가요.
 // - 금액은 서버 계산 엔진이 세요. 여기서는 단위만 바꿔요(평 → ㎡ 넣기 도움 · 만 원 → 원).
 // - 칸 아래 도움말 · 저장 안내 · 아래 띠 요약 줄은 두지 않아요(11-19 사용자 결정: 화면을 가볍게).
 import { useEffect, useRef, useState } from "react";
@@ -123,7 +123,7 @@ export function InfoForm({ regions, today, mode, projectId, initial, mock, crumb
 
   const errKeys = ERROR_ORDER.filter((k) => errors[k]);
   const place = placeText(regions, d);
-  const cta = d.scope === "partial" ? "부분 표준견적서 보기" : "표준견적서 보기";
+  const cta = d.scope === "partial" ? "시장견적서 보기" : "시장견적서 보기";
   const ctaLabel = busy ? "저장하는 중" : cta;
 
   return (

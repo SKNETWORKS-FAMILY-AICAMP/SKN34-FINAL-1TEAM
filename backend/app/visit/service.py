@@ -202,10 +202,10 @@ def _day(at: datetime | None) -> date | None:
 async def _standard(
     s: AsyncSession, user: User, project_id: uuid.UUID, trade: str
 ) -> tuple[ProjectOut, StandardQuote, list[StandardQuoteLine]]:
-    """내 프로젝트(남의 것은 404)와 그 공정의 최신 표준견적서 · 줄"""
+    """내 프로젝트(남의 것은 404)와 그 공정의 최신 시장견적서 · 줄"""
     p = await project_service.get_for(s, user, project_id)
     got = await quote_service.standard_trade(s, p, trade)
-    if sa_inspect(user).expired_attributes:  # 같은 집을 동시에 열어 표준견적서 저장이 되돌아갔다
+    if sa_inspect(user).expired_attributes:  # 같은 집을 동시에 열어 시장견적서 저장이 되돌아갔다
         await s.refresh(user)  # (rollback이 세션 객체를 만료시켜 user.id가 비동기 밖에서 읽힌다)
     if got is None:
         raise AppError(422, "trade", "이 집에서 고른 공정이 아니에요.")
@@ -220,7 +220,7 @@ def _estimate(
     grade: str | None = None,
 ) -> EstimateOut | None:
     """확인한 단가가 없거나 이 집에 필요한 줄의 단가가 빠졌으면 가견적 없음(None).
-    grade를 주면 그 벽지로 센다(비면 표준견적서 벽지)."""
+    grade를 주면 그 벽지로 센다(비면 시장견적서 벽지)."""
     if cp is None:
         return None
     e = vendor_service.estimate_out(
@@ -230,7 +230,7 @@ def _estimate(
 
 
 def _basis(std: StandardQuote, p: ProjectOut) -> int:
-    """비교 기준 표준견적서 금액(quote.service.standard_basis 한 곳, #252 규칙 그대로)"""
+    """비교 기준 시장견적서 금액(quote.service.standard_basis 한 곳, #252 규칙 그대로)"""
     return quote_service.standard_basis(std, p)
 
 
@@ -613,7 +613,7 @@ def _when(w: WhenIn) -> str:
 
 
 def request_text(p: ProjectOut, std: StandardQuote) -> str:
-    """업체에 연락할 때 보낼 문구. 평 · 면적은 표준견적서(계산 엔진)에 저장한 값을 쓴다.
+    """업체에 연락할 때 보낼 문구. 평 · 면적은 시장견적서(계산 엔진)에 저장한 값을 쓴다.
     고객 이름 · 연락처 · 동 · 호수는 넣지 않는다. 동네(법정동) 칸이 없어 구까지만 쓴다."""
     if std.trade == "dobae":
         work = f"도배 {GRADE_LABEL.get(std.grade or '', '')}".strip()
@@ -1720,13 +1720,13 @@ def today_of(now: datetime) -> date:
 
 
 def slot_text(day: date, half: str) -> str:
-    """12.15(화) 오전"""
-    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]}) {HALF_LABEL[half]}"
+    """12.15(화) — 12/4: 반나절은 글에 넣지 않아요(시각은 채팅으로 맞춰요)"""
+    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]})"
 
 
 def slot_to(day: date, half: str) -> str:
-    """12.15(화) 오전으로 · 12.15(화) 오후로"""
-    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]}) {HALF_TO[half]}"
+    """12.15(화)로 — 12/4: 반나절은 글에 넣지 않아요"""
+    return f"{day.month}.{day.day}({WEEKDAY[day.weekday()]})로"
 
 
 def work_start(p: ProjectOut) -> date | None:
@@ -2153,7 +2153,7 @@ async def pick_view(
 
 
 def area_label(h: repo.HomeFacts | None, std: StandardQuote | None) -> str | None:
-    """노원구 상계동 · 공급 69.4㎡ (계산 엔진 calc.visit_view.area_label). 면적 · 기준은 표준견적서에
+    """노원구 상계동 · 공급 69.4㎡ (계산 엔진 calc.visit_view.area_label). 면적 · 기준은 시장견적서에
     저장한 값, 없으면 기본 정보 값"""
     if h is None:
         return None

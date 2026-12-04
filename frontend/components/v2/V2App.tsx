@@ -112,11 +112,11 @@ async function startFlow() {
   F.welcome();
 }
 
-/** 첫 질문으로 들어온 고객의 여정 띠: 궁금한 것 → 금액 범위 → 표준견적서 → 공정표 */
+/** 첫 질문으로 들어온 고객의 여정 띠: 궁금한 것 → 금액 범위 → 시장견적서 → 공정표 */
 const JOURNEY: [string, string, () => void][] = [
   ["goal", "궁금한 것", () => F.welcome()],
   ["budget", "금액 범위", () => F.budgetStep()],
-  ["quote", "표준견적서", () => F.quoteStep()],
+  ["quote", "시장견적서", () => F.quoteStep()],
   ["sched", "공정표", () => F.schedStep()],
 ];
 const journeyAt = (step: string) => (step === "sched" ? 3 : step === "quote" || step === "materials" || step === "done" ? 2 : step === "info" ? 1 : 0);

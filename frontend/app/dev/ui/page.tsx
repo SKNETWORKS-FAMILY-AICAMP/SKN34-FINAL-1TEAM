@@ -21,7 +21,7 @@ export default function DevUiPage() {
         current={3}
         steps={[
           { label: "기본 정보", href: "/dev/ui#steps" },
-          { label: "표준견적서", href: "/dev/ui#quote" },
+          { label: "시장견적서", href: "/dev/ui#quote" },
           { label: "업체 담기", href: "/dev/ui#vendor" },
           { label: "실측 일정", href: "/dev/ui#compare" },
           { label: "실측" },

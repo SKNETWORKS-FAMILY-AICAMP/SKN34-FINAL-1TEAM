@@ -62,11 +62,11 @@ export function contactLine(c: { contact_method: string | null; call_start: stri
   return parts.join(" · ");
 }
 
-/** 표준견적서 대비: "표준견적서보다 1.1% 적어요" (API 퍼센트 그대로, 부호만 뺀다) */
+/** 시장견적서 대비: "시장견적서보다 1.1% 적어요" (API 퍼센트 그대로, 부호만 뺀다) */
 export function vsText(vs: string | null | undefined, dir: string | null | undefined): string {
   if (vs == null || !dir) return "";
-  if (dir === "same") return "표준견적서와 같아요";
-  return `표준견적서보다 ${decText(vs.replace(/^[-+]/, ""))}% ${dir === "less" ? "적어요" : "많아요"}`;
+  if (dir === "same") return "시장견적서와 같아요";
+  return `시장견적서보다 ${decText(vs.replace(/^[-+]/, ""))}% ${dir === "less" ? "적어요" : "많아요"}`;
 }
 
 /** 실측 요청 상태 이름 */

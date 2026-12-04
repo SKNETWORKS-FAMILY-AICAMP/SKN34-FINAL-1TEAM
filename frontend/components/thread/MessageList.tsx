@@ -14,7 +14,7 @@ import s from "./thread.module.css";
 
 export type Pending = { key: string; kind: "text" | "photo"; body?: string; src?: string; status: "sending" | "failed"; error?: string };
 
-export function MessageList({ messages, pending, role, title, projectId, visit, photoSrc, onRetry, onDrop, onMore, moreBusy }: {
+export function MessageList({ messages, pending, role, title, projectId, visit, photoSrc, onRetry, onDrop, onMore, moreBusy, quoteHref, projectHref }: {
   messages: Message[];
   pending: Pending[];
   role: "customer" | "vendor";
@@ -29,6 +29,10 @@ export function MessageList({ messages, pending, role, title, projectId, visit, 
   /** 앞 글 더 보기(처음 글이 1번이 아닐 때) */
   onMore?: () => void;
   moreBusy?: boolean;
+  /** 실측 견적서 보기(고객) · 올리기(업체) 주소, 없으면 단추 없이 */
+  quoteHref?: string | null;
+  /** 고객: 재재 화면에서 확인 · 비교 */
+  projectHref?: string | null;
 }) {
   const items = toItems(messages, (m) => `m-${m.seq}`);
   return (
@@ -60,6 +64,23 @@ export function MessageList({ messages, pending, role, title, projectId, visit, 
                 <span className={s.alertTx}>
                   <b>{systemText(m.system_code, m.body)}</b>
                   <time dateTime={m.at} className="mj-num">{timeSeoul(m.at)}</time>
+                </span>
+              </div>
+            );
+          }
+          // 견적서가 오면 채팅 안 서류 카드(11/30 멘토: 업체 채팅을 견적서 올리기 · 확인 공간으로)
+          if (m.system_code === "quote_sent") {
+            const mine = role === "customer";
+            return (
+              <div key={it.key} className={s.docCard}>
+                <span className={s.docIc} aria-hidden="true">PDF</span>
+                <span className={s.alertTx}>
+                  <b>{mine ? `${iGa(title)} 실측 견적서를 보냈어요` : "실측 견적서를 보냈어요"}</b>
+                  <time dateTime={m.at} className="mj-num">{timeSeoul(m.at)}</time>
+                </span>
+                <span className={s.docActs}>
+                  {quoteHref ? <Button size="sm" variant="secondary" href={quoteHref}>{mine ? "견적서 보기" : "다시 보기"}</Button> : null}
+                  {mine && projectHref && visit?.status === "quoted" ? <Button size="sm" href={projectHref}>확인 · 비교하기</Button> : null}
                 </span>
               </div>
             );

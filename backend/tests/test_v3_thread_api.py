@@ -124,7 +124,7 @@ def test_list_head_and_messages_for_both_sides(api):
     use(api, p.customer)
     (row,) = api.get("/threads").json()
     assert row["thread_id"] == str(p.tid) and row["title"] == "마루와벽"
-    assert row["visit_label"] == "실측 12.15(화) 오전"
+    assert row["visit_label"] == "실측 12.15(화)"
     assert (
         row["last"]["kind"] == "system"
         and row["last"]["preview"] == "실측 12.15(화) 오전으로 정해졌어요"
@@ -388,13 +388,13 @@ def test_visit_state_drives_label_buttons_and_links(api):
     use(api, p.customer)
     head = api.get(f"/threads/{p.tid}").json()
     assert head["can"]["change_request"] is False and head["can"]["cancel"] is False  # 실측 뒤
-    assert api.get("/threads").json()[0]["visit_label"] == "실측 12.15(화) 오전"
+    assert api.get("/threads").json()[0]["visit_label"] == "실측 12.15(화)"
     query("update visits set status = 'cancelled', booked_day = null, booked_half = null")
     assert api.get("/threads").json()[0]["visit_label"] is None
     query("update visits set status = 'quoted', booked_day = $1, booked_half = 'pm'", DAY)
     head = api.get(f"/threads/{p.tid}").json()
     assert head["links"]["quote"] == f"/projects/{p.pid}/quotes?trade=dobae"
-    assert api.get("/threads").json()[0]["visit_label"] == "실측 12.15(화) 오후"
+    assert api.get("/threads").json()[0]["visit_label"] == "실측 12.15(화)"
     use(api, p.vendor)
     assert (
         api.get(f"/threads/{p.tid}").json()["links"]["quote"] == f"/vendor/requests/{p.visit}/quote"

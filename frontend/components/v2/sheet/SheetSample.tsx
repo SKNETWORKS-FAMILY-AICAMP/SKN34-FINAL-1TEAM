@@ -1,5 +1,5 @@
 "use client";
-// 표준견적서 견본: 계산 엔진으로 미리 만든 예시(lib/mock/quoteSheet.ts)를 골라 본다. API · 로그인 없이 열린다.
+// 시장견적서 견본: 계산 엔진으로 미리 만든 예시(lib/mock/quoteSheet.ts)를 골라 본다. API · 로그인 없이 열린다.
 import { useState } from "react";
 import { SHEET_SAMPLES } from "@/lib/mock/quoteSheet";
 import { SheetView } from "./SheetPage";

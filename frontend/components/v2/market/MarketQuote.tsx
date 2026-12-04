@@ -1,9 +1,9 @@
 "use client";
-// 도배 · 목공(문 포함) 표준견적서: 업체 견적서 235건 시장 단가로 계산한다. 평형(또는 면적)만 넣어도 바로 나오고,
+// 도배 · 목공(문 포함) 시장견적서: 업체 견적서 235건 시장 단가로 계산한다. 평형(또는 면적)만 넣어도 바로 나오고,
 // 목공 선택 항목을 켜고 끄면 총액이 얼마 바뀌는지 보여 준다.
-// 화면 틀은 내 공사 표준견적서(/projects/{id}/standard)와 같다: 큰 합계 → 줄 표(공급가 + 부가세) · 옆 AI 칸.
+// 화면 틀은 내 공사 시장견적서(/projects/{id}/standard)와 같다: 큰 합계 → 줄 표(공급가 + 부가세) · 옆 AI 칸.
 // 숫자는 모두 POST /v2/market-quote(계산 엔진) 응답을 보이기만 한다. 공급가 · 부가세를 나눠 보이는 곳은 합계 표 하나다.
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GuestAsk } from "@/components/ai/GuestAsk";
 import { JoinDialog } from "@/components/auth/JoinDialog";
 import { Main, PageHead, WithAside } from "@/components/site/Frame";
@@ -67,6 +67,8 @@ type Form = {
   jungmun: In["jungmun"];
   options: OptKey[] | null; // null = 235건에서 흔한 것
 };
+/** 많이 사는 아파트 평형(전용면적 ㎡, 12/4 피드백 1과 같은 단추) */
+const APT_TYPES = [59, 74, 84, 102];
 const START: Form = { mode: "py", py: "32", m2: "84", basis: "exclusive", rooms: "", baths: "", dobae: true, mokgong: true, wallpaper: "silk", door: "abs", jungmun: "slim3", options: null };
 
 function body(f: Form): In | null {
@@ -86,11 +88,11 @@ function body(f: Form): In | null {
   } as In;
 }
 
-/** 큰 합계 카드(+ 조건 바꾸기). 내 공사 표준견적서와 같은 모양 */
+/** 큰 합계 카드(+ 조건 바꾸기). 내 공사 시장견적서와 같은 모양 */
 export function MarketTotal({ q, changeHref, caption, onChange, locked }: { q: Out; changeHref: string; caption?: string; /** 재재 화면 창: 옮기지 않고 그 자리에서 고치기 */ onChange?: () => void; /** 실측 요청 뒤 잠긴 공사: 고치기 대신 넣은 조건 보기 */ locked?: boolean }) {
   const act = locked ? "조건 보기" : "조건 바꾸기";
   return (
-    <section className={s.group} aria-label="표준견적서 합계">
+    <section className={s.group} aria-label="시장견적서 합계">
       <div className={s.totalRow}>
         <BigFigure
           value={q.total}
@@ -162,12 +164,12 @@ export function MarketQuote() {
     <>
       <Main>
         <PageHead
-          title="표준견적서"
-          crumbs={[{ label: "표준견적서 받기", href: "/start" }, { label: "표준견적서" }]}
-          desc={`업체 견적서 ${q?.quotes ?? 235}건에서 가장 흔한 단가로 계산해요.`}
+          title="시장견적서"
+          crumbs={[{ label: "시장견적서 받기", href: "/start" }, { label: "시장견적서" }]}
+          desc={`업체 견적 ${q?.quotes ?? 235}건에서 가장 흔한 단가로 계산했어요.`}
         />
-        <WithAside aside={<GuestAsk onJoin={openJoin} />}>
-          {q ? <MarketTotal q={q} changeHref="#mq-cond" /> : err ? null : <StandardSkeleton />}
+        <WithAside aside={<GuestAsk onJoin={openJoin} joinLabel="로그인하고 대화 이어가기" />}>
+          {q ? <EstimateTotal q={q} /> : err ? null : <StandardSkeleton />}
 
           <Conditions f={f} q={q} set={set} err={err} busy={busy} />
 
@@ -188,41 +190,115 @@ export function MarketQuote() {
   );
 }
 
-/** 우리 집 조건: 크기 · 방 · 욕실 · 공정 · 벽지. 바꾸면 바로 다시 계산한다 */
+/** 시장견적서 큰 합계(12/4 시안): 파란 칸에 합계 · 평당, 오른쪽에 공정별 금액. 값은 계산 엔진 응답 그대로 */
+function EstimateTotal({ q }: { q: Out }) {
+  return (
+    <section className={s.hero} aria-label="시장견적서 합계">
+      <div className={s.heroMain}>
+        <b className="mj-num">{won(q.total)}</b>
+        <span className="mj-num">부가세 포함 · 평당 약 {won(q.per_pyeong)}</span>
+      </div>
+      <ul className={`${s.heroTrades} mj-num`}>
+        {q.trades.map((t) => <li key={t.key}><span>{t.name}</span><b>{wonFull(t.total)}</b></li>)}
+      </ul>
+    </section>
+  );
+}
+
+/** 접는 조건 한 줄: 제목 · 지금 값 · 열기(12/4 시안 '항목을 눌러 바꿔요') */
+function Fold({ title, value, open, onToggle, children }: { title: ReactNode; value: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className={s.fold}>
+      <button type="button" className={s.foldHead} aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        <b>{title}</b>
+        <span className="mj-num">{value}</span>
+        <i aria-hidden="true">{open ? "⌃" : "⌄"}</i>
+      </button>
+      {open ? <div id={id} className={s.foldBody}>{children}</div> : null}
+    </div>
+  );
+}
+
+/** 우리 집 조건(12/4 시안): 집 크기 · 방 · 욕실을 접는 줄로, 할 공정은 공정마다 체크 · 금액 줄. 바꾸면 바로 다시 계산한다 */
 function Conditions({ f, q, set, err, busy }: { f: Form; q: Out | null; set: (p: Partial<Form>) => void; err: string; busy: boolean }) {
+  // 처음 값(32평)은 예시예요. 고치기 전에는 내 집 값처럼 보이지 않게 알려요(12/4)
+  const example = JSON.stringify(f) === JSON.stringify(START);
+  const [open, setOpen] = useState<{ size: boolean; rooms: boolean; dobae: boolean }>({ size: true, rooms: false, dobae: true });
+  const flip = (k: keyof typeof open) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const sizeValue = q ? `${numText(q.pyeong)}평` : f.mode === "py" ? `${f.py || "—"}평` : `${f.m2 || "—"}㎡`;
+  const roomsValue = q ? `방 ${f.rooms ? "" : "자동 "}${q.rooms} · 욕실 ${f.baths ? "" : "자동 "}${q.baths}` : "자동";
+  const price = (k: string) => { const t = q?.trades.find((x) => x.key === k); return t ? wonFull(t.total) : ""; };
   return (
     <section id="mq-cond" className={s.group} aria-labelledby="mq-cond-t">
-      <h2 id="mq-cond-t" className={s.h2}>우리 집 조건</h2>
-      <Segmented legend="집 크기 넣는 방법" value={f.mode} onChange={(v) => set({ mode: v as Form["mode"] })} options={[{ value: "py", label: "평형" }, { value: "m2", label: "면적(㎡)" }]} />
-      {f.mode === "py" ? (
-        <Field label="공급평형" num unit="평" value={f.py} onChange={(e) => set({ py: e.target.value })} />
-      ) : (
-        <div className={s.row2}>
-          <SelectField label="면적 기준" value={f.basis} onChange={(e) => set({ basis: e.target.value as Form["basis"] })} options={[{ value: "exclusive", label: "전용면적" }, { value: "supply", label: "공급면적" }]} />
-          <Field label="면적" num unit="㎡" value={f.m2} onChange={(e) => set({ m2: e.target.value })} />
-        </div>
-      )}
-      <div className={s.row2}>
-        <Field label="방" optional num unit="개" inputMode="numeric" value={f.rooms} placeholder={q?.rooms_auto ? `자동 ${q.rooms}` : "자동"} onChange={(e) => set({ rooms: e.target.value })} />
-        <Field label="욕실" optional num unit="개" inputMode="numeric" value={f.baths} placeholder={q?.rooms_auto ? `자동 ${q.baths}` : "자동"} onChange={(e) => set({ baths: e.target.value })} />
+      <div className={s.condHead}>
+        <h2 id="mq-cond-t" className={s.h2}>우리 집 조건</h2>
+        <small>항목을 눌러 바꿔요</small>
       </div>
-      <fieldset className={s.checks}>
+      <Fold title="집 크기" value={sizeValue} open={open.size} onToggle={() => flip("size")}>
+        <div className={s.sizeRow}>
+          <Segmented legend="집 크기 넣는 방법" hideLegend value={f.mode} onChange={(v) => set({ mode: v as Form["mode"] })} options={[{ value: "py", label: "평형" }, { value: "m2", label: "면적(㎡)" }]} />
+          {f.mode === "py" ? (
+            <Field label="공급평형" hideLabel num unit="평" value={f.py} onChange={(e) => set({ py: e.target.value })} />
+          ) : (
+            <>
+              <Field label="면적" hideLabel num unit="㎡" value={f.m2} onChange={(e) => set({ m2: e.target.value })} />
+              <SelectField label="면적 기준" hideLabel value={f.basis} onChange={(e) => set({ basis: e.target.value as Form["basis"] })} options={[{ value: "exclusive", label: "전용면적" }, { value: "supply", label: "공급면적" }]} />
+            </>
+          )}
+          {f.mode === "py" ? <small className={s.sizeNote}>공급평형</small> : null}
+        </div>
+        {/* 많이 사는 평형(전용 ㎡): 누르면 면적 · 전용으로 바로 채워요 */}
+        <div className={s.types} role="group" aria-label="많이 사는 평형">
+          {APT_TYPES.map((n) => {
+            const on = f.mode === "m2" && f.basis === "exclusive" && f.m2 === String(n);
+            return <button key={n} type="button" aria-pressed={on} className={on ? `${s.type} ${s.typeOn}` : s.type} onClick={() => set({ mode: "m2", basis: "exclusive", m2: String(n) })}>{n}형</button>;
+          })}
+          <small>전용면적 ㎡ · 많이 사는 평형</small>
+        </div>
+      </Fold>
+      <Fold title={<>방 · 욕실 <small>(선택)</small></>} value={roomsValue} open={open.rooms} onToggle={() => flip("rooms")}>
+        <div className={s.row2}>
+          <Field label="방" optional num unit="개" inputMode="numeric" value={f.rooms} placeholder={q?.rooms_auto ? `자동 ${q.rooms}` : "자동"} onChange={(e) => set({ rooms: e.target.value })} />
+          <Field label="욕실" optional num unit="개" inputMode="numeric" value={f.baths} placeholder={q?.rooms_auto ? `자동 ${q.baths}` : "자동"} onChange={(e) => set({ baths: e.target.value })} />
+        </div>
+      </Fold>
+      <fieldset className={s.tradeSet}>
         <legend className={s.lab}>할 공정</legend>
-        <Check label="도배" checked={f.dobae} onChange={(on) => set({ dobae: on })} />
-        <Check label="목공 (문 포함)" checked={f.mokgong} onChange={(on) => set({ mokgong: on })} />
+        <div className={s.tradeRow}>
+          <Check label="목공 (문 포함)" checked={f.mokgong} onChange={(on) => set({ mokgong: on })} />
+          <span className="mj-num">{f.mokgong ? price("mokgong") : "선택 안 함"}</span>
+        </div>
+        <div className={s.tradeRow}>
+          <Check label="도배" checked={f.dobae} onChange={(on) => set({ dobae: on })} />
+          {f.dobae ? (
+            <button type="button" className={s.tradeOpen} aria-expanded={open.dobae} onClick={() => flip("dobae")}>
+              <span className="mj-num">{price("dobae")}</span><i aria-hidden="true">{open.dobae ? "⌃" : "⌄"}</i><span className="mj-sr">벽지 고르기</span>
+            </button>
+          ) : <span>선택 안 함</span>}
+        </div>
+        {f.dobae && open.dobae ? (
+          <div className={s.tradeSub}>
+            <Segmented legend="벽지" value={f.wallpaper} onChange={(v) => set({ wallpaper: v as Form["wallpaper"] })} options={WALLPAPER} />
+          </div>
+        ) : null}
+        {/* 마루는 시장 단가 견적(235건)이 아직 없어 이 화면에서는 고를 수 없어요 */}
+        <div className={`${s.tradeRow} ${s.tradeOff}`}>
+          <Check label="마루" checked={false} disabled onChange={() => {}} />
+          <span>준비 중</span>
+        </div>
       </fieldset>
-      {f.dobae ? <Segmented legend="벽지" value={f.wallpaper} onChange={(v) => set({ wallpaper: v as Form["wallpaper"] })} options={WALLPAPER} /> : null}
       <p className={s.status} role="status" aria-live="polite">
-        {err ? <span className={s.err}>{err}</span> : busy ? "다시 계산하는 중이에요…" : q?.area_note || ""}
+        {err ? <span className={s.err}>{err}</span> : busy ? "다시 계산하는 중이에요…" : example ? "지금은 예시 값(공급 32평)이에요. 우리 집 평형을 넣거나 위 단추를 눌러 보세요." : q?.area_note || ""}
       </p>
     </section>
   );
 }
 
 /** 줄 표: 공종마다 줄(수량 · 단가 · 금액) → 합계 표(순공사비 · 요율 · 공급가 + 부가세).
- *  title: 한 화면에 공정별로 여러 장을 놓을 때 제목(예: '목공 표준견적서 줄') */
+ *  title: 한 화면에 공정별로 여러 장을 놓을 때 제목(예: '목공 시장견적서 줄') */
 /** peek: 가입 전(12/2 2B) 공정마다 앞 줄 몇 개만 열고 나머지는 흐리게(합계는 그대로). 흐린 줄은 화면 읽기에서도 빼요 */
-export function MarketSheet({ q, title = "표준견적서 줄", peek }: { q: Out; title?: string; peek?: number }) {
+export function MarketSheet({ q, title = "시장견적서 줄", peek }: { q: Out; title?: string; peek?: number }) {
   const hid = useId();
   return (
     <section className={s.group} aria-labelledby={hid}>
@@ -265,7 +341,7 @@ export function MarketSheet({ q, title = "표준견적서 줄", peek }: { q: Out
       ))}
       <div className={s.trade}>
         <h3 className={s.tradeHead}><span>합계</span></h3>
-        <QuoteLines lines={sumLines(q)} totals={{ supply: q.supply, vat: q.vat, total: q.total }} vatSplit caption="표준견적서 합계" />
+        <QuoteLines lines={sumLines(q)} totals={{ supply: q.supply, vat: q.vat, total: q.total }} vatSplit caption="시장견적서 합계" />
       </div>
     </section>
   );

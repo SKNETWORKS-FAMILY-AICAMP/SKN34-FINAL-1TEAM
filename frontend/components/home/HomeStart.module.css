@@ -11,7 +11,6 @@
 .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 108px; padding: 14px; border: 1.5px solid var(--mj-line); border-radius: var(--mj-radius-group); background: var(--mj-surface); color: var(--mj-text); font: inherit; text-align: left; cursor: pointer; }
 .tile b { margin-top: 6px; font-size: var(--mj-type-title-s); }
 .tile small { color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
-.ic { font-size: 24px; line-height: 1; }
 .bx { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--mj-line-control); border-radius: 6px; color: var(--mj-text-inverse); font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); }
 .on { border-color: var(--mj-primary); box-shadow: 0 0 0 1.5px var(--mj-primary); background: var(--mj-primary-weak); }
 .on .bx { border-color: var(--mj-primary); background: var(--mj-primary); }

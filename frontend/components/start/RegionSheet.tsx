@@ -1,6 +1,6 @@
 "use client";
 // 지역 고르기(C02 '서울 노원구 ▾'): 지역 두 칸 목록(components/ui/RegionPicker)에서 하나. 폰 아래 시트 · 웹 가운데 창.
-// 동은 받지 않아요. 표준견적서는 모든 시 · 군 · 구에서 나오고, 업체는 업체 고르기에서 시공 지역으로 걸러요.
+// 동은 받지 않아요. 시장견적서는 모든 시 · 군 · 구에서 나오고, 업체는 업체 고르기에서 시공 지역으로 걸러요.
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { RegionPicker, regionKey } from "@/components/ui/RegionPicker";

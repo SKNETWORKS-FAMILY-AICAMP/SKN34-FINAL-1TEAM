@@ -85,7 +85,7 @@ export function Gallery() {
       listLabel="AI 대화"
       foot={<ChoiceChips legend="빠른 질문" hideLegend value={null} onChange={() => toast.show("예시 질문이에요")} options={[{ value: "a", label: "합지랑 실크는 뭐가 달라요?" }, { value: "b", label: "며칠 걸려요?" }]} />}
     >
-      <span className={s.ctx}>표준견적서 보는 중</span>
+      <span className={s.ctx}>시장견적서 보는 중</span>
       <p className={s.q}>철거는 왜 합계에 안 들어가요?</p>
       <div className={s.a}>
         <span className={s.auto}>자동 답변</span>
@@ -109,7 +109,7 @@ export function Gallery() {
             </div>
             <div className={s.types}>
               {[["38", "--mj-size-38"], ["28", "--mj-size-28"], ["20", "--mj-size-20"], ["18", "--mj-size-18"], ["16", "--mj-size-16"], ["14", "--mj-size-14"], ["13", "--mj-size-13"]].map(([n, v]) => (
-                <p key={n} style={{ fontSize: `var(${v})` }}>{n}px 믿집 표준견적서 197만 4,069원</p>
+                <p key={n} style={{ fontSize: `var(${v})` }}>{n}px 믿집 시장견적서 197만 4,069원</p>
               ))}
             </div>
             <div className={s.tnum} data-tnum="">
@@ -207,15 +207,15 @@ export function Gallery() {
           </Sec>
 
           <Sec id="quote" title="견적서 줄 표">
-            <QuoteLines caption="표준견적서 줄" lines={STD_LINES} totals={{ supply: 1794608, vat: 179461, total: 1974069 }} vatSplit />
-            <div className={s.narrowBox}><QuoteLines caption="표준견적서 줄(좁은 칸)" lines={STD_LINES.slice(0, 3)} totals={{ total: 1974069 }} /></div>
+            <QuoteLines caption="시장견적서 줄" lines={STD_LINES} totals={{ supply: 1794608, vat: 179461, total: 1974069 }} vatSplit />
+            <div className={s.narrowBox}><QuoteLines caption="시장견적서 줄(좁은 칸)" lines={STD_LINES.slice(0, 3)} totals={{ total: 1974069 }} /></div>
             <QuoteLines caption="마루와벽 가견적 줄" lines={VENDOR_LINES} totals={{ supply: 2896500, vat: 289650, total: 3186150 }} vatSplit showCode />
           </Sec>
 
           <Sec id="vendor" title="업체 카드 · 담기 띠">
             <div className={s.list}>
-              <VendorCard name="결도배" href="/dev/ui" amount={2774200} compare="표준견적서보다 41% 많아요" rating={{ avg: 4.7, count: 3 }} jobs={3} extra="실측 무료" state={pick.gyeol} onToggle={() => toggle("gyeol")} />
-              <VendorCard name="마루와벽" href="/dev/ui" amount={3186150} compare="표준견적서보다 61% 많아요" badge={<Badge tone="ok">바로 확정</Badge>} rating={{ avg: 4.8, count: 5 }} jobs={5} extra="실측 무료" state={pick.maru} onToggle={() => toggle("maru")} />
+              <VendorCard name="결도배" href="/dev/ui" amount={2774200} compare="시장견적서보다 41% 많아요" rating={{ avg: 4.7, count: 3 }} jobs={3} extra="실측 무료" state={pick.gyeol} onToggle={() => toggle("gyeol")} />
+              <VendorCard name="마루와벽" href="/dev/ui" amount={3186150} compare="시장견적서보다 61% 많아요" badge={<Badge tone="ok">바로 확정</Badge>} rating={{ avg: 4.8, count: 5 }} jobs={5} extra="실측 무료" state={pick.maru} onToggle={() => toggle("maru")} />
               <VendorCard name="한결인테리어" href="/dev/ui" amount={null} rating={{ avg: 5, count: 1 }} jobs={1} state="preparing" />
               <VendorCard name="바른벽" href="/dev/ui" amount={2500000} state="excluded" />
             </div>

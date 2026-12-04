@@ -1,6 +1,6 @@
-"""가견적: 업체가 확인한 단가 × 이 집 표준견적서 수량.
+"""가견적: 업체가 확인한 단가 × 이 집 시장견적서 수량.
 
-- 수량은 표준견적서 줄 수량을 그대로 쓴다. 합계에 들어가는 줄(포함 · 따로 계산)만 본다.
+- 수량은 시장견적서 줄 수량을 그대로 쓴다. 합계에 들어가는 줄(포함 · 따로 계산)만 본다.
   실측 후 줄(철거 · 폐기물 · 짐 이동)은 업체 단가를 받지 않으니 처음부터 보지 않는다.
 - 업체 단가는 부가세 빼고 적는다. '다른 줄에 포함'(included_in) 줄은 0원이다.
 - 업체 단가가 없는 줄은 빼고 missing에 남긴다. 단가를 받는 표준 행이 아닌 줄(짐 있는 집 할증처럼
@@ -8,7 +8,7 @@
 - 부가세는 공급가에 한 번만 붙인다(common.with_vat). 면세 업체는 0원.
 - v3(dobae_v3, 1201~1208, dev-06): 업체 단가 × 계산 엔진 수량(QtyV3: 공급 평 · 벽지 평 · 품).
   받는 법은 단가 · 다른 줄에 포함(0원) · 빼기. 간이 · 면세 업체는 부가세 0(L02).
-  표준견적서에 없는 줄(퍼티 · 식대 · 운송비)은 비교 %에서 뺀다.
+  시장견적서에 없는 줄(퍼티 · 식대 · 운송비)은 비교 %에서 뺀다.
 """
 
 from collections.abc import Mapping, Sequence
@@ -41,7 +41,7 @@ class PriceRowV3(PriceRow):
     code: str = ""
     qty: QtyKind = "one"  # 이 줄 수량 = QtyV3의 어느 값인지
     grade: str | None = None  # 도배지 줄: 이 벽지(economy 합지 · basic 실크)를 고른 집에만 쓴다
-    in_standard: bool = True  # 표준견적서에 같은 일이 있는 줄. 아니면 비교 %에서 뺀다
+    in_standard: bool = True  # 시장견적서에 같은 일이 있는 줄. 아니면 비교 %에서 뺀다
     must: bool = (
         False  # 목공 할 곳의 대표 줄: 고객이 고른 일인데 '빼기'면 '이 일은 안 해요'(paper_ok False)
     )
@@ -59,7 +59,7 @@ V3_ROWS: tuple[PriceRowV3, ...] = (
 )
 V3_BY_KEY: dict[str, PriceRowV3] = {r.key: r for r in V3_ROWS}
 
-# 목공 v3(mokgong_v3, #290): 표준견적서(시장 단가 견적 235건) 목공 품목과 한 줄씩 같다.
+# 목공 v3(mokgong_v3, #290): 시장견적서(시장 단가 견적 235건) 목공 품목과 한 줄씩 같다.
 # 수량은 그 견적의 같은 품목 수량(qty "item" = 품목 코드별 수량), 고르지 않은 할 곳의 줄은 수량이 없다
 MOK_V3_ROWS: tuple[PriceRowV3, ...] = (
     PriceRowV3("molding", "2계단 천장 몰딩", "개", "1302", "item", must=True),
@@ -130,13 +130,13 @@ PRICE_KEYS: dict[str, tuple[str, ...]] = {
 
 
 def price_key(line_key: str, grade: str | None) -> str:
-    """표준견적서 줄 키 → 업체 단가 키. 도배지는 고객이 고른 등급의 단가를 쓴다."""
+    """시장견적서 줄 키 → 업체 단가 키. 도배지는 고객이 고른 등급의 단가를 쓴다."""
     return f"paper_{grade}" if line_key == "paper" and grade else line_key
 
 
 @dataclass(frozen=True)
 class StdLine:
-    """표준견적서 줄에서 가견적에 쓰는 것"""
+    """시장견적서 줄에서 가견적에 쓰는 것"""
 
     key: str
     qty: Decimal | None
@@ -159,7 +159,7 @@ class VendorPrice:
 
 @dataclass(frozen=True)
 class EstimateLine:
-    key: str  # 표준견적서 줄 키
+    key: str  # 시장견적서 줄 키
     price_key: str  # 업체 단가 키 (도배지는 paper_basic · paper_economy)
     qty: Decimal
     unit_price: int | None  # 다른 줄에 포함이면 None
@@ -262,8 +262,8 @@ class EstimateV3:
     supply: int
     vat: int
     total: int  # 고객이 낼 금액 (부가세 포함, 간이 · 면세는 공급가 그대로)
-    compare_total: int  # 표준견적서에 있는 줄만 더한 금액(같은 부가세 방식). 비교 %에 쓴다
-    vs_standard_pct: Decimal | None  # 표준견적서 대비 % (표준이 없으면 비움)
+    compare_total: int  # 시장견적서에 있는 줄만 더한 금액(같은 부가세 방식). 비교 %에 쓴다
+    vs_standard_pct: Decimal | None  # 시장견적서 대비 % (표준이 없으면 비움)
     paper_ok: bool  # 고른 벽지 줄 · 고른 목공 일의 대표 줄이 '빼기'가 아님 (빼기면 '이 벽지 · 일은 안 해요')
     included_ok: bool = True  # '다른 줄에 포함' 줄의 대상이 이 집 가견적에서 값을 받는 줄임 (아니면 가견적을 못 만든다)
 
@@ -298,7 +298,7 @@ def estimate_v3(
     rows: Sequence[PriceRowV3] = V3_ROWS,
 ) -> EstimateV3:
     """업체 v3 단가 × 계산 엔진 수량. 도배지는 고른 벽지 줄만, 단가가 없는 줄은 '빼기'로 본다.
-    exempt면(간이 · 면세, L02) 부가세 0. 비교 %는 표준견적서에 없는 줄을 빼고 센다.
+    exempt면(간이 · 면세, L02) 부가세 0. 비교 %는 시장견적서에 없는 줄을 빼고 센다.
     whole이면(기준이 시장 단가 견적, 2026-11-26) 그 견적도 퍼티 · 식대 · 운송비를 넣고 세서 가견적 전체로 견줘요.
     목공(rows=MOK_V3_ROWS)은 qty가 품목 코드별 수량이고, 수량이 없는 줄(고르지 않은 할 곳)은 뺀다.
     '다른 줄에 포함' 줄의 대상이 이 집에서 값을 받지 않으면(고르지 않은 벽지 · 일) included_ok False."""

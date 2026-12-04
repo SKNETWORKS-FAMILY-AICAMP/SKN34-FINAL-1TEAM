@@ -189,7 +189,7 @@ class InboxRowOut(BaseModel):
     grade: str | None = Field(description="도배 유형 (economy · basic)")
     region: str
     area_name: str
-    pyeong: Decimal | None = Field(description="표준견적서에 저장한 평 (공급 기준)")
+    pyeong: Decimal | None = Field(description="시장견적서에 저장한 평 (공급 기준)")
     status: str
     new: bool = Field(description="아직 열어 보지 않은 새 요청")
     share_contact: bool = Field(description="고객이 연락처를 보냈는지 (연락처는 요청 자세히에서만)")
@@ -678,22 +678,22 @@ class TradeProgressOut(BaseModel):
 class TradeMoneyOut(BaseModel):
     trade: str
     total: int = Field(description="부가세 포함")
-    source: Literal["deal", "standard"] = Field(description="확정 견적서 · 표준견적서")
+    source: Literal["deal", "standard"] = Field(description="확정 견적서 · 시장견적서")
     standard: int | None = Field(
         default=None,
-        description="그 공정 표준견적서(부가세 포함, 화면 표준견적서와 같은 값). 확정해도 그대로 둔다",
+        description="그 공정 시장견적서(부가세 포함, 화면 시장견적서와 같은 값). 확정해도 그대로 둔다",
     )
 
 
 class MoneySumOut(BaseModel):
-    """낼 금액: 확정한 공정은 확정 견적서, 아니면 표준견적서 (계산 엔진이 더함, 추가 금액은 빼고)"""
+    """낼 금액: 확정한 공정은 확정 견적서, 아니면 시장견적서 (계산 엔진이 더함, 추가 금액은 빼고)"""
 
     total: int
     by_trade: list[TradeMoneyOut]
     all_confirmed: bool
     standard_total: int | None = Field(
         default=None,
-        description="공정별 표준견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 표준견적서 금액",
+        description="공정별 시장견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 시장견적서 금액",
     )
     budget: BudgetOut | None = Field(description="넣은 예산과 견줌 (예산을 안 넣었으면 비어 있다)")
 
@@ -819,6 +819,9 @@ class MyProjectOut(ProjectListItem):
     grades: dict[str, str | None] = Field(description="공정마다 도배 유형")
     # ---- v3 (C40 · C42, 1단계에서 채움) ----
     emd: str | None = Field(default=None, description="읍면동")
+    apt_name: str | None = Field(
+        default=None, description="아파트 이름 (실측 요청 때 적은 값, 목록 구분용)"
+    )
     vendors: list[VendorStepOut] = Field(default=[], description="업체별 요약 + 기한")
 
 
@@ -869,7 +872,7 @@ class DocsOut(BaseModel):
     code: str
     region: str
     standard: list[StandardDocOut]
-    standard_total: int = Field(description="최신 표준견적서 공정 합계 (부가세 포함)")
+    standard_total: int = Field(description="최신 시장견적서 공정 합계 (부가세 포함)")
     plans: list[PlanDocOut]
     quotes: list[QuoteDocOut]
     extras: list["TradeExtrasOut"]

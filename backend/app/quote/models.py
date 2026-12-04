@@ -27,7 +27,7 @@ LINE_STATES = ("included", "bundled", "separate", "optional", "after_visit", "ex
 
 
 class StandardQuote(Base):
-    """표준견적서 한 공정 · 한 버전. 집 정보(rev) · 산식 · 단가 버전이 바뀌면 새 버전을 쌓는다."""
+    """시장견적서 한 공정 · 한 버전. 집 정보(rev) · 산식 · 단가 버전이 바뀌면 새 버전을 쌓는다."""
 
     __tablename__ = "standard_quotes"
     __table_args__ = (
@@ -81,7 +81,7 @@ class StandardQuote(Base):
 
 
 class StandardQuoteLine(Base):
-    """표준견적서 줄. 표준 행 키와 포함 상태 6종으로 남긴다(합계에는 포함 · 따로 계산만)."""
+    """시장견적서 줄. 표준 행 키와 포함 상태 6종으로 남긴다(합계에는 포함 · 따로 계산만)."""
 
     __tablename__ = "standard_quote_lines"
     __table_args__ = (

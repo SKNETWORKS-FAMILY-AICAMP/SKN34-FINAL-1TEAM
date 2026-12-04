@@ -1,6 +1,6 @@
 """가이드: 처음 고객의 궁금증 · 시작 순서 · 서비스 · 공통 지식(계약 · 하자 · 관리사무소). 프로젝트 없이도 돈다.
 
-- 일반 금액 · 기간은 숫자 대신 표준견적서 · 예상 공정표(계산 엔진)로 안내한다(프로젝트가 있으면 계산 상자).
+- 일반 금액 · 기간은 숫자 대신 시장견적서 · 예상 공정표(계산 엔진)로 안내한다(프로젝트가 있으면 계산 상자).
 - 답: 정책 글 → 서비스 카드 · 공통 카드(질문에 나온 공종 카드까지만) → 조각 문장 → 모름 + 단계별 다음 할 일.
 """
 
@@ -25,7 +25,7 @@ from app.agent.v3.schemas import UiCard
 
 GENERAL_PRICE = (
     "금액은 집마다 달라서 숫자 하나로 말하기 어려워요. "
-    "기본 정보를 넣어 주시면 이 집 조건으로 표준견적서를 바로 계산해 드릴게요."
+    "기본 정보를 넣어 주시면 이 집 조건으로 시장견적서를 바로 계산해 드릴게요."
 )
 # 서비스 흐름을 묻는 말. 못 찾았으면 관리사무소 · 1372 대신 지금 할 일을 알린다
 FLOW = re.compile(r"실측|일정|날짜|공정표|견적|업체")
@@ -37,7 +37,7 @@ def run(task: Task, kb: KB) -> Part:
     f = task.facts
     flags = set(task.policy)
     lines: list[str] = []
-    # 예산을 물으면 메모의 예산 줄을 먼저 보이고 표준견적서와 견준다
+    # 예산을 물으면 메모의 예산 줄을 먼저 보이고 시장견적서와 견준다
     head = f"{context.NOTE_KO['budget']}:"
     budget = [x for x in task.brief if x.startswith(head)] if BUDGET.search(task.text) else []
     if "price" in flags:

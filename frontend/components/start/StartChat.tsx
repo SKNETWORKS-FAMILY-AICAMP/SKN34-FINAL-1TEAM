@@ -1,9 +1,9 @@
 "use client";
-// 표준견적서 받기 왼쪽 '재재와 대화'(시연 피드백 11-20 · 11-23): 한 줄로 말하면 오른쪽 폼 칸을 대신 채우고,
+// 시장견적서 받기 왼쪽 '재재와 대화'(시연 피드백 11-20 · 11-23): 한 줄로 말하면 오른쪽 폼 칸을 대신 채우고,
 // 빈 칸은 하나씩 단추로 물어요. 고친 값은 오른쪽 폼에서 그대로 바꿀 수 있어요.
 // - 로그인 전 손님도 쓰는 화면이라 서버 AI를 부르지 않아요(AI는 로그인한 고객만, security-02 8). 규칙으로 값만 읽어요.
-// - 금액은 만들지 않아요. 표준견적서 금액은 '표준견적서 보기'를 누른 뒤 서버 계산 엔진이 만들어요.
-// - 저장 · 다음 단계는 오른쪽 '표준견적서 보기'를 사람이 눌러요.
+// - 금액은 만들지 않아요. 시장견적서 금액은 '시장견적서 보기'를 누른 뒤 서버 계산 엔진이 만들어요.
+// - 저장 · 다음 단계는 오른쪽 '시장견적서 보기'를 사람이 눌러요.
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Region } from "@/lib/api/project";
@@ -62,7 +62,7 @@ export function StartChat({ d, set, regions, today }: { d: InfoDraft; set: (p: P
     try { say = window.sessionStorage.getItem(START_SAY_KEY) ?? ""; window.sessionStorage.removeItem(START_SAY_KEY); } catch { /* 없으면 인사부터 */ }
     if (say) { send(say); return; }
     const miss = firstMissing(d);
-    if (d.sgg || d.area) setMsgs((m) => [...m, miss ? { who: "bot", text: `앞에서 적던 내용을 이어서 채웠어요. ${ASK[miss]}`, pick: miss } : { who: "bot", text: "앞에서 적던 내용으로 다 채워져 있어요. 오른쪽에서 확인하고 '표준견적서 보기'를 눌러 주세요." }]);
+    if (d.sgg || d.area) setMsgs((m) => [...m, miss ? { who: "bot", text: `앞에서 적던 내용을 이어서 채웠어요. ${ASK[miss]}`, pick: miss } : { who: "bot", text: "앞에서 적던 내용으로 다 채워져 있어요. 오른쪽에서 확인하고 '시장견적서 보기'를 눌러 주세요." }]);
     // 처음 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -72,7 +72,7 @@ export function StartChat({ d, set, regions, today }: { d: InfoDraft; set: (p: P
     const miss = firstMissing(after);
     setMsgs((m) => [...m, miss
       ? { who: "bot", text: `${lead}${ASK[miss]}`, pick: miss }
-      : { who: "bot", text: `${lead}필요한 칸은 다 채웠어요. 오른쪽에서 확인하고 '표준견적서 보기'를 눌러 주세요. 금액은 믿집 계산으로 바로 나와요.` }]);
+      : { who: "bot", text: `${lead}필요한 칸은 다 채웠어요. 오른쪽에서 확인하고 '시장견적서 보기'를 눌러 주세요. 금액은 믿집 계산으로 바로 나와요.` }]);
   }
 
   function apply(p: Partial<InfoDraft>, me: string) {

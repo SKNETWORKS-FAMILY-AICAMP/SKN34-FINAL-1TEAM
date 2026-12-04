@@ -17,8 +17,8 @@ Basis = Literal["public", "market", "assumed", "none"]
 
 PYEONG_M2 = Decimal("3.3058")
 BASIS_LABEL = {"supply": "공급면적", "exclusive": "전용면적"}
-# 계산 산식 버전. 공정 계산 · 공정표 잇기 · 평 계산이 바뀌면 올린다. 저장한 표준견적서 · 공정표에 같이 남긴다
-# 2026.11.2: v3 표준견적서(도배지 줄 벽지 평 × 시장 평균 · 부분 공사 공간 몫)
+# 계산 산식 버전. 공정 계산 · 공정표 잇기 · 평 계산이 바뀌면 올린다. 저장한 시장견적서 · 공정표에 같이 남긴다
+# 2026.11.2: v3 시장견적서(도배지 줄 벽지 평 × 시장 평균 · 부분 공사 공간 몫)
 FORMULA_VERSION = "2026.11.3"
 
 
@@ -131,5 +131,5 @@ def sum_won(values: Iterable[int]) -> int:
 
 
 def sum_days(values: Iterable[Decimal]) -> Decimal:
-    """공정별 예상 일수(반나절 단위)를 차례로 한 것처럼 더한다 (표준견적서 '예상 2일')."""
+    """공정별 예상 일수(반나절 단위)를 차례로 한 것처럼 더한다 (시장견적서 '예상 2일')."""
     return m2(sum(values, Decimal(0)))

@@ -82,10 +82,10 @@ def _other(t: Thread, side: Side) -> uuid.UUID | None:
 
 
 def visit_label(status: str | None, day: date | None, half: str | None) -> str | None:
-    """'실측 12.15(화) 오전' (확정한 반나절이 있을 때만)"""
+    """'실측 12.15(화)' (확정한 날이 있을 때만. 12/4: 반나절은 글에 넣지 않아요)"""
     if status not in BOOKED_LIKE or day is None or half is None:
         return None
-    return f"실측 {day:%m.%d}({WEEKDAYS[day.weekday()]}) {'오전' if half == 'am' else '오후'}"
+    return f"실측 {day:%m.%d}({WEEKDAYS[day.weekday()]})"
 
 
 def _preview(m: ThreadMessage) -> str | None:
@@ -379,7 +379,7 @@ async def block_for_report(s: AsyncSession, user: User, thread_id: uuid.UUID) ->
 # ---- 화면 API ----
 
 
-_TRADE_WORD = {"dobae": "도배", "mokgong": "목공"}
+_TRADE_WORD = {"dobae": "도배", "mokgong": "목공", "floor": "마루", "tile": "타일"}
 
 
 def _project_label(sgg: str | None, trade: str | None) -> str | None:

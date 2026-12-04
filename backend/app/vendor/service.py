@@ -713,7 +713,7 @@ V3_OF = {"dobae": V3, "mokgong": MOK_V3}  # v3 단가표가 있는 공정 → �
 V3_VERS = frozenset(V3_OF.values())
 # 목공 v3 단가표 예시: 같은 집에서 몰딩 · 걸레받이 · 방문 교체
 EXAMPLE_MOK_ITEMS = ["molding", "base", "door"]
-V3_PAPER_UNIT = "벽지 평"  # v3 표준견적서 도배지 줄 단위 (v2 단가는 ㎡당이라 가견적 때 바꿔 센다)
+V3_PAPER_UNIT = "벽지 평"  # v3 시장견적서 도배지 줄 단위 (v2 단가는 ㎡당이라 가견적 때 바꿔 센다)
 # v3 단가표 '공급 69.4㎡ 집이면' 예시 집 (9판 C07 · D02): 실크 · 천장 포함 · 빈 집 · 전체
 EXAMPLE_V3 = dobae.HomeV3(Decimal("69.4"), "supply", "basic", False)
 EXAMPLE_V3_HOME = f"{area_text(EXAMPLE_V3.area_m2, EXAMPLE_V3.area_basis)} 집"  # 공급 69.4㎡ 집
@@ -752,7 +752,7 @@ class _Std:
 
 
 def _v2_lines(trade: str, std_lines: Sequence[_StdLine], grade: str | None) -> list:
-    """옛 v2 단가(도배지 ㎡당)로 셀 때: v3 표준견적서의 도배지 줄(벽지 평)을 ㎡ 소요량 줄로 바꿔 넣는다."""
+    """옛 v2 단가(도배지 ㎡당)로 셀 때: v3 시장견적서의 도배지 줄(벽지 평)을 ㎡ 소요량 줄로 바꿔 넣는다."""
     if trade != "dobae":
         return list(std_lines)
     out: list = []
@@ -774,7 +774,7 @@ def estimate_out(
     tax_kind: str,
     sources: dict[str, str],
 ) -> EstimateOut:
-    """가견적 = 업체 단가 × 표준견적서 수량(계산 엔진). std_lines는 표준견적서 줄(저장본 또는 계산 결과).
+    """가견적 = 업체 단가 × 시장견적서 수량(계산 엔진). std_lines는 시장견적서 줄(저장본 또는 계산 결과).
     옛 v2 단가표 길이다(v3 단가는 estimate_v3_for). 간이 · 면세 업체는 부가세 0(L02)."""
     std_lines = _v2_lines(trade, std_lines, grade)
     by_key = {ln.key: ln for ln in std_lines}
@@ -883,7 +883,7 @@ def _estimate_v3_out(
 
 
 def _basis_v3(h: dobae.HomeV3, std: dobae.StandardV3) -> tuple[int, bool]:
-    """가견적 '표준견적서보다 몇 %'의 기준과 시장 단가인지: 시장 단가 견적(2026-11-26 팀 결정).
+    """가견적 '시장견적서보다 몇 %'의 기준과 시장 단가인지: 시장 단가 견적(2026-11-26 팀 결정).
     부분 공사도 고른 공간 몫 · 면으로 센 시장 단가예요(2026-11-30)"""
     part = market_basis.partial_input(h.scope, h.spaces, h.faces)
     got = market_basis.basis_total("dobae", h.area_m2, h.area_basis, h.grade, h.scope, part=part)
@@ -891,7 +891,7 @@ def _basis_v3(h: dobae.HomeV3, std: dobae.StandardV3) -> tuple[int, bool]:
 
 
 def _std_v3(h: dobae.HomeV3) -> dobae.StandardV3:
-    """v3 표준견적서 계산 (quote.service가 저장하는 값과 같은 계산 엔진 · 판)"""
+    """v3 시장견적서 계산 (quote.service가 저장하는 값과 같은 계산 엔진 · 판)"""
     return dobae.standard_v3(
         h, DOBAE_2026H2, paper_market(h.grade), SPACE_SHARE_2026_11, HOUSE_2026H2
     )
@@ -907,13 +907,13 @@ def _mok_in(p: "ProjectOut") -> tuple[Decimal, str, list[str] | None, dict, str 
 
 
 def _mok_qty_v3(p: "ProjectOut") -> dict[str, Decimal]:
-    """공사 → 목공 v3 수량(표준견적서 시장 단가 견적과 같은 계산 · 고른 할 곳 · 부분 공사 몫)"""
+    """공사 → 목공 v3 수량(시장견적서 시장 단가 견적과 같은 계산 · 고른 할 곳 · 부분 공사 몫)"""
     area, basis, items, part, _ = _mok_in(p)
     return market_basis.mok_quantities(area, basis, items, part)
 
 
 def _example_v3(trade: str):
-    """v3 단가표 예시 집(공급 69.4㎡): (수량, 표준견적서 기준, 시장 단가인지). 목공은 몰딩 · 걸레받이 · 문"""
+    """v3 단가표 예시 집(공급 69.4㎡): (수량, 시장견적서 기준, 시장 단가인지). 목공은 몰딩 · 걸레받이 · 문"""
     if trade == "mokgong":
         h = EXAMPLE_V3
         qty = market_basis.mok_quantities(h.area_m2, h.area_basis, EXAMPLE_MOK_ITEMS)
@@ -1293,7 +1293,7 @@ async def estimates_v3_for(
     """고객 가견적 v3 여러 업체 (C10 · D06 목록): 승인된 업체가 확인한 v3 단가 × 이 집 계산 엔진 수량.
     확인한 v3 묶음이 없는 업체는 빠진다('가견적 준비 중', D06 A). 고른 벽지 줄이 '빼기'면 paper_ok False.
     '다른 줄에 포함' 대상이 이 집에서 값을 받지 않는 업체(고르지 않은 벽지 · 일에 포함)도 빠진다.
-    grade를 주면 그 벽지로 센다(비교 %의 표준견적서도 그 벽지)."""
+    grade를 주면 그 벽지로 센다(비교 %의 시장견적서도 그 벽지)."""
     if trade not in V3_OF or not vendor_ids:
         return {}
     sets = [
@@ -1335,8 +1335,8 @@ async def estimates_v3_for(
 
 
 def _mok_basis_v3(p: "ProjectOut") -> int | None:
-    """목공 가견적 v3 '표준견적서보다 몇 %' 기준: 화면 표준견적서와 같은 시장 단가 견적
-    (quote.service.standard_basis와 같은 조건 market_basis.screen_market). 화면 표준견적서가 시장 단가가
+    """목공 가견적 v3 '시장견적서보다 몇 %' 기준: 화면 시장견적서와 같은 시장 단가 견적
+    (quote.service.standard_basis와 같은 조건 market_basis.screen_market). 화면 시장견적서가 시장 단가가
     아니면(공공 기준) 목공 v3 줄과 견줄 수 없어 % 없음"""
     trades = {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
     if not market_basis.screen_market(trades):

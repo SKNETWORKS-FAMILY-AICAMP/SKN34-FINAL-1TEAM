@@ -1,4 +1,4 @@
-"""표준견적서에 넣을 집 크기: 내 집 평수와 계산에 쓸 면적.
+"""시장견적서에 넣을 집 크기: 내 집 평수와 계산에 쓸 면적.
 
 - 내 집 평수는 공급면적 기준 평이고 소수 한 자리에서 반올림한다.
   - 정확한 면적: 공급면적이면 ㎡ ÷ 3.3058, 전용면적이면 (㎡ × 공급 환산 비율) ÷ 3.3058.
@@ -41,7 +41,7 @@ def house_pyeong(
 def house_area(
     band: str | None, area_m2: Decimal | None, basis: AreaBasis | None, r: HouseRules
 ) -> tuple[Decimal, AreaBasis]:
-    """표준견적서 계산에 넣을 면적: 정확한 면적은 그대로, 평형대는 대표 평형의 공급면적."""
+    """시장견적서 계산에 넣을 면적: 정확한 면적은 그대로, 평형대는 대표 평형의 공급면적."""
     if band is not None:
         return pyeong_to_m2(Decimal(r.band_pyeong[band])), "supply"
     if area_m2 is None or basis is None or area_m2 <= 0:

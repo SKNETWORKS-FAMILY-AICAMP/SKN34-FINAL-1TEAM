@@ -16,10 +16,10 @@ export function Composer({ onSend, onPhoto, scheduleHref, quick, vendor = false 
   scheduleHref: string | null;
   /** 빠른 답 보이기(고객 · 실측 전 · 쓸 수 있을 때) */
   quick: boolean;
-  /** 업체 대화: 업체 빠른 답을 늘 보여요 */
+  /** 업체 대화: 실측 전(quick)에만 업체 빠른 답을 보여요(12/4: 확정 뒤에도 '다른 날짜로 다시 잡을까요?'가 뜨던 것) */
   vendor?: boolean;
 }) {
-  const replies: readonly string[] = vendor ? VENDOR_QUICK : quick ? QUICK_REPLIES : [];
+  const replies: readonly string[] = !quick ? [] : vendor ? VENDOR_QUICK : QUICK_REPLIES;
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -79,7 +79,7 @@ export function Composer({ onSend, onPhoto, scheduleHref, quick, vendor = false 
             id={id}
             rows={1}
             className={err ? `${s.input} ${s.inputBad}` : s.input}
-            placeholder={vendor ? "메시지를 입력하세요" : "메시지"}
+            placeholder="메시지"
             value={text}
             aria-invalid={err ? true : undefined}
             aria-describedby={err ? `${id}-err` : undefined}

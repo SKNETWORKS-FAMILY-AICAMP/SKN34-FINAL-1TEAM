@@ -26,7 +26,7 @@ const NEXT_NAMES: [RegExp, string][] = [
   [/^\/projects\/[^/?#]+\/quotes/, "실측 견적서 비교"],
   [/^\/projects\/[^/?#]+\/schedule/, "공사 날짜"],
   [/^\/projects\/[^/?#]+\/review/, "리뷰 쓰기"],
-  [/^\/projects\/[^/?#]+\/standard/, "표준견적서"],
+  [/^\/projects\/[^/?#]+\/standard/, "시장견적서"],
   [/^\/projects\/[^/?#]+\/plan/, "공정표"],
   [/^\/projects\/[^/?#]+/, "공사 요약"],
   [/^\/chat/, "채팅"],

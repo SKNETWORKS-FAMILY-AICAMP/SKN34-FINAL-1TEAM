@@ -275,7 +275,7 @@ function EstCompare({ t, est }: { t: PlanQty; est: NonNullable<PlanQty["est"]> }
           </tbody>
         </table>
       </div>
-      <p className="muted">{`평형으로 어림: 공급 ${pp9Fmt(est.py)}평을 넣고 일반 비율로 계산한 값이에요(지금 표준견적서 방식).`}</p>
+      <p className="muted">{`평형으로 어림: 공급 ${pp9Fmt(est.py)}평을 넣고 일반 비율로 계산한 값이에요(지금 시장견적서 방식).`}</p>
     </details>
   );
 }

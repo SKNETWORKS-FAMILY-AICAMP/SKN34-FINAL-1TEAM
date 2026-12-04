@@ -81,13 +81,13 @@ export function Overview({ ov }: { ov: Ov }) {
             <h2 id="md-t" className="mj-sr">금액과 날짜</h2>
             <div className={`mj-num ${s.md}`}>
               <dl className={s.box}>
-                <dt className={s.dt}>{allStandard ? "표준견적서" : "낼 금액"}</dt>
+                <dt className={s.dt}>{allStandard ? "시장견적서" : "낼 금액"}</dt>
                 <dd className={s.big}><span className={s.bigV}>{won(money.total)}</span></dd>
                 {money.by_trade.length ? (
                   <dd className="mj-small">
                     {money.by_trade.map((m, i) => (
                       <span key={m.trade}>
-                        {i ? " · " : ""}{tradeLabel(m.trade)} {won(m.total)}{m.source === "standard" && !allStandard ? " (표준견적서 기준)" : ""}
+                        {i ? " · " : ""}{tradeLabel(m.trade)} {won(m.total)}{m.source === "standard" && !allStandard ? " (시장견적서 기준)" : ""}
                       </span>
                     ))}
                   </dd>

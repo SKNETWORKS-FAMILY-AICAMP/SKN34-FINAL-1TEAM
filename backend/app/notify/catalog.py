@@ -38,7 +38,7 @@ KINDS: dict[str, Kind] = {
         "vendor", "/vendor/requests/{vid}", "고객이 날짜를 골랐어요. 수락해 주세요"
     ),
     "visit_booked": Kind(
-        "any", "/projects/{pid}/visits/{vid}?trade={trade}", "실측이 12.15(화) 오전으로 정해졌어요"
+        "any", "/projects/{pid}/visits/{vid}?trade={trade}", "실측이 12.15(화)로 정해졌어요"
     ),
     "visit_proposed": Kind(
         "customer", "/projects/{pid}/visits/{vid}?trade={trade}", "마루와벽이 다른 날을 제안했어요"
@@ -68,9 +68,7 @@ KINDS: dict[str, Kind] = {
     "visit_declined": Kind(
         "customer", "/projects/{pid}/visits?trade={trade}", "마루와벽이 이번 요청은 못 받아요"
     ),
-    "visit_reminder": Kind(
-        "any", "/projects/{pid}/visits/{vid}?trade={trade}", "내일 오전 실측이에요"
-    ),
+    "visit_reminder": Kind("any", "/projects/{pid}/visits/{vid}?trade={trade}", "내일 실측이에요"),
     "visit_no_show": Kind(
         "vendor", "/vendor/requests/{vid}", "고객이 '업체가 안 왔어요'를 눌렀어요"
     ),

@@ -49,7 +49,7 @@ test("목공 업체만 나오면 목공 탭", () => {
 });
 
 test("도배 업체는 그 업체 상태대로: 견적서 보냄 → 비교 칸, 실측 진행 중 → 실측 칸", () => {
-  assert.deepEqual(boardTarget("왜 비싸요?", A({ lead: "마루와벽 견적서가 표준견적서보다 높아요" }), Q, sq), { tab: 4, hi: ["d1"], trade: "dobae" });
+  assert.deepEqual(boardTarget("왜 비싸요?", A({ lead: "마루와벽 견적서가 시장견적서보다 높아요" }), Q, sq), { tab: 4, hi: ["d1"], trade: "dobae" });
   // 리뷰(#220): 견적서를 안 보낸 업체를 비교 칸으로 보내 안 보이던 것
   assert.deepEqual(boardTarget("결도배 견적서 어때요?", A({ notice: "도배 부자재 줄은 합계에 들어가요." }), Q, sq), { tab: 3, hi: ["d2"], trade: "dobae" });
 });
@@ -217,7 +217,7 @@ test("공정이 주소에서 재재 화면까지 이어져요(#234 리뷰: 목�
   assert.equal(withTrade("/projects/p1/plan", null), "/projects/p1/plan");
 });
 
-test("표준견적서 금액 출처(#234 리뷰): 공정별 금액 · 전체 금액이 늘 같은 기준", () => {
+test("시장견적서 금액 출처(#234 리뷰): 공정별 금액 · 전체 금액이 늘 같은 기준", () => {
   const pub = { total: 1_200_000, sum: { total: 2_000_000 }, parts: [{ trade: "mokgong", total: 800_000 }] }; // 공공 기준: 도배 본문 + 목공 줄
   const mq = { total: 6_754_000 }; // 전체 시장 단가
   const pq = { total: 6_633_000, parts: [{ trade: "dobae", quote: { total: 4_928_000 } }, { trade: "mokgong", quote: { total: 1_705_000 } }] }; // 공정별 시장 단가
@@ -266,7 +266,7 @@ test("재재가 챙긴 일(#234 리뷰): 고른 공정 상태로만, 그 공정 
   assert.deepEqual(autoDone({ asked: true, quoted: false, deal: false, maxTab: 3 })[2], ["업체에 실측 날짜 물어보기"]);
   // 도배 탭은 예전 그대로
   const dob = autoDone({ asked: true, quoted: true, deal: true, maxTab: 7 });
-  assert.deepEqual([dob[2], dob[4], dob[5]], [["업체에 실측 날짜 물어보기"], ["견적서를 표준견적서와 비교"], ["확정 공정표 만들기"]]);
+  assert.deepEqual([dob[2], dob[4], dob[5]], [["업체에 실측 날짜 물어보기"], ["견적서를 시장견적서와 비교"], ["확정 공정표 만들기"]]);
 });
 
 // 내 공사 목록 업체 줄(#234 리뷰): 도배 + 목공 공사에서 두 업체가 다 나오고, 링크는 그 업체 공정 탭으로
@@ -523,14 +523,14 @@ test("담은 업체의 못 하는 까닭 · 실측 칸에 보낼 곳", () => {
 });
 
 test("실측 칸 단추: 요청할 수 있는 업체가 없으면 단추 대신 안내(#292)", () => {
-  // 담은 업체가 모두 지금 요청할 수 없음(안 해요 · 가견적 준비 중 · 두 번 답 없음): 날짜 칸이 없으니 '반나절을 골라 주세요' 대신 안내
+  // 담은 업체가 모두 지금 요청할 수 없음(안 해요 · 가견적 준비 중 · 두 번 답 없음): 날짜 칸이 없으니 '날짜를 골라 주세요' 대신 안내
   for (const word of ["도배", "목공"]) {
     const none = requestButton(0, 0, word);
     assert.equal(none.show, false);
     assert.ok(!none.show && none.note.includes("요청할 수 있는 업체가 없어요"));
   }
   // 요청할 수 있는 업체가 섞여 있으면 기존 동작: 고르기 전 · 고른 뒤
-  assert.deepEqual(requestButton(2, 0, "목공"), { show: true, label: "반나절을 골라 주세요" });
+  assert.deepEqual(requestButton(2, 0, "목공"), { show: true, label: "날짜를 골라 주세요" });
   assert.deepEqual(requestButton(2, 1, "목공"), { show: true, label: "목공 1곳에 실측 요청 보내기" });
   // 보내는 업체는 요청할 수 있는 곳만(sendable)
   assert.deepEqual(sendable([{ vendor_id: "a" }, { vendor_id: "b" }], [{ vendor_id: "a" }]), [{ vendor_id: "b" }]);

@@ -88,7 +88,7 @@ export function Summary({ p, ov, compare }: { p: VisitProject; ov: ApiOverview; 
       <Group list>
         <Eyebrow pad as="h2">서류</Eyebrow>
         <Rows>
-          <Row label="표준견적서" sub={compare ? "부가세 포함" : undefined} value={compare ? won(compare.standard_total) : undefined} valueSub href={`${base}/standard`} />
+          <Row label="시장견적서" sub={compare ? "부가세 포함" : undefined} value={compare ? won(compare.standard_total) : undefined} valueSub href={`${base}/standard`} />
           <Row label="예상 공정표" href={`${base}/plan`} />
           {ov.vendors.length ? <Row label="가견적" sub={`${ov.vendors.length}곳 · 요청 때 고정`} href={`${base}/visits`} /> : <Row label="가견적" sub="업체를 담으면 생겨요" out />}
           {quotedCount ? <Row label="실측 견적서" sub={`${quotedCount}곳`} href={`${base}/quotes`} /> : <Row label="실측 견적서" sub="실측을 받으면 생겨요" out />}

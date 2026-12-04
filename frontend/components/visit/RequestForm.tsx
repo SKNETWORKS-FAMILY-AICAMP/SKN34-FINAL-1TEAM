@@ -144,7 +144,7 @@ export function RequestForm({ projectId, projectName, draft, today, aside }: {
                   if (!v) return null;
                   return (
                     <div key={id} className={s.dayBlock}>
-                      <p className={s.fieldLabel}><b>{v.name}</b>{days[id] ? <span> · 고른 날 {dateShort(days[id]!.day)} {days[id]!.half === "am" ? "오전" : "오후"}</span> : null}</p>
+                      <p className={s.fieldLabel}><b>{v.name}</b>{days[id] ? <span> · 고른 날 {dateShort(days[id]!.day)}</span> : null}</p>
                       <OpenDayPicker projectId={projectId} vendorId={id} name={v.name} today={today} value={days[id] ?? null}
                         onChange={(x) => { setDays((d) => ({ ...d, [id]: x })); setWishErr(null); }} />
                     </div>

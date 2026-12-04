@@ -28,7 +28,7 @@ class ThreadRowOut(BaseModel):
     project_label: str | None = Field(
         default=None, description="고객 화면만: 어느 공사 대화인지 '노원구 · 도배'"
     )
-    visit_label: str | None = Field(description="실측 12.15(화) 오전 (화면 말)")
+    visit_label: str | None = Field(description="실측 12.15(화) (화면 말)")
     last: ThreadLastOut | None
     unread: int
     status: Literal["open", "read_only"]

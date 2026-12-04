@@ -13,3 +13,5 @@
 .t { font-size: var(--fs-lg); font-weight: 700; line-height: 32px; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .none { color: var(--warn); }
+.scen { display: flex; flex-direction: column; gap: 12px; }
+.ctl { color: var(--ink-sub); }

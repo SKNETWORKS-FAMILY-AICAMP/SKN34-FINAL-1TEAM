@@ -187,7 +187,7 @@ def test_two_at_once_same_vendor_and_last_slot(api, monkeypatch):
     quiet(monkeypatch)
     v = [vendor(api, f"v{i}@mitjip.test", f"업체{i}") for i in range(4)]
     _, pid = customer(api)
-    assert api.get(f"/projects/{pid}/standard").status_code == 200  # 표준견적서를 먼저 저장해 둔다
+    assert api.get(f"/projects/{pid}/standard").status_code == 200  # 시장견적서를 먼저 저장해 둔다
     me = user_id("home@mitjip.test")
 
     async def put(vid: str):

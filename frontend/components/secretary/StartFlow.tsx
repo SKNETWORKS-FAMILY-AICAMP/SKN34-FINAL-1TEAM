@@ -1,5 +1,5 @@
 "use client";
-// /assistant 시작(시연 영상 1~10장면): 재재가 묻고 → 한 줄로 집 정보를 채우고 → 빈 칸은 단추로 묻고 → 확인하면 대화 안에 표준견적서 →
+// /assistant 시작(시연 영상 1~10장면): 재재가 묻고 → 한 줄로 집 정보를 채우고 → 빈 칸은 단추로 묻고 → 확인하면 대화 안에 시장견적서 →
 // 업체 보기로 이어가요. 위 칩 · 오른쪽 플랜 1단계 폼으로 언제든 고쳐요.
 // - 로그인 전 손님도 쓰는 화면이라 서버 AI를 부르지 않아요(AI는 로그인한 고객만). 말은 규칙(readLine)으로 값만 읽어요.
 // - 금액은 POST /guest/standard(계산 엔진) 값 그대로예요. 화면은 계산하지 않아요.
@@ -38,7 +38,7 @@ export function StartFlow({ regions, today, member, mock }: { regions: Region[];
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [std, setStd] = useState<GuestStandard | null>(null);
-  // 대화에 들어간 단추는 만든 때의 값을 붙잡아요. 지금 표준견적서는 ref로 읽어요
+  // 대화에 들어간 단추는 만든 때의 값을 붙잡아요. 지금 시장견적서는 ref로 읽어요
   const stdRef = useRef<GuestStandard | null>(null);
   const busyRef = useRef(false);
   const [open, setOpen] = useState(false);
@@ -145,11 +145,11 @@ export function StartFlow({ regions, today, member, mock }: { regions: Region[];
           <div className={s.row}><Button size="sm" onClick={() => { add("me", "업체 볼게요"); void vendors(); }}>그대로 업체 볼게요</Button></div></>);
         return;
       }
-      await say(<><p><b>표준견적서</b>가 나왔어요. 실제 업체 견적서에서 가장 흔한 단가(시장 단가)로 믿집이 계산한 참고 금액이에요. 업체 견적이 아니에요.</p>
+      await say(<><p><b>시장견적서</b>가 나왔어요. 실제 업체 견적서에서 가장 흔한 단가(시장 단가)로 믿집이 계산한 참고 금액이에요. 업체 견적이 아니에요.</p>
         <div className={s.card}>
-          <h4>표준견적서 · {toPy(x.area)} {x.grade === "economy" ? "합지" : "실크"}{x.scope === "partial" ? ` · ${scopeText(x)}` : ""}</h4>
+          <h4>시장견적서 · {toPy(x.area)} {x.grade === "economy" ? "합지" : "실크"}{x.scope === "partial" ? ` · ${scopeText(x)}` : ""}</h4>
           <div className={`${s.big} mj-num`}>{won(got.total)}</div>
-          <QuoteLines caption="표준견적서 줄" lines={toQuoteLines(got.lines, got.scope)} totals={{ supply: got.supply, vat: got.vat, total: got.total }} vatSplit />
+          <QuoteLines caption="시장견적서 줄" lines={toQuoteLines(got.lines, got.scope)} totals={{ supply: got.supply, vat: got.vat, total: got.total }} vatSplit />
         </div>
         <p className={s.why}>업체를 만나기 전에 기준 금액을 알아 두면, 업체 견적이 비싼지 싼지 스스로 볼 수 있어요.</p>
         <div className={s.row}>
@@ -157,7 +157,7 @@ export function StartFlow({ regions, today, member, mock }: { regions: Region[];
           <Button size="sm" onClick={() => { add("me", "업체 볼게요"); void vendors(); }}>업체 보러 가기</Button>
         </div></>, 600);
     } catch (e) {
-      await say(<p>표준견적서를 계산하지 못했어요. {errorText(e)}</p>);
+      await say(<p>시장견적서를 계산하지 못했어요. {errorText(e)}</p>);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -228,7 +228,7 @@ export function StartFlow({ regions, today, member, mock }: { regions: Region[];
     ["도배 유형", d.grade ? (d.grade === "basic" ? "기본형" : "저가형") : ""],
   ];
   const now = std ? 2 : 1 - (missing(d) ? 1 : 0);
-  // 입력칸 위 답 버튼(#180): 아직 빈 칸만, 표준견적서가 나오기 전까지. 누르면 한 줄 읽기와 같은 길(take)
+  // 입력칸 위 답 버튼(#180): 아직 빈 칸만, 시장견적서가 나오기 전까지. 누르면 한 줄 읽기와 같은 길(take)
   const quick = std ? [] : guestChips(d);
 
   return (
@@ -261,7 +261,7 @@ export function StartFlow({ regions, today, member, mock }: { regions: Region[];
           <div ref={end} />
         </section>
         <Plan now={now} scope="guest" open={open}
-          auto={{ 0: [d.sgg ? "지역 정리" : "", d.area ? "평형 정리" : ""].filter(Boolean), 1: std ? ["표준견적서 계산"] : [] }}
+          auto={{ 0: [d.sgg ? "지역 정리" : "", d.area ? "평형 정리" : ""].filter(Boolean), 1: std ? ["시장견적서 계산"] : [] }}
           render={(step) => step === 0 ? (
             <>
               <label className={s.field}>평형(공급)
@@ -291,7 +291,7 @@ export function StartFlow({ regions, today, member, mock }: { regions: Region[];
               <p className={s.note}>지역 · 예산 · 시작 희망일은 대화로 말하거나 <a href="/start">자세한 폼</a>에서 고쳐요.</p>
             </>
           ) : step === 1 && std ? (
-            <div className={s.card}><h4>표준견적서</h4><b className="mj-num">{won(std.total)}</b><span className={s.note}>부가세 포함 · 업체 견적이 아니에요</span></div>
+            <div className={s.card}><h4>시장견적서</h4><b className="mj-num">{won(std.total)}</b><span className={s.note}>부가세 포함 · 업체 견적이 아니에요</span></div>
           ) : null} />
       </div>
     </div>

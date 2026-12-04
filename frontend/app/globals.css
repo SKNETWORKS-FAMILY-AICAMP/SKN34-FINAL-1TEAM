@@ -266,7 +266,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* 공정표 */
 body { position: relative; }
 
-/* 서류: 표준견적서 · 공정표 같은 한 장. 옅은 그림자는 화면에 서류 한 장만 */
+/* 서류: 시장견적서 · 공정표 같은 한 장. 옅은 그림자는 화면에 서류 한 장만 */
 .mj-paper { background: var(--bg); border: 1px solid var(--line-paper); border-radius: var(--radius-paper); box-shadow: var(--shadow-paper); }
 /* 상태 표시: 글자 + 모양(svg) + 색. 색만으로 알리지 않는다 */
 .mj-st { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }

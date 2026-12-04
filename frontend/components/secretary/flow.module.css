@@ -17,14 +17,15 @@
 .who { font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
 .bubble p { margin: 0; }
 .me { align-self: flex-end; max-width: 80%; padding: 8px 12px; border-radius: 12px; background: var(--mj-primary-weak); }
-.alert .bubble { padding: 10px 12px; border-left: 3px solid var(--mj-primary); background: var(--mj-primary-weak); border-radius: 0 10px 10px 0; }
-.card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--mj-line); border-radius: 12px; background: var(--mj-surface); }
+.alert .bubble { padding: 14px 16px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); }
+/* 대화 카드 양식 하나(12/3): 1px 테두리 · 카드 모서리 · 14/16 여백. 대화의 모든 카드가 같이 써요 */
+.card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); }
 .card h4 { margin: 0; font-size: var(--mj-type-body); }
 .big { font-size: var(--mj-type-amount); font-weight: var(--mj-weight-bold); }
 .kv { display: flex; justify-content: space-between; gap: 12px; font-size: var(--mj-type-label); }
 .kv span { color: var(--mj-text-sub); }
 .note { font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
-.why { font-size: var(--mj-type-caption); color: var(--mj-text-sub); padding: 6px 10px; border-radius: 8px; background: var(--mj-surface-sub); }
+.why { font-size: var(--mj-type-caption); color: var(--mj-text-sub); padding: 6px 10px; border-radius: var(--mj-radius-field); background: var(--mj-surface-sub); }
 .row { display: flex; flex-wrap: wrap; gap: 6px; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 479px) { .two { grid-template-columns: minmax(0, 1fr); } }
@@ -77,7 +78,7 @@
 .dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
 @media (min-width: 1024px) {
-  .body { display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: minmax(0, 1fr); }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: minmax(0, 1fr); }
   .planBar { display: none; }
   .plan { display: flex; min-height: 0; overflow-y: auto; border-left: 1px solid var(--mj-line); }
   .msgs { padding: 20px 28px; }
@@ -157,7 +158,7 @@
 .log { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 @media (min-width: 1024px) { .log { padding-inline: max(28px, calc((100% - 760px) / 2)); } }
 
-/* 전체 탭 공종별 금액 표(표준견적서 · 최종견적서) */
+/* 전체 탭 공종별 금액 표(시장견적서 · 최종견적서) */
 .money { width: 100%; border-collapse: collapse; font-size: var(--mj-type-label); }
 .money th, .money td { padding: 6px 0; text-align: right; font-weight: var(--mj-weight-regular); }
 .money th[scope="row"], .money thead th:first-child { text-align: left; }
@@ -178,14 +179,14 @@
 .laneNow { font-size: var(--mj-type-label); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .laneGo { align-self: flex-end; font-size: var(--mj-type-caption); color: var(--mj-link); font-weight: var(--mj-weight-semibold); }
 /* 업체 정렬 · 필터 · 체크리스트(12/2 A안, #286) */
-.ckl { margin: 0; padding: 7px 10px; border-radius: 10px; background: var(--mj-surface-sub); font-size: var(--mj-type-caption); color: var(--mj-text-sub); }
+.ckl { margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
 .srt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chip { min-height: 40px; padding: 0 12px; border: 1px solid var(--mj-line-control); border-radius: 999px; background: var(--mj-surface); font: inherit; font-size: var(--mj-type-caption); color: var(--mj-text-sub); cursor: pointer; }
 .chipOn { border-color: var(--mj-text); background: var(--mj-text); color: var(--mj-text-inverse); font-weight: var(--mj-weight-semibold); }
-.chipF { border-color: var(--mj-primary); background: var(--mj-primary-weak); color: var(--mj-primary); font-weight: var(--mj-weight-semibold); }
+.chipF { border-color: var(--mj-text); color: var(--mj-text); }
+.sortSel { min-height: 40px; padding: 0 10px; border: 1px solid var(--mj-line-control); border-radius: 8px; background: var(--mj-surface); font: inherit; font-size: var(--mj-type-caption); color: var(--mj-text); }
 .srtN { margin-left: auto; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
 .vck { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--mj-type-caption); }
-.vckY { color: var(--mj-ok); font-weight: var(--mj-weight-semibold); }
 .vckN { color: var(--mj-text-mute); }
 .vrowDim { opacity: .45; }
 /* 지금 할 일 띠(12/2 결정 4-C, #286) */
@@ -193,6 +194,8 @@
 .nowb small { font-size: var(--mj-type-caption); opacity: .8; }
 .nowb b { font-size: var(--mj-type-label); }
 .nowb span { font-size: var(--mj-type-caption); opacity: .85; }
+/* 웹은 위쪽 공사 띠에 같은 할 일이 있어 플랜에서는 빼요(폰은 띠가 없어 남겨요) */
+@media (min-width: 1024px) { .nowb { display: none; } }
 /* 지난 카드 한 줄로 접기(12/2 10B) */
 .past .bubble { display: flex; align-items: center; gap: 8px; }
 .past .bubble > :not(:first-child):not(.pastOpen) { display: none; }
@@ -210,13 +213,93 @@
 .dayBad { border-color: var(--mj-badge-bad-fg); background: var(--mj-badge-bad-bg); color: var(--mj-badge-bad-fg); }
 /* 공정별 체크리스트(12/2 3C) */
 .cklWhy { display: block; margin-top: 2px; }
-.vckN3 { color: var(--mj-text); }
+.vckN3 { color: var(--mj-text-sub); font-weight: var(--mj-weight-regular); }
 
 /* 대화의 업체 카드(12/2 시안 10): 이름 · ★ 리뷰 · 체크 · 가견적 · 자세히 › · 담기 */
 .cv { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin: 8px 0 4px; }
-.cvc { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; border: 1.5px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); min-width: 0; }
+.cvc { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); min-width: 0; }
 .cvcOn { border-color: var(--mj-primary); box-shadow: 0 0 0 1.5px var(--mj-primary); }
 .cvn { font-size: var(--mj-type-body); }
 .star { color: var(--mj-star); }
 .cvp { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .cvi { min-height: var(--mj-hit-min); padding: 0; border: 0; background: none; color: var(--mj-link); font: inherit; font-size: var(--mj-type-label); white-space: nowrap; cursor: pointer; }
+/* 대화 맨 아래 카드(12/3, B안 시안): 지금 단계의 고르기 · 요청 · 확정 */
+.live { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; padding: 14px 16px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); scroll-margin-top: 12px; }
+.liveTrades { display: flex; gap: 6px; flex-wrap: wrap; }
+.liveTab { flex: 1 1 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--mj-line); border-radius: 10px; background: var(--mj-surface-sub); font: inherit; font-size: var(--mj-type-label); color: var(--mj-text-sub); cursor: pointer; }
+.liveTabOn { border-color: var(--mj-text); background: var(--mj-text); color: var(--mj-text-inverse); font-weight: var(--mj-weight-semibold); }
+.liveStep { display: flex; align-items: center; gap: 8px; }
+.liveNav { display: inline-flex; gap: 4px; margin-left: auto; }
+.liveNav button { min-width: 40px; min-height: 40px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-field); background: var(--mj-surface); color: var(--mj-text-sub); font: inherit; cursor: pointer; }
+.liveNav button:disabled { opacity: 0.4; cursor: default; }
+
+.liveTab.liveTabOn { border-color: var(--mj-text); background: var(--mj-text); color: var(--mj-text-inverse); }
+/* 업체 고르기 2칸 카드(12/1 시안 d96): 이름 · ✓ · ★ 리뷰 · 조건 · 가견적 · 자세히 › */
+.vgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 479px) { .vgrid { grid-template-columns: minmax(0, 1fr); } }
+.vcard { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 118px; padding: 12px 14px; border: 1.5px solid var(--mj-line); border-radius: 14px; background: var(--mj-surface); }
+.vcardOn { border-color: var(--mj-primary); box-shadow: 0 0 0 1.5px var(--mj-primary); }
+.vt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-right: 44px; }
+.vt b { font-size: var(--mj-type-body); }
+.selb { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mj-text-mute); font: inherit; font-size: var(--mj-type-body); font-weight: var(--mj-weight-bold); cursor: pointer; }
+.selb::before { content: ""; position: absolute; inset: 9px; border: 1.5px solid var(--mj-line-control); border-radius: 50%; }
+.selbOn { color: var(--mj-text-inverse); }
+.selbOn::before { border-color: var(--mj-primary); background: var(--mj-primary); z-index: -1; }
+.selb { isolation: isolate; }
+.selb:disabled { cursor: default; opacity: .5; }
+.vm { font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.vp { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+.vp b { font-size: var(--mj-type-title-s); }
+.info { min-height: 40px; padding: 0 10px; border: 1px solid var(--mj-line); border-radius: 8px; background: var(--mj-surface); color: var(--mj-link); font: inherit; font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); white-space: nowrap; cursor: pointer; }
+.vcnt { margin: 0; padding-top: 4px; font-size: var(--mj-type-label); color: var(--mj-text-sub); }
+/* 12/3 대화 카드를 시안 채팅 카드(12/1 B안 full.html)처럼: 옅은 선 + 살짝 그림자 · 16/18 여백,
+   머리 = 검은 칩 + 제목 + 단계 점, 아래 = 단계 글 + ← 이전 · 다음 →. 대화 줄 · 입력칸은 그대로 */
+.card, .live, .alert .bubble { padding: 16px 18px; border-color: var(--mj-line-soft); box-shadow: var(--mj-shadow-raise); }
+.liveStep h4 { margin: 0; font-size: var(--mj-type-body); }
+.liveChip { flex: none; padding: 2px 10px; border-radius: 999px; background: var(--mj-text); color: var(--mj-text-inverse); font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); }
+.liveDots { display: inline-flex; gap: 4px; margin-left: auto; }
+.liveDots i { width: 18px; height: 5px; border-radius: 3px; background: var(--mj-fill); }
+.liveDots i.dOk { background: var(--mj-text-mute); }
+.liveDots i.dOn { background: var(--mj-text); }
+@media (max-width: 479px) { .liveDots { display: none; } }
+.liveTab { border-radius: 999px; background: var(--mj-surface); }
+.liveFoot { display: flex; align-items: center; gap: 6px; padding-top: 4px; }
+.liveFoot > span { margin-right: auto; min-width: 0; white-space: nowrap; font-size: var(--mj-type-label); color: var(--mj-text-sub); }
+.nb { flex: none; white-space: nowrap; min-height: 40px; padding: 0 14px; border: 1px solid var(--mj-line); border-radius: 10px; background: var(--mj-surface); font: inherit; font-size: var(--mj-type-label); font-weight: var(--mj-weight-semibold); color: var(--mj-text); cursor: pointer; }
+.nb:disabled { color: var(--mj-text-mute); cursor: default; }
+.done { padding: 7px 12px; border: 1px solid var(--mj-line); border-radius: 10px; background: var(--mj-surface-sub); }
+/* 맨 아래 카드는 대화 폭 가득, 안의 카드는 한 겹으로(시안처럼 카드 하나) */
+.liveBubble { max-width: none; }
+.live .card { padding: 0; border: 0; box-shadow: none; background: none; }
+/* 답 기다리는 모습(12/3): 점 세 개가 차례로 튀어요 */
+.dots { display: inline-flex; gap: 5px; align-items: center; height: 24px; padding: 0 4px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--mj-primary); animation: jjDot 1.1s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; }
+.dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes jjDot { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-6px); opacity: 1; } }
+/* 보내기 자리: 기다리는 동안 파란 동그라미 안 ■ + 도는 테두리 */
+/* 보내기(12/3): 늘 파란 동그라미. 평소 ↑ · 쓸 말이 없으면 회색 · 기다릴 때 ■(.waitBtn) */
+.sendBtn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; align-self: flex-end; border: 0; border-radius: 50%; background: var(--mj-primary); color: var(--mj-on-primary); cursor: pointer; }
+.sendBtn:hover { filter: brightness(0.95); }
+.sendBtn:disabled { background: var(--mj-fill); color: var(--mj-text-mute); cursor: default; filter: none; }
+.waitBtn { align-self: flex-end; position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--mj-primary); }
+.waitBtn i { width: 12px; height: 12px; border-radius: 2px; background: var(--mj-text-inverse); }
+.waitBtn::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--mj-primary-weak); border-top-color: var(--mj-primary); animation: jjSpin 1s linear infinite; }
+@keyframes jjSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dots i, .waitBtn::after { animation: none; } .dots i { opacity: .7; } }
+
+/* 폰: 카드 아래 '← 이전 · 다음 →'가 두 줄로 꺾이지 않게 */
+@media (max-width: 479px) { .nb { padding: 0 10px; } }
+/* 첫 진입 추천 질문(멘토 #5): 입력칸 위 한 줄, 넘치면 옆으로 밀어요 */
+.sugg { display: flex; gap: 6px; padding: 8px 16px 0; overflow-x: auto; scrollbar-width: none; }
+@media (min-width: 1024px) { .sugg { padding-inline: max(28px, calc((100% - 760px) / 2)); } }
+/* 정할 것이 있는 카드 점(멘토 #13-1) */
+.mark { align-self: flex-start; font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); color: var(--mj-proposed); }
+
+/* 담기 · 실측 요청 뒤 재재 한마디(12/4 피드백 3 · 4): 다음 할 일 단추 · 이어지는 순서 */
+.nudgeBtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.nudgeSteps { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--mj-text-sub); font-size: var(--mj-type-label); }
+.nudgeStat { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.nudgeStat li { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; padding: 8px 12px; border-radius: var(--mj-radius-field); background: var(--mj-surface-sub); font-size: var(--mj-type-label); }
+.nudgeStat span { color: var(--mj-text-sub); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nudgeStat em { font-style: normal; font-weight: var(--mj-weight-semibold); color: var(--mj-primary); }

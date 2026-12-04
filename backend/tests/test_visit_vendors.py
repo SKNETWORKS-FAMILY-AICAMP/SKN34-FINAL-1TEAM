@@ -15,7 +15,7 @@ from tests.test_vendor_profile import URL as PROFILE
 from tests.test_vendor_profile import approved_vendor, vendor_id
 from tests.test_vendor_profile import body as profile_body
 
-# 표준견적서 비교 기준: 시장 단가 견적(업체 견적서 235건, 2026-11-26 팀 결정). 32평(공급 105.8㎡) · 실크
+# 시장견적서 비교 기준: 시장 단가 견적(업체 견적서 235건, 2026-11-26 팀 결정). 32평(공급 105.8㎡) · 실크
 MARKET_32 = basis_total("dobae", "105.8", "supply", "basic", "full")
 
 
@@ -86,7 +86,7 @@ def test_list_filters_and_sorts_by_estimate(api):
     assert (got["region"], got["area_name"], got["standard_total"]) == (
         "서울 노원구",
         "노원구",
-        MARKET_32,  # 시장 단가 표준견적서(11/26 전에는 공공 기준 3,140,760원)
+        MARKET_32,  # 시장 단가 시장견적서(11/26 전에는 공공 기준 3,140,760원)
     )
     rows = [
         (v["biz_name"], v["estimate_total"], v["vs_standard"], v["vs_direction"])

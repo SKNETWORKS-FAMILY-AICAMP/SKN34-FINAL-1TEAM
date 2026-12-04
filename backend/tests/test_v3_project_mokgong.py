@@ -42,7 +42,7 @@ def test_guest_standard_keeps_dobae_lines_and_adds_mokgong(api):
 
 
 def test_guest_partial_with_mokgong_matches_member(api):
-    """부분 도배 + 목공도 가입 전 합계 · 일수 = 가입 뒤 표준견적서 합계 · 일수(문은 방 1개로)"""
+    """부분 도배 + 목공도 가입 전 합계 · 일수 = 가입 뒤 시장견적서 합계 · 일수(문은 방 1개로)"""
     signup(api)
     for mok in (["molding", "base"], ["door"], ["door", "flatten"]):
         home = {**PART, "start_date": None, "mokgong": mok}
@@ -64,7 +64,7 @@ def test_guest_partial_with_mokgong_matches_member(api):
 
 def test_partial_mokgong_saves_rooms_and_matches_guest(api):
     """부분 목공: 고른 공간을 목공 공정에 따로 잇고(도배 공간과 섞지 않음), 문은 고른 방 수,
-    몰딩은 공간 몫만큼. 가입 전 계산과 같은 금액이고, 시장 단가 표준견적서 대신 공공 기준을 써요."""
+    몰딩은 공간 몫만큼. 가입 전 계산과 같은 금액이고, 시장 단가 시장견적서 대신 공공 기준을 써요."""
     signup(api)
     home = {**HOME, "mokgong": ["door", "molding"], "mokgong_scope": "partial",
             "mokgong_spaces": ["master", "room1", "living"]}  # fmt: skip

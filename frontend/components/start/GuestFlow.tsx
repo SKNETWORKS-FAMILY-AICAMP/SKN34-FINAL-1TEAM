@@ -3,10 +3,10 @@
 // - 순서: (공사를 안 골랐으면) 원하는 공사 → (말에서 못 읽었으면) 지역 · 공사할 때 집 → 공사 이름 → 넓이 → 공종 카드(탭, 아무 순서) → 시작 희망 → 시장견적서.
 // - 노트 줄을 누르면 그 카드로 돌아가 고쳐요. 질문 옆 '!'는 쉬운 말, '그림으로 보기'는 오른쪽 칸에 백과 그림 한 장.
 // - 손님은 서버 AI를 부르지 않아요. 아래 입력 칸 말은 규칙(readLine)으로 값만 읽어요. 금액은 POST /guest/standard(계산 엔진) 값 그대로예요.
-// - 손님: 답은 이 기기에만(mj_guest_v3). 시장견적서는 줄 2개만 열고 나머지는 흐리게 → '가입하고 업체 보기'(가입하면 같은 답으로 내 공사).
+// - 손님: 답은 이 기기에만(mj_guest_v3). 시장견적서는 줄을 모두 보여 주고(12/4) → '로그인하고 대화 이어가기'(가입 · 로그인하면 같은 답으로 내 공사에서 재재와 이어 가요).
 //   로그인한 고객: 같은 카드, 마지막 단추가 '이대로 내 공사 만들기'(POST /projects) → 재재 화면.
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { JoinDialog } from "@/components/auth/JoinDialog";
 import { Jaejae } from "@/components/secretary/Jaejae";
@@ -16,7 +16,8 @@ import { Money } from "@/components/ui/Money";
 import { Segmented } from "@/components/ui/Segmented";
 import type { Region } from "@/lib/api/project";
 import { call, errorText, type Schemas } from "@/lib/backend/client";
-import { dateLong, numText, wonFull } from "@/lib/format";
+import { dateLong, eulReul, numText, wonFull } from "@/lib/format";
+import { eunNeun } from "@/components/vendors/text";
 import { calcGuest } from "@/lib/guest/api";
 import { EMPTY_DRAFT, FACES, PYEONG_M2, checkDraft, placeText, pyeongToM2, toHomeInfo, type Face, type InfoDraft, type InfoErrors, type MokItem, spaceLabel } from "@/lib/guest/info";
 import { tradeLines } from "@/lib/guest/market";
@@ -33,6 +34,8 @@ import s from "./GuestFlow.module.css";
 type Stage = "trades" | "home" | "name" | "area" | "work" | "start" | "quote";
 const STAGES: Stage[] = ["trades", "home", "name", "area", "work", "start", "quote"];
 const DEFAULT_TITLE = "내 집 공사";
+/** 많이 사는 아파트 평형(전용면적 ㎡, 피드백 12/4) */
+const APT_TYPES = [59, 74, 84, 102];
 type Opt = { key: string; label: string; sub: string; soon?: boolean };
 type Q = { id: string; title: string; sub?: string; terms?: string[]; note?: string };
 type Market = Schemas["V2MqPartsOut"];
@@ -61,7 +64,9 @@ function tradeAnswer(d: InfoDraft, k: TradeKey): string {
   return [d.grade === "economy" ? "합지" : d.grade === "basic" ? "실크" : "", d.scope === "partial" ? "부분" : "전체"].filter(Boolean).join(" · ");
 }
 
-export function GuestFlow({ regions, today, member, mock }: { regions: Region[]; today: string; member: boolean; mock: boolean }) {
+export function GuestFlow({ regions, today, member, mock, going = null }: { regions: Region[]; today: string; member: boolean; mock: boolean;
+  /** 진행 중인 공사(로그인 고객): 머리에 '이어서 하기'를 둬요(새 공사는 그대로 시작) */
+  going?: { name: string; href: string } | null }) {
   const router = useRouter();
   const [d, setD] = useState<InfoDraft>(EMPTY_DRAFT);
   const [intro, setIntro] = useState<StartIntro | null>(null);
@@ -81,6 +86,8 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
   const [unit, setUnit] = useState<"m2" | "py">("m2");
   const [py, setPy] = useState("");
   const [tried, setTried] = useState(false);
+  // '아직 몰라요'를 누른 것(날짜가 원래 비어 있어 값만으로는 골랐는지 알 수 없어요)
+  const [noStart, setNoStart] = useState(false);
   const [quote, setQuote] = useState<QuoteState>({ kind: "loading" });
   const [qTry, setQTry] = useState(0);
   const [join, setJoin] = useState(false);
@@ -162,8 +169,9 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
       <h2 className={s.noteT}>재재 노트</h2>
       <p className={s.sd}>{["원하는 공사", "우리 집", "시장견적서"].map((t, i) => <span key={t}>{i ? " → " : ""}{i === phase ? <b>{i + 1} {t}</b> : `${i + 1} ${t}`}</span>)}</p>
       <div className={s.qp} aria-hidden="true"><i style={{ width: `${Math.round((filled / rows.length) * 100)}%` }} /></div>
+      {/* 답한 칸과 지금 묻는 칸만 보여요(빈 '—' 줄이 늘어서지 않게) */}
       <ul className={s.nt}>
-        {rows.map((r) => {
+        {rows.filter((r) => r.v || asking(r)).map((r) => {
           const now = asking(r);
           return (
             <li key={r.k}>
@@ -174,7 +182,8 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
           );
         })}
       </ul>
-      <p className={s.sd}>{stage === "quote" ? "✓ 다 적었어요 · 가입하면 이 노트가 '내 공사'로 저장돼요" : ks.length > 1 ? `항목을 누르면 고칠 수 있어요 · ${ks.map(tradeLabel).join(" · ")}는 아무 순서로` : "항목을 누르면 고칠 수 있어요"}</p>
+      {rows.length - rows.filter((r) => r.v || asking(r)).length ? <p className={s.sd}>남은 칸 {rows.length - rows.filter((r) => r.v || asking(r)).length}개 · 답하면 하나씩 채워져요</p> : null}
+      <p className={s.sd}>{stage === "quote" ? "✓ 다 적었어요 · 가입하면 이 노트가 '내 공사'로 저장돼요" : ks.length > 1 ? `항목을 누르면 고칠 수 있어요 · ${eunNeun(ks.map(tradeLabel).join(" · "))} 아무 순서로` : "항목을 누르면 고칠 수 있어요"}</p>
     </div>
   );
   const termView = term ? (
@@ -298,6 +307,14 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
             }} options={[{ value: "m2", label: "㎡" }, { value: "py", label: "평" }]} />
           </div>
           <p className={s.fnote}>{areaM2 && d.area ? `${py.trim()}평 × ${PYEONG_M2} ≈ ${d.area}㎡` : pt ? `약 ${pt}평이에요 · ${d.basis === "exclusive" ? "전용" : "공급"} 기준` : " "}</p>
+          {/* 많이 사는 아파트 평형(전용면적 ㎡). 누르면 전용 · ㎡로 바로 채워요 */}
+          <div className={s.types} role="group" aria-label="많이 사는 평형">
+            {APT_TYPES.map((n) => {
+              const on = d.basis === "exclusive" && unit === "m2" && d.area === String(n);
+              return <button key={n} type="button" aria-pressed={on} className={on ? `${s.type} ${s.typeOn}` : s.type} onClick={() => { setUnit("m2"); set({ basis: "exclusive", area: String(n) }); }}>{n}형</button>;
+            })}
+            <small>전용면적 ㎡ · 많이 사는 평형</small>
+          </div>
           {tried ? errLine(e.area) : null}
           <div className={s.nav}><span className={s.cnt} /><Button onClick={() => { if (e.area) { setTried(true); return; } finish("area"); }}>다음</Button></div>
         </div>
@@ -310,7 +327,7 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
           <div className={s.ch}><span className={s.chip}>우리 집</span></div>
           {qHead({ id: "start", title: "공사는 언제 시작하고 싶으세요?" })}
           {opts([{ key: "none", label: "아직 몰라요", sub: "업체와 이야기하며 정해요" }, { key: "day", label: d.start ? dateLong(d.start, today) : "날짜 고르기", sub: d.start ? "달력에서 골랐어요" : "달력에서 골라요" }],
-            done.includes("start") || d.start ? [d.start ? "day" : "none"] : [], (k) => (k === "none" ? set({ start: null }) : setSheet("date")), true, "시작 희망")}
+            done.includes("start") || d.start || noStart ? [d.start ? "day" : "none"] : [], (k) => { if (k === "none") { setNoStart(true); set({ start: null }); } else setSheet("date"); }, true, "시작 희망")}
           <div className={s.nav}><span className={s.cnt} /><Button onClick={() => finish("start")}>다음</Button></div>
         </div>
       );
@@ -359,8 +376,8 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
             </>
           ) : t === "floor" ? (
             <>
-              <div className={s.qq}>{qHead({ id: "floor", title: "어떤 마루로 깔까요?", terms: ["마루"], note: "강마루는 합판 위에 나무 무늬 판을 붙인 마루예요. 흠집에 강해 아파트에 많이 깔아요." })}
-              {opts([{ key: "maru", label: "강마루", sub: "나무 무늬 판을 바닥에 붙여요" }, { key: "deco", label: "데코타일", sub: "준비 중 · 단가 자료가 모이면 열어요", soon: true }], d.floor ? [d.floor] : [], () => set({ floor: "maru" }), true, "마루 종류")}</div>
+              <div className={s.qq}>{qHead({ id: "floor", title: "어떤 마루로 깔까요?", terms: ["마루"], note: "강마루는 합판 위에 나무 무늬 판을 붙인 마루예요. 흠집에 강해 아파트에 많이 깔아요. 강화마루는 판을 끼워 맞춰 띄워 까는 마루예요." })}
+              {opts([{ key: "maru", label: "강마루", sub: "나무 무늬 판을 바닥에 붙여요" }, { key: "laminate", label: "강화마루", sub: "준비 중 · 단가 자료가 모이면 열어요", soon: true }], d.floor ? [d.floor] : [], () => set({ floor: "maru" }), true, "마루 종류")}</div>
               <div className={s.qq}>{qHead(floQ)}{opts([{ key: "full", label: "전체", sub: "집 안 바닥 전부" }, { key: "partial", label: "부분", sub: "방을 골라요" }], [d.floScope ?? "full"], (k) => set(k === "partial" ? { floScope: "partial" } : { floScope: "full", floSpaces: [] }), true, "마루 범위")}
                 {d.floScope === "partial" ? <RoomPick what="마루" without={["entry"]} value={d.floSpaces ?? []} error={tried ? e.floSpaces : undefined} onChange={(v) => set({ floSpaces: v })} /> : null}</div>
             </>
@@ -390,8 +407,6 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
     const { m, partial } = quote;
     const q0 = m.parts[0].quote;
     const lines = m.parts.flatMap((p) => p.quote.trades.flatMap(tradeLines));
-    const open = member ? lines : lines.slice(0, 2);
-    const rest = member ? [] : lines.slice(2);
     const lineText = (l: (typeof lines)[number]) => `${l.name}${l.qty != null ? ` ${numText(Number(l.qty))}${l.unit ?? ""} × ${wonFull(l.unitPrice ?? 0).replace("원", "")}` : ""}`;
     return (
       <div ref={quoteTop} className={s.card}>
@@ -403,22 +418,16 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
         </ul>
         {partial ? <p className={s.qs}>부분 공사는 집 전체 시장 견적을 고른 공간 몫으로 어림했어요. 실측 때 다시 재요.</p> : null}
         <div className={s.gl}>
-          <p className={s.gh}>{member ? `줄별 내역 · ${lines.length}줄` : `줄별 내역 · ${lines.length}줄 중 ${open.length}줄 미리 보기`}</p>
+          <p className={s.gh}>{`줄별 내역 · ${lines.length}줄`}</p>
           <table>
             <caption className="mj-sr">시장견적서 줄별 내역</caption>
-            <tbody>{open.map((l) => <tr key={l.key}><td>{lineText(l)}</td><td className="mj-num">{wonFull(l.amount ?? 0).replace("원", "")}</td></tr>)}</tbody>
+            <tbody>{lines.map((l) => <tr key={l.key}><td>{lineText(l)}</td><td className="mj-num">{wonFull(l.amount ?? 0).replace("원", "")}</td></tr>)}</tbody>
           </table>
           <p className={s.why}>단가는 업체 견적 {q0.quotes}건에서 가장 흔한 값이에요</p>
         </div>
-        {rest.length ? (
-          <div className={s.gwrap}>
-            <table className={s.blur} aria-hidden="true"><tbody>{rest.slice(0, 7).map((l) => <tr key={l.key}><td>{l.name}</td><td>{wonFull(l.amount ?? 0).replace("원", "")}</td></tr>)}</tbody></table>
-            <p className={s.lock}>🔒 가입하면 나머지 {rest.length}줄 · 근거를 다 볼 수 있어요</p>
-          </div>
-        ) : null}
         {err ? <p className="mj-error" role="alert">{err}</p> : null}
         <div className={s.acts}>
-          {member ? <Button busy={busy} onClick={() => void create()}>이대로 내 공사 만들기</Button> : <Button onClick={() => setJoin(true)}>가입하고 업체 보기</Button>}
+          {member ? <Button busy={busy} onClick={() => void create()}>이대로 내 공사 만들기</Button> : <Button onClick={() => setJoin(true)}>로그인하고 대화 이어가기</Button>}
           <Button variant="secondary" onClick={() => { setNoteOpen(true); setSaid((x) => [...x, { me: "답 고칠래요", bot: "오른쪽 노트에서 고칠 항목을 눌러 주세요. 그 카드로 돌아가요." }]); }}>답 고치기</Button>
         </div>
       </div>
@@ -496,17 +505,8 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
   const botOf = (st: Stage) => (greet && st === firstBot && order[0] !== "trades" ? <>{greet}{BOT[st]}</> : BOT[st]);
   return (
     <div className={s.page}>
-      {member ? null : (
-        <aside className={s.side} aria-label="손님 안내">
-          <div className={s.gbox}><b>손님으로 보는 중</b>가입하면 적은 것이 &apos;내 공사&apos;로 저장되고 업체를 고를 수 있어요.<Button size="sm" block onClick={() => setJoin(true)}>가입 · 로그인</Button></div>
-          <nav className={s.links} aria-label="도움">
-            <a href="/guide" target="_blank" rel="noopener noreferrer">📖 백과 ↗</a>
-            <Link href="/faq">❓ 자주 묻는 질문</Link>
-          </nav>
-        </aside>
-      )}
       <section className={s.chat} aria-label="재재와 대화">
-        <header className={s.head}><b>새 공사</b><span>{member ? "내 공사 만들기 전" : "손님 · 가입 전"}</span></header>
+        <header className={s.head}><b>새 공사</b><span>{member ? "내 공사 만들기 전" : "손님 · 가입 전"}</span>{member ? (going ? <Link className={s.going} href={going.href}>진행 중 <b>{going.name}</b> 이어서 하기 ›</Link> : null) : <Button size="sm" className={s.joinBtn} onClick={() => setJoin(true)}>가입 · 로그인</Button>}</header>
         <button type="button" className={s.noteBar} aria-expanded={noteOpen} aria-controls="gf-note" onClick={() => setNoteOpen((x) => !x)}>
           <b>재재 노트 · {filled}/{rows.length}</b><span>{noteOpen ? "접기" : "보기"}</span>
         </button>
@@ -520,7 +520,7 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
           ))}
           <div className={s.bot}>
             <div className={s.face}><Jaejae mouth={stage === "quote" ? "open" : "smile"} /></div>
-            <div className={s.bubble}><b className={s.who}>재재</b>{edit ? <p>{rows.find((r) => r.st === edit)?.k ?? "이 칸"}을 고쳐요. 고치고 &apos;다음&apos;을 누르면 이어 가요.</p> : botOf(stage)}{card(stage)}</div>
+            <div className={s.bubble}><b className={s.who}>재재</b>{edit ? <p>{eulReul(rows.find((r) => r.st === edit)?.k ?? "이 칸")} 고쳐요. 고치고 &apos;다음&apos;을 누르면 이어 가요.</p> : botOf(stage)}{card(stage)}</div>
           </div>
           {said.map((x, i) => (
             <div key={i} className={s.turn}>
@@ -534,9 +534,9 @@ export function GuestFlow({ regions, today, member, mock }: { regions: Region[];
           <label className="mj-sr" htmlFor="gf-in">재재에게 보낼 말</label>
           <textarea id="gf-in" rows={1} maxLength={300} value={text} placeholder="재재에게 부탁하거나 물어보세요"
             onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) { ev.preventDefault(); send(); } }} />
-          <Button type="submit" disabled={!text.trim()}>보내기</Button>
+          {/* 보내기는 재재 화면과 같은 파란 동그라미 ↑(12/3) */}
+          <button type="submit" className={s.sendBtn} disabled={!text.trim()} aria-label="보내기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         </form>
-        <p className={s.rule}>재재는 고르기 · 초안까지 해요. 보내기 · 수락 · 확정은 직접 눌러요.</p>
       </section>
       <aside id="gf-note" className={`${s.right} ${noteOpen ? s.rightOpen : ""}`} aria-label={term ? `백과 · ${term.term}` : "재재 노트"}>
         {termView ?? note}

@@ -1,7 +1,7 @@
 // 재재 '전체' 탭 흐름 말풍선 시험: pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkLeft, finalSum, flowCards, flowGo, sameHalf } from "./flowAll.ts";
+import { checkLeft, finalSum, flowCards, flowGo, freeHalf, sameHalf } from "./flowAll.ts";
 
 const T = ["mokgong", "dobae", "jangpan"];
 const L = (t: string) => ({ dobae: "도배", mokgong: "목공", jangpan: "장판", floor: "마루" })[t] ?? t;
@@ -26,13 +26,13 @@ test("공정이 늘어도(장판) 같은 규칙: 도배 → 장판 넘겨주기"
 
 test("날짜 없는 말 · 넘겨주는 말 · 끝 알림은 먼저 알려 드려요", () => {
   const out = flowCards([
-    { kind: "standard", trade: null, on: "2026-12-01", text: "표준견적서를 받았어요" },
+    { kind: "standard", trade: null, on: "2026-12-01", text: "시장견적서를 받았어요" },
     { kind: "handoff_done", trade: "dobae", prev: "mokgong", on: "2026-12-10", text: "목공 공사가 끝났어요. 이제 도배 차례예요" },
     { kind: "together", trade: "dobae", prev: "mokgong", on: null, text: "…" },
   ], T, L);
   assert.deepEqual(out.map((c) => c.alert), [false, true, true]);
   assert.equal(new Set(out.map((c) => c.key)).size, 3);
-  assert.equal(out[0].text, "표준견적서를 받았어요");
+  assert.equal(out[0].text, "시장견적서를 받았어요");
 });
 
 test("업체가 안 옴 · 답 없음(12/2 6B)은 먼저 알리고 그 공정 업체 칸으로", () => {
@@ -60,6 +60,13 @@ test("합계 한 줄: 최종견적서가 다 오면 최종 합계, 아니면 확
   assert.equal(finalSum({ final_total: null, confirmed_total: 10_670_000, rows: [rows[0]] }, money)?.kind, "confirmed");
   assert.equal(finalSum(null, money)?.total, 10_670_000);
   assert.equal(finalSum(null, { ...money, all_confirmed: false }), null);
+});
+
+test("날짜만 고르기: 그날 다른 업체가 안 쓴 반나절을 함께 보내요", () => {
+  assert.equal(freeHalf(["am", "pm"], []), "am");
+  assert.equal(freeHalf(["am", "pm"], ["am"]), "pm");
+  assert.equal(freeHalf(["am"], ["am"]), null);
+  assert.equal(freeHalf(["pm"], []), "pm");
 });
 
 test("실측 날짜 묶음: 같은 날 같은 반나절이 둘이면 겹침(보내기 막음)", () => {

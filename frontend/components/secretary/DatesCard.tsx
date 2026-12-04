@@ -1,7 +1,9 @@
+"use client";
 // 공사 날짜 한 번에 보기(12/2 시안 18): 공정마다 업체가 낸 공사 날짜를 한 축에 막대로 보고, 겹치지 않으면 'n곳 수락'.
 // 날짜 · 겹침은 서버 값 그대로: 막대 칸은 proposal_days(수락 전, 계산 엔진이 펼친 날) · 공정표 days(수락한 공정),
 // 겹침은 fit_pending(다른 공정이 낸 날짜까지 본 겹침), 할 수 있는 날은 fit_pending.start_from · end_by.
 // 화면은 날짜를 계산하지 않고, 받은 날짜 글을 순서대로 놓기만 해요.
+import { useState } from "react";
 import type { ApiPlan } from "@/lib/api/project";
 import type { ApiSchedule } from "@/lib/api/schedule";
 import { dateShort } from "@/lib/format";
@@ -10,8 +12,8 @@ import { Button } from "@/components/ui/Button";
 import { gwaWa, iGa } from "@/components/vendors/text";
 import o from "./OrderCard.module.css";
 import s from "./DatesCard.module.css";
-
-const TONE: Record<string, string> = { mokgong: o.mok, tile: o.tile, floor: o.floor, dobae: o.dobae };
+import w from "./week.module.css";
+import { DayTh, GridHead } from "./WeekPick";
 
 export function DatesCard({ trades, schedule, plan, busy, onAccept, onOther }: {
   trades: string[]; schedule: ApiSchedule; plan: ApiPlan | null; busy: boolean;
@@ -20,6 +22,8 @@ export function DatesCard({ trades, schedule, plan, busy, onAccept, onOther }: {
   /** 겹친 공정: 다른 날 요청 창으로 */
   onOther: (trade: string) => void;
 }) {
+  // 날짜 칸은 8개씩 넘겨 봐요(12/4: 날짜가 많으면 표 끝이 잘림). 넘기는 칸 수만 정하고 날짜는 받은 글 그대로예요
+  const [page, setPage] = useState(0);
   const rows = trades.map((t) => {
     const dl = schedule.trades.find((x) => x.deal.trade === t) ?? null;
     const wait = dl?.dates_state === "proposed" && dl.proposal ? dl.proposal : null;
@@ -32,32 +36,46 @@ export function DatesCard({ trades, schedule, plan, busy, onAccept, onOther }: {
   const marked = rows.map((r) => ({ ...r, bad: moves(r) }));
   if (!pending.length) return null;
   const axis = [...new Set(rows.flatMap((r) => r.days))].sort();
-  const n = Math.max(axis.length, 1);
+  const pages = Math.max(1, Math.ceil(axis.length / SPAN));
+  const pg = Math.min(page, pages - 1);
+  const view = axis.slice(pg * SPAN, pg * SPAN + SPAN);
   const bad = marked.find((r) => r.bad.length);
+  // 12/4 피드백 시안: 실측 날짜 표와 같은 모양(업체 줄 × 날짜 칸). 칸은 받은 날짜 글만 놓아요(날짜 계산 없음)
+  const okN = marked.filter((r) => r.days.length && !r.bad.length).length;
   return (
     <div className={o.card}>
-      <p className={o.head}><b>공사 날짜 · {trades.map(tradeLabel).join(" → ")}</b><small>업체가 낸 날짜</small></p>
-      <div className={o.grid} style={{ ["--n" as string]: n }} role="table" aria-label="공정별 공사 날짜">
-        <div className={o.row} role="row">
-          <span role="columnheader"><span className="mj-sr">공사</span></span>
-          <span className={o.axis} role="columnheader">{axis.map((d) => <i key={d}>{Number(d.slice(8, 10))}</i>)}</span>
-          <span role="columnheader"><span className="mj-sr">확인</span></span>
+      <GridHead step="일정 2/2" title="공사 날짜 한 번에 맞추기" count={`맞는 공정 ${okN}/${rows.length}`}
+        action={<Button size="sm" busy={busy} disabled={!!bad} onClick={() => onAccept(pending.map((r) => ({ dealId: r.dl!.deal.id, proposalId: r.wait!.id })))}>공사 날짜 {pending.length}곳 수락</Button>} />
+      {pages > 1 ? (
+        <div className={w.top}>
+          <b className="mj-num">{dateShort(view[0])} ~ {dateShort(view[view.length - 1])}</b>
+          <span className={w.nav}>
+            <button type="button" disabled={pg === 0} onClick={() => setPage(pg - 1)} aria-label="앞 날짜">‹</button>
+            <button type="button" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)} aria-label="다음 날짜">›</button>
+          </span>
         </div>
-        {marked.map((r, j) => {
-          const idx = r.days.map((d) => axis.indexOf(d));
-          const from = idx.length ? Math.min(...idx) : -1;
-          const to = idx.length ? Math.max(...idx) : -1;
-          const label = !r.dl ? "업체 확정 전" : !r.days.length ? "날짜 기다림" : r.bad.length ? `✕ ${gwaWa(r.bad.map((c) => tradeLabel(c.trade)).join(" · "))} 안 맞음` : !r.wait ? "✓ 수락함" : j === 0 ? "✓ 첫 공정" : "✓ 안 겹침";
-          return (
-            <div key={r.t} className={o.row} role="row">
-              <span role="cell" className={o.name}><b>{tradeLabel(r.t)}</b><small>{r.dl?.deal.vendor_name ?? ""}</small></span>
-              <span role="cell" className={o.axis}>
-                {from >= 0 ? <em className={`${o.bar} ${r.bad.length ? s.bad : TONE[r.t] ?? ""}`} style={{ gridColumn: `${from + 1} / ${to + 2}` }} aria-label={`${dateShort(r.days[0])} ~ ${dateShort(r.days[r.days.length - 1])}`} /> : null}
-              </span>
-              <span role="cell" className={r.bad.length ? s.no : s.ok}>{label}</span>
-            </div>
-          );
-        })}
+      ) : null}
+      <div className={w.scroll}>
+        <table className={`${w.table} ${s.table}`} style={{ minWidth: `${110 + view.length * 56}px` }}>
+          <caption className="mj-sr">공정 줄 · 날짜 칸으로 업체가 낸 공사 날짜 보기</caption>
+          <thead><tr><th scope="col">업체</th>{view.map((d) => <DayTh key={d} day={d} />)}</tr></thead>
+          <tbody>
+            {marked.map((r, j) => {
+              const label = !r.dl ? "업체 확정 전" : !r.days.length ? "날짜 기다림" : r.bad.length ? `✕ ${gwaWa(r.bad.map((c) => tradeLabel(c.trade)).join(" · "))} 안 맞음` : !r.wait ? "✓ 수락함" : j === 0 ? "✓ 첫 공정" : "✓ 안 겹침";
+              const cell = r.bad.length ? s.cBad : !r.wait ? s.cOk : s.cOn;
+              return (
+                <tr key={r.t}>
+                  <th scope="row"><b>{r.dl?.deal.vendor_name ?? tradeLabel(r.t)}</b><small>{tradeLabel(r.t)} · <span className={r.bad.length ? s.no : s.ok}>{label}</span></small></th>
+                  {r.days.length && !r.days.some((d) => view.includes(d)) ? (
+                    <td colSpan={view.length} className={w.rowNote}>{r.days.some((d) => d > view[view.length - 1]) ? "다음 날짜에 있어요 · › 로 넘겨 봐요" : "앞 날짜에 있어요 · ‹ 로 넘겨 봐요"}</td>
+                  ) : view.map((d) => (
+                    <td key={d}>{r.days.includes(d) ? <span className={`${s.cell} ${cell}`} aria-label={`${tradeLabel(r.t)} ${dateShort(d)} 공사`}>{tradeLabel(r.t)}<small>{r.bad.length ? "겹침" : r.wait ? "낸 날" : "✓ 확정"}</small></span> : <span className={w.none} aria-hidden="true" />}</td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
       {bad?.dl ? (
         <div className={s.alt}>
@@ -66,16 +84,17 @@ export function DatesCard({ trades, schedule, plan, busy, onAccept, onOther }: {
           <button type="button" className={s.chip} onClick={() => onOther(bad.t)}>다른 날 요청 ›<small>{fitText(bad.dl.fit_pending)}</small></button>
         </div>
       ) : null}
-      {trades.includes("floor") ? <p className={o.foot}>마루는 다른 공사와 같은 날 하지 않아요 · 바닥에 다른 업체가 다니지 않게</p> : null}
-      <div className={s.nav}>
-        <span className={bad ? s.no : s.ok}>{bad ? `✕ ${tradeLabel(bad.t)} 날짜가 다른 공정과 안 맞아요 · 다른 날을 요청해요` : trades.length > 1 ? "겹치는 날 없음" : "날짜 확인"}</span>
-        <Button size="sm" busy={busy} disabled={!!bad} onClick={() => onAccept(pending.map((r) => ({ dealId: r.dl!.deal.id, proposalId: r.wait!.id })))}>공사 날짜 {pending.length}곳 수락</Button>
-      </div>
+      <p className={o.foot}>
+        <span className={bad ? s.no : s.ok}>{bad ? `✕ ${tradeLabel(bad.t)} 날짜가 다른 공정과 안 맞아요 · 다른 날을 요청해요` : trades.length > 1 ? "겹치는 날 없음 · 순서대로예요" : "날짜 확인"}</span>
+        {trades.includes("floor") ? <span>마루는 다른 공사와 같은 날 하지 않아요</span> : null}
+      </p>
     </div>
   );
 }
 
 /** 겹치지 않게 할 수 있는 날(서버 fit_pending 그대로) */
+const SPAN = 8;
+
 function fitText(f: { start_from: string | null; end_by: string | null } | null | undefined): string {
   if (f?.start_from && f.end_by) return `${dateShort(f.start_from)} ~ ${dateShort(f.end_by)} 사이면 안 겹쳐요`;
   if (f?.start_from) return `${dateShort(f.start_from)}부터면 안 겹쳐요`;

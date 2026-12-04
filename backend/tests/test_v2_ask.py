@@ -193,7 +193,7 @@ def test_price_tool_runs_on_server_and_guard_drops_made_up_numbers(api, fake):
         tool = json.loads(messages[-1]["content"])
         lo, hi = tool["공정"][1]["보통범위_부가세별도"]
         return {
-            "text": f"표준견적서 도배는 {dobae['total']:,}원이에요. 시장 기준은 {lo // 10000}만~{hi // 10000}만 원이에요.\n"
+            "text": f"시장견적서 도배는 {dobae['total']:,}원이에요. 시장 기준은 {lo // 10000}만~{hi // 10000}만 원이에요.\n"
             "평당 2만 원이면 돼요."
         }
 
@@ -280,7 +280,7 @@ def test_quote_explanation_uses_server_quote(api, fake):
     body = {"kind": "quote_explanation", "message": "금액 풀이", "quote": QUOTE}
     out = api.post("/v2/ask", json=body).json()
     assert out["done"] and out["intent"] is None  # 버튼 질문은 관문을 거치지 않는다
-    assert "## 표준견적서 데이터" in f.seen[0]["system"]
+    assert "## 시장견적서 데이터" in f.seen[0]["system"]
     assert api.post("/v2/ask", json={**body, "quote": None}).status_code == 422
 
 

@@ -1,4 +1,4 @@
-"""표준견적서: 처음 볼 때 계산해 저장하고, 집 정보를 고치면 새 버전을 쌓는다."""
+"""시장견적서: 처음 볼 때 계산해 저장하고, 집 정보를 고치면 새 버전을 쌓는다."""
 
 from tests.conftest import query
 from tests.helpers import signup, vendor_signup
@@ -53,7 +53,7 @@ def test_only_owner_sees_the_standard(api):
 
 
 def test_lost_save_race_keeps_my_projects_working(api, monkeypatch):
-    """같은 집을 동시에 열어 표준견적서 저장이 겹쳐도(버전 충돌) 내 공사 목록은 500이 아니다."""
+    """같은 집을 동시에 열어 시장견적서 저장이 겹쳐도(버전 충돌) 내 공사 목록은 500이 아니다."""
     from app.quote import service as quote_service
 
     signup(api)
@@ -74,3 +74,28 @@ def test_lost_save_race_keeps_my_projects_working(api, monkeypatch):
     assert r.status_code == 200, r.text
     assert sorted(x["id"] for x in r.json()) == sorted(p["id"] for p in ps)
     assert len(query("select 1 from standard_quotes")) == saved
+
+
+def test_lost_plan_race_keeps_overview_working(api, monkeypatch):
+    """가입 직후 화면이 공정표를 동시에 만들어 저장이 겹쳐도(버전 충돌) overview는 500이 아니다."""
+    from app.schedule import service as schedule_service
+
+    signup(api)
+    p = api.post("/projects", json=body()).json()
+    assert api.get(f"/projects/{p['id']}/overview").status_code == 200
+    saved = len(query("select 1 from plans"))
+    real, calls = schedule_service._latest, []
+
+    async def seen_before_other_saved(s, project_id, kind):
+        # 첫 예상 공정표 읽기는 다른 요청이 저장하기 전 모습(없음)이라 같은 버전을 또 저장하려 한다
+        if kind == "expected":
+            calls.append(kind)
+            if len(calls) == 1:
+                return None
+        return await real(s, project_id, kind)
+
+    monkeypatch.setattr(schedule_service, "_latest", seen_before_other_saved)
+    r = api.get(f"/projects/{p['id']}/overview")
+    assert r.status_code == 200, r.text
+    assert r.json()["pyeong"] is not None
+    assert len(query("select 1 from plans")) == saved

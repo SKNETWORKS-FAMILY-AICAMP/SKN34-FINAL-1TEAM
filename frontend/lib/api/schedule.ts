@@ -68,7 +68,7 @@ export async function listMyProjectsV3(): Promise<ApiMyProject[]> {
 }
 
 export type ApiDocs = Schemas["DocsOut"];
-/** 고객: 서류 모음(표준견적서 · 공정표 버전 · 실측 견적서 · 추가 금액). 남의 공사면 null */
+/** 고객: 서류 모음(시장견적서 · 공정표 버전 · 실측 견적서 · 추가 금액). 남의 공사면 null */
 export async function getDocs(projectId: string) {
   return isUuid(projectId) ? serverGet<ApiDocs>(`/projects/${seg(projectId)}/docs`) : null;
 }

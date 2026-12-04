@@ -116,7 +116,7 @@ def test_front_reselected_after_back_dated(api):
 
 
 def test_overview_standard_per_trade_is_compare_basis(api):
-    """개요 금액의 공정별 표준견적서 · 합계 = 실측 비교 기준 · 서류(전체 탭 · 공정 탭이 이 값을 써요)"""
+    """개요 금액의 공정별 시장견적서 · 합계 = 실측 비교 기준 · 서류(전체 탭 · 공정 탭이 이 값을 써요)"""
     _customer, pid, _dm, _dd = two(api)
     money = api.get(f"/projects/{pid}/overview").json()["money"]
     per = {m["trade"]: m["standard"] for m in money["by_trade"]}
@@ -192,7 +192,7 @@ def test_maru_goes_between_mokgong_and_dobae(api):
 
 
 def test_floor_home_standard_is_one_source(api):
-    """마루(강마루 · 데코타일)가 섞여도 표준견적서는 한 출처: 개요 공정별 값 = 실측 비교 기준, 합계 = 공정별 합"""
+    """마루(강마루 · 데코타일)가 섞여도 시장견적서는 한 출처: 개요 공정별 값 = 실측 비교 기준, 합계 = 공정별 합"""
     for floor in ({"floor": {"kind": "maru"}}, {"floor": {"kind": "deco"}}):
         query("truncate users cascade")
         _customer, pid, _deals = floor_home(api, floor)

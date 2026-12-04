@@ -1,4 +1,4 @@
-"""목공 단가표 v3(mokgong_v3, #290): 줄은 표준견적서(시장 단가 견적 235건) 목공 품목과 같고, 수량도 같은 계산.
+"""목공 단가표 v3(mokgong_v3, #290): 줄은 시장견적서(시장 단가 견적 235건) 목공 품목과 같고, 수량도 같은 계산.
 업체 단가 x 그 수량 = 목공 가견적이라 고른 할 곳 · 평수 · 부분 공사가 바뀌어도 표준 대비 %가 흔들리지 않아요."""
 
 import asyncio
@@ -136,7 +136,7 @@ def test_dobae_paper_included_in_the_other_paper_is_not_an_estimate():
 
 def test_percent_is_steady_for_every_choice():
     """예전 목공 가견적은 할 곳 조합에 따라 표준 대비 -66% ~ +74%로 흔들렸다(#290).
-    모든 줄을 시장 중앙값으로 넣으면 표준견적서의 이윤 · 공과잡비 · 보험료 몫만큼만 낮다"""
+    모든 줄을 시장 중앙값으로 넣으면 시장견적서의 이윤 · 공과잡비 · 보험료 몫만큼만 낮다"""
     prices = {
         r.key: estimate.PriceV3("price", vendor_base(r.code).base) for r in estimate.MOK_V3_ROWS
     }

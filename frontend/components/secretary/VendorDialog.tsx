@@ -1,10 +1,10 @@
 "use client";
-// 업체 자세히 창(2026-11-26 사용자): 재재 보드에서 업체 이름을 누르면 화면을 옮기지 않고 재재 화면 위 큰 창으로 봐요(표준견적서 창과 같은 틀).
+// 업체 자세히 창(2026-11-26 사용자): 재재 보드에서 업체 이름을 누르면 화면을 옮기지 않고 재재 화면 위 큰 창으로 봐요(시장견적서 창과 같은 틀).
 // 읽기: GET /projects/{id}/vendors/{vid}?trade=(가견적 · 별점 · 시공 사례는 서버 값 그대로, 화면은 더하지 않아요). 남의 공사 · 목록 밖 업체면 404 글.
 // 사진 주소는 lib/api/shortlist.photoSrc와 같아요(그 파일은 서버 전용이라 창에서 import하지 않아요).
 // 담기 · 빼기는 보드와 같은 act(결과 한 줄이 대화에 붙어요).
 // 옛 업체 화면(/vendors/{vid})은 이 창으로 넘어와요(#237). 그래서 옛 화면이 하던 일을 여기서 다 해요: 벽지 고르기 · 이 벽지는 안 해요 ·
-// 가견적 줄(표준견적서 안 · 밖, 공급가 · 부가세) · 목공 줄 · 시공 사례 크게 보기 · 리뷰 전체(정렬 · 더 보기) · 외부 리뷰 · 사업자 정보 · 신고.
+// 가견적 줄(시장견적서 안 · 밖, 공급가 · 부가세) · 목공 줄 · 시공 사례 크게 보기 · 리뷰 전체(정렬 · 더 보기) · 외부 리뷰 · 사업자 정보 · 신고.
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -100,7 +100,7 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
   // %는 보여 준 벽지 기준이에요. 기준 금액은 같은 벽지일 때만(서버 standard_total은 공사 벽지 기준), 다르면 어느 벽지로 견줬는지만 알려요
   const basis = est ? (t === "mokgong" ? v?.standard_total ?? null : compareBasis(shownGrade, baseGrade, v?.standard_total ?? null)) : null;
   const cmp = compareText(est?.vs_standard_pct) ?? "";
-  const compareLine = basis != null ? `${cmp} · 기준 ${TRADE_WORD[t]} 시장 단가 ${won(basis)}` : cmp.replace("표준견적서", `${shownGrade === "economy" ? "합지" : "실크"} 시장 단가`);
+  const compareLine = basis != null ? `${cmp} · 기준 ${TRADE_WORD[t]} 시장 단가 ${won(basis)}` : cmp.replace("시장견적서", `${shownGrade === "economy" ? "합지" : "실크"} 시장 단가`);
   const pr = v?.profile;
   const biz = pr ? [
     { key: "name", label: "상호 · 대표자", value: [pr.biz_name, pr.owner_name].filter(Boolean).join(" · ") },
@@ -166,10 +166,10 @@ export function VendorDialog({ pid, open, onClose, busy, act, pick }: { pid: str
                     <summary className={s.site}>가견적 줄 보기 · 업체 단가 × 믿집 수량</summary>
                     {lines.outside.length ? (
                       <>
-                        <QuoteLines lines={lines.inside} caption={`${name} 가견적 줄 · 표준견적서와 같은 일`} />
-                        {/* 퍼티 · 식대 · 운송비처럼 표준견적서에 없는 줄은 따로. 표준견적서와 견준 %에서는 빠져요(API in_standard) */}
-                        <p className={s.note}>표준견적서에 없는 줄 · 표준견적서와 견줄 때는 빼요</p>
-                        <QuoteLines lines={lines.outside} totals={{ supply: est.supply, vat: est.vat, total: est.total }} vatSplit caption={`${name} 가견적 줄 · 표준견적서에 없는 일`} />
+                        <QuoteLines lines={lines.inside} caption={`${name} 가견적 줄 · 시장견적서와 같은 일`} />
+                        {/* 퍼티 · 식대 · 운송비처럼 시장견적서에 없는 줄은 따로. 시장견적서와 견준 %에서는 빠져요(API in_standard) */}
+                        <p className={s.note}>시장견적서에 없는 줄 · 시장견적서와 견줄 때는 빼요</p>
+                        <QuoteLines lines={lines.outside} totals={{ supply: est.supply, vat: est.vat, total: est.total }} vatSplit caption={`${name} 가견적 줄 · 시장견적서에 없는 일`} />
                       </>
                     ) : (
                       <QuoteLines lines={lines.inside} totals={{ supply: est.supply, vat: est.vat, total: est.total }} vatSplit caption={`${name} 가견적 줄`} />

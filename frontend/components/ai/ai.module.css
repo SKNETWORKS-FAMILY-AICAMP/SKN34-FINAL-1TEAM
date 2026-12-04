@@ -12,12 +12,12 @@
 .tip { color: var(--ink-sub); font-size: var(--fs-sm); line-height: var(--mj-lh-ui); }
 .caution b, .tip b { font-weight: 700; margin-right: var(--mj-space-4); }
 .unknown { color: var(--ink-sub); font-size: var(--fs-sm); }
-.calcNote { color: var(--ink-sub); font-size: var(--fs-sm); background: var(--surface-2); border-radius: var(--radius-s); padding: 6px 10px; }
+.calcNote { color: var(--ink-sub); font-size: var(--fs-sm); background: var(--surface-2); border-radius: var(--mj-radius-field); padding: 6px 10px; }
 .ask { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line-soft); padding-top: 8px; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; }
-.draft { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); }
+.draft { border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); }
 .draftTitle { font-weight: 700; }
-.compare { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.compare { border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
 .compareRow { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
 .compareRow:first-of-type { border-top: 0; padding-top: 0; }
 .compareName { font-weight: 700; }
@@ -35,4 +35,4 @@
 .guestTitle { font-weight: 700; font-size: var(--fs-lg); }
 .embed { display: flex; flex-direction: column; gap: 8px; }
 .lead { font-size: var(--fs-lg); font-weight: 700; line-height: var(--mj-lh-title); letter-spacing: var(--mj-track-title); text-wrap: balance; }
-.vendor { border: 1px solid var(--mj-primary); border-radius: var(--radius); padding: var(--mj-space-12) var(--mj-space-16); display: flex; flex-direction: column; gap: var(--mj-space-8); background: var(--surface); }
+.vendor { border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); padding: 14px 16px; display: flex; flex-direction: column; gap: var(--mj-space-8); background: var(--surface); }

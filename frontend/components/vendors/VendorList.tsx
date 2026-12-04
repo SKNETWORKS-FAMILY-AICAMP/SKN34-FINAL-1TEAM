@@ -118,7 +118,7 @@ export function VendorList({ projectId, list, shortlist, mock, head, aside }: {
   const prepShown = preparing.slice(0, Math.max(0, shown - ready.length));
   const nearShown = nearby.slice(0, shown);
   const hiddenCount = zero ? nearby.length - nearShown.length : ready.length + preparing.length - readyShown.length - prepShown.length;
-  const tip = !zero ? `가견적은 업체가 확인한 단가 × 믿집 수량이에요. 부가세 포함이고, 표준견적서는 ${won(list.standard_total)}이에요.` : null;
+  const tip = !zero ? `가견적은 업체가 확인한 단가 × 믿집 수량이에요. 부가세 포함이고, 시장견적서는 ${won(list.standard_total)}이에요.` : null;
   const go = <Button size="sm" href={`${base}/visits/new`} disabled={count === 0}>실측 일정 잡기</Button>;
 
   return (
@@ -140,7 +140,7 @@ export function VendorList({ projectId, list, shortlist, mock, head, aside }: {
             <section className={s.group} aria-labelledby="zero-t">
               <h2 id="zero-t" className={s.hs}>{list.area_name}에서 도배하는<br />믿집 업체가 아직 없어요</h2>
               <p className={s.sub}>가까운 구 업체를 보여 드려요. 출장 갈 수 있는지는 업체가 답해요.</p>
-              <div><Button variant="text" arrow href={`${base}/standard`}>표준견적서 보기</Button></div>
+              <div><Button variant="text" arrow href={`${base}/standard`}>시장견적서 보기</Button></div>
             </section>
           ) : null}
 

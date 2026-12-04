@@ -1,7 +1,7 @@
 "use client";
 // 업체 기간 답하기 달력(V04 · D14). 9판: '시작 · 끝을 누르고, 안 되는 날은 한 번 더 눌러요.'
 // B4 Calendar(range)는 기간 안 날을 다시 눌러 '빼는 날'로 바꾸는 동작이 없어서, 같은 DayPicker 위에 이 화면만의 규칙을 얹었어요.
-// 날 상태: 고객 희망(띠) · 고른 기간(띠 + 시작 · 끝 동그라미) · 빼는 날(가로줄) · 잡힌 반나절(회색 + '오전 · 오후'). 날마다 읽는 이름을 붙여요.
+// 날 상태: 고객 희망(띠) · 고른 기간(띠 + 시작 · 끝 동그라미) · 빼는 날(가로줄) · 잡힌 날(회색 + '실측'). 날마다 읽는 이름을 붙여요.
 // 날짜 값은 "YYYY-MM-DD", 오늘은 서버가 준 값이에요(시계를 읽지 않아요). B4 Calendar가 이 동작을 갖게 되면 바꿔요(verification/b3.md 부탁).
 import { createContext, useContext, useMemo } from "react";
 import { DayPicker, type DayButtonProps, type Matcher } from "@daypicker/react";
@@ -58,9 +58,8 @@ export function PeriodCalendar({ value, onChange, today, wish, taken, month, wid
     const byDay = new Map<string, Set<"am" | "pm">>();
     taken.forEach((x) => { const set = byDay.get(x.day) ?? new Set(); set.add(x.half); byDay.set(x.day, set); });
     byDay.forEach((set, d) => {
-      const both = set.size === 2;
-      const h = both ? "하루" : set.has("am") ? "오전" : "오후";
-      out[d] = { short: h, long: `${h} 잡힘`, label: `${both ? "오전 · 오후" : h} 잡힘` };
+      const h = set.size === 2 ? "2건" : "실측";
+      out[d] = { short: h, long: `${h} 잡힘`, label: `실측 ${set.size}건 잡힘` };
     });
     value.excluded.forEach((d) => { out[d] = { short: "", long: "빼는 날", label: out[d] ? `${out[d].label}, 빼는 날` : "빼는 날" }; });
     return out;
@@ -130,7 +129,7 @@ export function PeriodLegend() {
     <ul className={s.legend} aria-label="달력 표시">
       <li><i className={s.lgWish} aria-hidden="true" />고객 희망</li>
       <li><i className={s.lgRange} aria-hidden="true" />고른 기간</li>
-      <li><i className={s.lgTaken} aria-hidden="true" />잡힌 반나절</li>
+      <li><i className={s.lgTaken} aria-hidden="true" />잡힌 날</li>
       <li><i className={s.lgEx} aria-hidden="true" />빼는 날</li>
     </ul>
   );

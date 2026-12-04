@@ -167,7 +167,7 @@ def test_reminder_and_quote_due(api):
     out = handle("visit_reminder", f["visit"], at + MIN, run_at=at)
     assert changed(out)
     (cn,) = notes("home@mitjip.test", "visit_reminder")
-    assert cn["body"].startswith("내일 오전 실측이에요") and "동 · 호" in cn["body"]  # I7 B
+    assert cn["body"].startswith("내일 실측이에요") and "동 · 호" in cn["body"]  # I7 B
     (vn,) = notes(f["email"], "visit_reminder")
     assert vn["link"] == f"/vendor/requests/{f['visit']}" and "동 · 호" not in vn["body"]
     assert not changed(handle("visit_reminder", f["visit"], at + 2 * MIN, run_at=at))

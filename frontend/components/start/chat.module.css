@@ -1,4 +1,4 @@
-/* 표준견적서 받기 왼쪽 '재재와 대화'. 웹 ≥1024는 왼쪽 칸에 붙어 있고, 폰은 폼 위에 놓여요 */
+/* 시장견적서 받기 왼쪽 '재재와 대화'. 웹 ≥1024는 왼쪽 칸에 붙어 있고, 폰은 폼 위에 놓여요 */
 .chat { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); min-width: 0; }
 .head { display: flex; flex-direction: column; gap: 2px; }
 .head b { font-size: var(--mj-type-title-s); }

@@ -17,7 +17,7 @@ from app.vendor.schemas import (
     ReviewLinkOut,
 )
 
-Direction = Literal["less", "more", "same"]  # 표준견적서보다 적어요 · 많아요 · 같아요
+Direction = Literal["less", "more", "same"]  # 시장견적서보다 적어요 · 많아요 · 같아요
 Trade = Literal["dobae", "mokgong", "floor", "tile"]
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 # ---- v3 실측 일정 ----
@@ -76,7 +76,7 @@ class VendorRowOut(BaseModel):
     estimate_total: int | None = Field(
         description="가견적 합계(고객이 낼 금액). 없으면 '가견적 없음'"
     )
-    vs_standard: Decimal | None = Field(description="표준견적서 대비 % (음수면 적어요)")
+    vs_standard: Decimal | None = Field(description="시장견적서 대비 % (음수면 적어요)")
     vs_direction: Direction | None
     visit: VisitBrief | None = Field(description="최근 실측 요청 (없으면 비어 있다)")
 
@@ -88,7 +88,7 @@ class VendorListOut(BaseModel):
     trade: str
     region: str = Field(description="이 집 지역 (서울 노원구)")
     area_name: str = Field(description="이 집 시 · 군 · 구 (노원구)")
-    standard_total: int = Field(description="그 공정 표준견적서 합계 (부가세 포함)")
+    standard_total: int = Field(description="그 공정 시장견적서 합계 (부가세 포함)")
     slots_left: int = Field(description="그 공정에 더 담을 수 있는 업체 수 (3곳까지)")
     consent_ver: str = Field(description="연락처 보내기 동의 문구 버전 (요청할 때 그대로 보낸다)")
     vendors: list[VendorRowOut]
@@ -102,7 +102,7 @@ class VendorListOut(BaseModel):
 
 
 class EstimateDetailOut(EstimateOut):
-    """가견적 '어떻게 계산했나요': 업체가 확인한 단가 × 이 집 표준견적서 수량 (믿집 계산)"""
+    """가견적 '어떻게 계산했나요': 업체가 확인한 단가 × 이 집 시장견적서 수량 (믿집 계산)"""
 
     set_id: uuid.UUID = Field(description="쓴 단가 묶음 (실측 요청 때 고정한다)")
     confirmed_on: date = Field(description="업체가 단가를 확인한 날, 서울 날짜")
@@ -161,7 +161,7 @@ class VendorCardOut(BaseModel):
     name: str
     sgg: str = Field(description="업체가 있는 구 (가까운 구 업체 표시)")
     estimate_total: int | None = Field(description="가견적 합계 (부가세 포함, 준비 중이면 비움)")
-    vs_standard_pct: Decimal | None = Field(description="표준견적서 대비 % (믿집 계산)")
+    vs_standard_pct: Decimal | None = Field(description="시장견적서 대비 % (믿집 계산)")
     rating: Decimal | None = Field(description="별점 평균 (소수 한 자리)")
     review_count: int
     done_count: int = Field(description="믿집에서 끝낸 공사 수")
@@ -711,7 +711,7 @@ class VendorVisitRow(BaseModel):
     grade: str | None = Field(description="도배 유형 (economy · basic). v3는 요청 때 고른 벽지")
     region: str
     area_name: str
-    pyeong: Decimal | None = Field(description="표준견적서에 저장한 평 (공급 기준)")
+    pyeong: Decimal | None = Field(description="시장견적서에 저장한 평 (공급 기준)")
     status: str
     new: bool = Field(description="아직 열어 보지 않은 새 요청")
     share_contact: bool
@@ -927,7 +927,7 @@ class CompareRowOut(BaseModel):
         description="바로 앞 버전과 달라진 칸: total · days · valid_until · files(파일 수)"
     )
     estimate_total: int | None = Field(description="요청 때 가견적 사본")
-    vs_standard: Decimal | None = Field(description="표준견적서 대비 % (믿집 계산)")
+    vs_standard: Decimal | None = Field(description="시장견적서 대비 % (믿집 계산)")
     vs_direction: Direction | None
     expired: bool = Field(description="유효기간이 오늘(서울)보다 앞")
     # ---- v3 비교 (C33 · D18, 1단계에서 채움) ----
@@ -945,11 +945,11 @@ class CompareRowOut(BaseModel):
 
 
 class CompareOut(BaseModel):
-    """한 공정의 실측 견적 비교: 표준견적서와 업체가 보낸 견적서"""
+    """한 공정의 실측 견적 비교: 시장견적서와 업체가 보낸 견적서"""
 
     project_id: uuid.UUID
     trade: str
-    standard_total: int = Field(description="표준견적서 합계 (부가세 포함)")
+    standard_total: int = Field(description="시장견적서 합계 (부가세 포함)")
     formula_ver: str
     price_ver: str
     computed_at: datetime

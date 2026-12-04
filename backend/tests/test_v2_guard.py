@@ -4,7 +4,7 @@ from app.v2.guard import check
 
 
 def test_keeps_allowed_numbers_and_rounded_manwon():
-    r = check("표준견적서는 3,364,291원이에요. 약 336만 원이에요.", "합계 3364291")
+    r = check("시장견적서는 3,364,291원이에요. 약 336만 원이에요.", "합계 3364291")
     assert r.dropped == [] and "336만 원" in r.text
 
 

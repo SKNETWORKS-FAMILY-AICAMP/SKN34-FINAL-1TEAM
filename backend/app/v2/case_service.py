@@ -26,7 +26,7 @@ def _num(v: object) -> float | None:
 
 
 def _cost(c: V2Case) -> tuple[int | None, int | None, int]:
-    """목록에 보일 예상 공사비: 참고 공정이 있으면 전체 범위, 없으면 표준견적서 합계 (견적서 화면 요약과 같다)."""
+    """목록에 보일 예상 공사비: 참고 공정이 있으면 전체 범위, 없으면 시장견적서 합계 (견적서 화면 요약과 같다)."""
     q = c.quote or {}
     n = len(q.get("precise") or []) + len(q.get("ref") or [])
     if c.quote_total is None:

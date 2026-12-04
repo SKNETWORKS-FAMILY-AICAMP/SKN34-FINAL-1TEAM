@@ -11,13 +11,27 @@ type Card = {
   reply_hours?: number | null;
   visit_fee?: number | null;
   shortlisted?: boolean;
-  /** 표준견적서 대비 %(서버 값, 음수면 적어요) · 카드 상태(ok면 고른 일 가견적이 있어요) */
+  /** 시장견적서 대비 %(서버 값, 음수면 적어요) · 카드 상태(ok면 고른 일 가견적이 있어요) */
   vs_standard_pct?: number | string | null;
   state?: string;
 };
 
 export const SORTS: [SortKey, string][] = [["estimate", "가견적 낮은 순"], ["rating", "평점 높은 순"], ["reviews", "리뷰 많은 순"], ["reply", "답 빠른 순"]];
 export const FILTERS: [FilterKey, string][] = [["free", "실측비 없음"], ["fast", "답 빠름"], ["many", "리뷰 30+"]];
+/** 대화에서 정렬 부탁(예: '평점 높은 업체로 잡아줄래')을 알아들어요. 질문(왜 · 뭐 · 괜찮아?)이면 null이라 재재가 답해요 */
+const SORT_ASK: [SortKey, RegExp, RegExp][] = [
+  ["rating", /평점|별점|평가/, /높|좋/],
+  ["reviews", /리뷰|후기/, /많/],
+  ["reply", /답|응답|연락/, /빠르|빠른|빨리/],
+  ["estimate", /가견적|견적|가격|금액|비용|싼|싸|저렴/, /낮|싼|싸|저렴/],
+];
+export function sortAsk(q: string): SortKey | null {
+  const t = q.replace(/\s+/g, "");
+  if (/왜|어떻게|무슨|뭐|차이|뜻|의미|기준|얼마|돼|될까|괜찮|비싸|비싼/.test(t)) return null;
+  if (!/업체|곳|순|정렬|위로|먼저/.test(t)) return null;
+  const byOrder = /순|정렬/.test(t);
+  return SORT_ASK.find(([, what, how]) => what.test(t) && (how.test(t) || byOrder))?.[0] ?? null;
+}
 /** 고를 때 볼 3가지: 기준 값은 여기 한 곳 */
 export const FAST_HOURS = 1;
 export const MANY_REVIEWS = 30;
@@ -54,10 +68,10 @@ export function viewCards<T extends Card>(list: readonly T[], sort: SortKey, on:
 // 공정별 체크리스트(12/2 3C, 있는 데이터로 먼저): 공정마다 볼 3가지. 값은 업체 목록 API 그대로이고 여기서는 맞는지만 봐요.
 // 철거 · 폐기물 · 걸레받이 포함 같은 항목은 업체 입력 칸이 생기면 더해요.
 export type TradeCheckKey = "estimate" | "near" | "fast" | "many" | "free";
-/** 표준견적서와 차이가 이 % 안이면 '비슷함' */
+/** 시장견적서와 차이가 이 % 안이면 '비슷함' */
 export const NEAR_PCT = 10;
 const LABEL: Record<TradeCheckKey, string> = {
-  estimate: "고른 일 가견적 있음", near: `표준견적서와 ±${NEAR_PCT}% 안`, fast: "답 1시간 안", many: "리뷰 30개 넘게", free: "실측비 없음",
+  estimate: "고른 일 가견적 있음", near: `시장견적서와 ±${NEAR_PCT}% 안`, fast: "답 1시간 안", many: "리뷰 30개 넘게", free: "실측비 없음",
 };
 const BY_TRADE: Record<string, { keys: TradeCheckKey[]; why?: string }> = {
   dobae: { keys: ["estimate", "near", "many"] },

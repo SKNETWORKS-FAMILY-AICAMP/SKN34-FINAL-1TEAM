@@ -1,7 +1,7 @@
 "use client";
 // /projects/{id}/assistant(시연 영상 11~48장면): 서버 상태를 읽어 왼쪽 대화에 지금 단계를 알리고, 고르기 · 단추는 오른쪽 보드(내 공정 플랜)에 둬요.
 // #196(멘토 피드백 · 2026-11-25 회의 '채팅에 폼 없음'): 대화에는 글과 '플랜에서 보기' 링크만(폰은 플랜이 대화 위에 열려서 '오른쪽'이라 하지 않아요), 입력은 글뿐이에요.
-//   보드에서 처리하면 대화에 결과 한 줄이 붙어요. 표준견적서는 페이지를 옮기지 않고 큰 창(StandardDialog)으로 바로 열려요.
+//   보드에서 처리하면 대화에 결과 한 줄이 붙어요. 시장견적서는 페이지를 옮기지 않고 큰 창(StandardDialog)으로 바로 열려요.
 // 보드 단추가 부르는 API(그대로예요):
 // - 업체 담기 POST · DELETE /projects/{id}/shortlist · 반나절 고르기 POST …/visits/{vid}/pick(제안이면 proposal/pick)
 // - 견적서 확정 POST …/quotes/{vid}/confirm · 공사 날짜 수락 POST …/deals/{did}/dates/{pid}/accept · 추가 금액 POST …/extras/{eid}/answer
@@ -11,10 +11,10 @@
 //   AI 카드 모양은 그대로예요. 강조는 답 글 · 표 · 초안에 나온 이름을 이 공사 업체 목록과 맞춰 봐요(화면에서만).
 // 2026-11-26 팀 피드백: 위 칩 줄을 빼고(결정 기록 · 서류는 플랜 머리로), 실측 반나절은 달력으로, 실측을 기다리는 동안 할 거리 카드,
 //   목공도 담은 업체에 실측을 요청해요. 견적서 비교 · 확정 · 공사 날짜도 공정 탭마다 같은 칸으로 해요(#206). 마루 · 타일 탭도 목공 탭과 같은 길이에요.
-// 2026-11-26 사용자: 업체 담기 · 실측 요청 · 표준견적서도 이 화면 안에서. 업체 보기 · 실측 요청 · 표준견적서 화면은 여기로 넘어와요
-//   (보드 업체 칸 · 실측 칸(BoardVisitRequest) · 표준견적서 창). 업체 이름을 누르면 업체 자세히(리뷰 · 사례) 화면이에요.
+// 2026-11-26 사용자: 업체 담기 · 실측 요청 · 시장견적서도 이 화면 안에서. 업체 보기 · 실측 요청 · 시장견적서 화면은 여기로 넘어와요
+//   (보드 업체 칸 · 실측 칸(BoardVisitRequest) · 시장견적서 창). 업체 이름을 누르면 업체 자세히(리뷰 · 사례) 화면이에요.
 // - 질문은 POST /ai/turns(로그인한 고객 AI). 금액 · 날짜는 API 값 그대로이고, 저장 · 확정 · 승인은 사람이 보드 단추를 눌러요.
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AiAnswer } from "@/components/ai/AiAnswer";
@@ -26,7 +26,7 @@ import { Badge } from "@/components/ui/Badge";
 import { PreWorkCheck } from "@/components/project/PreWorkCheck";
 import { donePhotoHref } from "@/components/schedule/v3text";
 import { Button } from "@/components/ui/Button";
-import { gwaWa, iGa as iga } from "@/components/vendors/text";
+import { eunNeun, gwaWa, iGa as iga } from "@/components/vendors/text";
 import { askAi, newClientKey, type AiButton, type AiTurnOut } from "@/lib/api/chat";
 import type { ApiCompare, ApiFinalQuotes, ApiOverview, ApiSchedule } from "@/lib/api/schedule";
 import type { ProjectVendors, ProjectVisits, VisitDraft, VisitProject } from "@/lib/api/visit";
@@ -35,30 +35,30 @@ import { send } from "@/lib/mock/v3b/client";
 import { MOCK_V3B } from "@/lib/mock/v3b/mode";
 import { dateSeoul, dateShort, euro, won } from "@/lib/format";
 import { sizeLabel, TRADE_ORDER, tradeLabel } from "@/lib/labels";
-import { autoDone, boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
-import { FILTERS, SORTS, passes, tradeChecklist, tradeChecks, viewCards, type FilterKey, type SortKey } from "./vendorView";
+import { boardStateFor, boardTarget, clampTarget, stdSource, isWaiting, quotesTarget, followNow, quoteAction, tabVendors, withQuery, withTrade, fitTrade, fitVendorOpen, CAME_KEYS, CLOSED_VISITS, norm, pickRule, pickStateOf, pickedOf, sendable, stuckSaid, stuckWhy, type PickState } from "./boardLink";
+import { FILTERS, SORTS, passes, sortAsk, tradeChecklist, tradeChecks, viewCards, type FilterKey, type SortKey } from "./vendorView";
 import { checkLeft, finalSum, flowCards, sameHalf } from "./flowAll";
 import { Jaejae } from "./Jaejae";
-import { FLOOR_TODO, MOK_TODO, Plan, PLAN_STEPS, TILE_TODO } from "./Plan";
+import { NOW_TASK, PLAN_STEPS } from "./Plan";
 import { OrderCard } from "./OrderCard";
 import { VendorSide } from "./VendorSide";
 import { DatesCard } from "./DatesCard";
 import { PastAnswer } from "./PastAnswer";
-import { BoardVisitRequest } from "./BoardVisitRequest";
+import { AllVisitRequest, BoardVisitRequest } from "./BoardVisitRequest";
 import { StandardDialog, type StdData } from "./StandardDialog";
 import { VendorDialog, type VendorOpen } from "./VendorDialog";
 import { Reselect } from "@/components/confirm/Reselect";
 import { CancelSheet } from "@/components/visit/CancelSheet";
 import { HalfCalendar } from "@/components/visit/HalfCalendar";
+import { sendTimes, TimePop, timeWord } from "@/components/visit/TimePop";
 import { scheduleViewOf, Windows, type Win, type WinData } from "./Windows";
-import { SiteInfoCard } from "@/components/project/SiteInfoCard";
+import { ProjectBoard } from "./ProjectBoard";
 import { AiActionContext } from "@/components/ai/AiAnswer";
 import s from "./flow.module.css";
 
 type Pick = Schemas["VisitPickOut"];
 const CLOSED = CLOSED_VISITS;
 type Half = "am" | "pm";
-type ReqBody = { trade: Trade; vendor_ids: string[]; picks: { vendor_id: string; day: string; half: Half }[] };
 
 /** 묶음 보내기 결과 한 줄: 된 곳 수와 안 된 줄 까닭(서버 문구 그대로) */
 function batchSaid(rows: { name: string; n: number; error?: string | null }[], what: string): string {
@@ -66,17 +66,29 @@ function batchSaid(rows: { name: string; n: number; error?: string | null }[], w
   const bad = rows.filter((r) => r.error).map((r) => `${r.name}: ${r.error}`);
   return `${what} ${ok}곳 보냈어요${bad.length ? ` · 안 된 곳 ${bad.join(" / ")}` : ""}`;
 }
-const HALF: Record<Half, string> = { am: "오전", pm: "오후" };
 const enc = encodeURIComponent;
 type Trade = "dobae" | "mokgong" | "floor" | "tile";
 /** 재재 화면 탭: 공정 탭 + 전체 탭(공정이 둘 이상일 때) */
 type Tab = Trade | "all";
 /** 대화 시간 줄 글(서울 시각, 예: 12월 1일 오후 2:10) */
-function clockNow(): string {
-  return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date());
+function clockNow(at: Date = new Date()): string {
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 }
+/** 다시 왔을 때 한 줄: 공정마다 지금 할 일(같은 할 일이면 묶어요). rows = [공정 이름, 단계 0~8] */
+function backSaid(rows: [string, number][]): string {
+  const by = new Map<string, string[]>();
+  for (const [w, n] of rows) { const k = n >= 8 ? "" : NOW_TASK[n]?.[0] ?? ""; by.set(k, [...(by.get(k) ?? []), w]); }
+  const parts = [...by].map(([k, ws]) => (k ? `${ws.join(" · ")}${ws.length > 1 ? " 모두" : ""} '${k}' 차례예요.` : `${ws.join(" · ")} 공사는 끝났어요.`));
+  return `${parts.join(" ")} 이어서 아래 카드에서 해요.`;
+}
+/** 처음 본 공사인지 이 기기에 적어 둬요(가입 인사 · 공사 순서 카드는 처음 한 번만) */
+const SEEN_KEY = (pid: string) => `mj_seen_${pid}`;
 const TRADE_WORD: Record<Trade, string> = { dobae: "도배", mokgong: "목공", floor: "마루", tile: "타일" };
 const MAX_PICK = 3;
+/** 보드 업체 줄 상태 글(지금 단계) */
+/** 패널 공정 줄 실측 상태(짧게, 12/4) */
+const VISIT_SHORT: Record<string, string> = { requested: "답 기다림", picked: "수락 기다림", offered: "날짜 고르기", proposed: "다른 날 제안 옴", booked: "실측 예정", visited: "견적서 기다림", quoted: "견적서 옴" };
+const BOARD_STATE = ["집 정보", "견적", "고르는 중", "실측", "견적 비교", "날짜 정하기", "공사 중", "끝 확인"];
 /** 마루 탭 기다림 카드의 백과 용어(용어 사전에 있는 것) */
 const FLOOR_TERM = "마루";
 /** 공사 끝 확인 목록(공정마다) */
@@ -116,9 +128,9 @@ export type FlowData = {
   tileVendors?: ProjectVendors | null;
   /** 목공 실측 요청(목공을 고른 공사만, 담기 · 빼기 막을 때 봐요) */
   today: string;
-  /** 표준견적서 창 값(서버가 읽어 넘겨요). 못 읽으면 표준견적서 화면 링크로 가요 */
+  /** 시장견적서 창 값(서버가 읽어 넘겨요). 못 읽으면 시장견적서 화면 링크로 가요 */
   std: StdData | null;
-  /** 만든 바로 뒤(?open=standard)면 표준견적서 창을 열고 시작해요 */
+  /** 만든 바로 뒤(?open=standard)면 시장견적서 창을 열고 시작해요 */
   openStd: boolean;
   /** 옛 화면 주소에서 넘어오면 처음에 열 창(#236) */
   openWin?: "plan" | "schedule" | "docs" | "review" | "log" | null;
@@ -164,14 +176,16 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const tileVendors = data.tileVendors ?? null;
   const tileDraft = data.tileDraft ?? null;
   const pid = enc(p.id);
-  // 공정 탭(2026-11-27 사용자): 공정이 둘 이상이면 탭마다 대화 · 보드 · 표준견적서를 따로 보여요. 고른 탭은 주소(?trade=)에 둬서 위 띠와 같이 써요
+  // 공정 탭(2026-11-27 사용자): 공정이 둘 이상이면 탭마다 대화 · 보드 · 시장견적서를 따로 보여요. 고른 탭은 주소(?trade=)에 둬서 위 띠와 같이 써요
   const sp = useSearchParams();
   const pathname = usePathname();
   // 탭 순서는 공사 순서 목록 하나(lib/labels TRADE_ORDER)를 따라요
   const tradeKeys = (TRADE_ORDER as readonly Trade[]).filter((t) => ov.trades.some((x) => x.trade === t));
   const multi = tradeKeys.length > 1;
   const want = sp.get("trade");
-  const active: Trade = tradeKeys.includes(want as Trade) ? (want as Trade) : tradeKeys.includes("dobae") ? "dobae" : (tradeKeys[0] ?? "dobae");
+  // 공정을 고르지 않고 들어오면 지금 할 일이 있는 공정(서버 overview.todo)부터 대화 맨 아래 카드에 보여요
+  const todoTrade = tradeKeys.find((t) => t === ov.todo?.trade);
+  const active: Trade = tradeKeys.includes(want as Trade) ? (want as Trade) : todoTrade ?? (tradeKeys.includes("dobae") ? "dobae" : (tradeKeys[0] ?? "dobae"));
   // 전체 탭(2026-11-30 사용자): 공정이 둘 이상이면 공정끼리 흐름을 한 대화로 봐요. 주소 ?trade=all, 공정을 고르지 않고 들어와도 전체예요.
   // active는 전체 탭에서도 공정 하나(보드 · 창이 쓰는 값)로 두고, 대화 · 보드 자리만 전체 것으로 바꿔요
   const allOn = multi && !tradeKeys.includes(want as Trade);
@@ -199,6 +213,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const trade: Trade = multi ? active : tradeSel;
   const setTrade = (t: Trade) => { if (!multi && tradeKeys.includes(t)) setTradeSel(t); }; // 이 공사에 없는 공정으로는 안 바꿔요(#249 리뷰)
   const [query, setQuery] = useState("");
+  /** 업체 카드 정렬(공정마다). 대화에서 '평점 높은 업체로' 같이 말해도 바뀌어요 */
+  const [sortBy, setSortBy] = useState<Partial<Record<Trade, SortKey>>>({});
   /** AI 답에 나온 업체(보드에서 강조) */
   const [hi, setHi] = useState<string[]>([]);
   // 지금 보는 공정 탭(답이 늦게 와도 그때 탭과 견줘요). 탭을 바꾸면 다른 공정 업체 강조는 지워요(#234 리뷰)
@@ -207,8 +223,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   /** 업체 자세히 창(보드에서 업체 이름을 누르면) */
   const [vOpen, setVOpen] = useState<VendorOpen>(fitVendorOpen(data.openVendor, tradeKeys, active));
   // 12/2 시안 10: 웹(1024px 이상)은 업체 정보를 오른쪽 칸에, 폰은 큰 창으로
-  const [vSide, setVSide] = useState<{ vendorId: string; trade: Trade } | null>(null);
-  const openVendor = (vendorId: string, trade: Trade) => (window.matchMedia("(min-width: 1024px)").matches ? setVSide({ vendorId, trade }) : setVOpen({ vendorId, trade }));
+  // 업체 칸은 연 자리(공정 탭 · 단계)에서만 보여요. 다른 공정 · 단계로 옮기면 그 플랜이 보이게 닫혀요
+  const [vSide, setVSide] = useState<{ vendorId: string; trade: Trade; at: string } | null>(null);
+  const openVendor = (vendorId: string, trade: Trade) => (window.matchMedia("(min-width: 1024px)").matches ? setVSide({ vendorId, trade, at: `${tabKey}/${tab}` }) : setVOpen({ vendorId, trade }));
   /** 비교 칸에서 확정을 묻고 있는 견적서(visit_id). 옛 업체 확정 화면처럼 한 번 더 보고 눌러요 */
   const [confirmAsk, setConfirmAsk] = useState<string | null>(null);
   /** 옛 업체 확정 주소에서 온 견적서(visit_id). 비교 칸에서 그 줄을 짚어요 */
@@ -223,8 +240,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   /** 실측 요청 · 실측 취소 창(UC-VND-06) */
   const [cancel, setCancel] = useState<{ id: string; name: string; request: boolean } | null>(null);
   // 묶음 보내기(12/2 #286): 공정 카드 · 날짜 카드에서 고른 값을 모아 한 번에 보내요. 안 된 줄만 따로 알려요
-  const [reqSel, setReqSel] = useState<Record<string, ReqBody | null>>({});
-  const [daySel, setDaySel] = useState<Record<string, { day: string; half: Half } | null>>({});
+  const [daySel, setDaySel] = useState<Record<string, { day: string; half: Half; time?: string | null } | null>>({});
   const [busyKey, setBusy] = useState<string | null>(null);
   // 하루에 몰기 제안(12/2 7A): 날짜를 낸 업체가 둘 넘으면 서버 계산(calc.slots.one_day)으로 하루를 물어요. 보내기는 사람이 눌러요
   const [oneDay, setOneDay] = useState<Schemas["OneDayOut"] | null>(null);
@@ -241,6 +257,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 새 화면 값이 올 때까지 단추를 막아요(같은 요청을 두 번 보내 409가 나지 않게)
   const busy = busyKey ?? (refreshing ? "refresh" : null);
   const [err, setErr] = useState<string | null>(null);
+  /** 재재 다음 할 일 안내(12/4 피드백 3 · 4)를 잠깐 숨김: 새로 물으면 숨기고, 무언가 처리하면 다시 보여요.
+   *  안내 내용은 서버 상태로 정해서 새로고침해도 남아요 */
+  const [nudgeOff, setNudgeOff] = useState(false);
   /** 보드에서 처리한 결과 한 줄(대화에 붙어요) */
   const [doneAll, setDoneAll] = useState<{ text: string; trade: Trade }[]>([]);
   const done = allOn ? [] : doneAll.filter((d) => d.trade === active).map((d) => d.text);
@@ -253,7 +272,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   // 재재와 나눈 말은 공정 탭마다 따로(탭을 바꿔도 남아요)
   /** to: 이 답으로 고른 보드 칸(폰에서 '플랜에서 보기' 링크) */
   /** past: 새로고침 전에 나눈 답 글(서버에 저장된 대화를 다시 읽은 것, #225) */
-  type Ask = { q: string; out?: AiTurnOut; err?: string; to?: number; past?: string; at?: string };
+  /** said: 화면에서 바로 한 일 한 줄(정렬 바꿈처럼 재재를 부르지 않은 것) */
+  type Ask = { q: string; out?: AiTurnOut; err?: string; to?: number; past?: string; at?: string; said?: string };
   const [asksBy, setAsksBy] = useState<Partial<Record<Tab, Ask[]>>>({});
   const asks = asksBy[chatKey] ?? [];
   const setAsks = (fn: (a: Ask[]) => Ask[]) => setAsksBy((m) => ({ ...m, [chatKey]: fn(m[chatKey] ?? []) }));
@@ -272,6 +292,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const [restored, setRestored] = useState(noRestore);
   const [restoreFail, setRestoreFail] = useState(false);
   const [restoreTry, setRestoreTry] = useState(0);
+  const [lastTalk, setLastTalk] = useState<string | null>(null);
+  // 예전에 이 공사 화면을 본 적이 있으면 '다시 오셨어요' 한 줄로 이어요(처음 한 번만 가입 인사 · 공사 순서 카드)
+  const [seenBefore, setSeenBefore] = useState(false);
+  useEffect(() => {
+    try {
+      setSeenBefore(window.localStorage.getItem(SEEN_KEY(pid)) === "1");
+      window.localStorage.setItem(SEEN_KEY(pid), "1");
+    } catch { /* 못 적으면 처음처럼 */ }
+  }, [pid]);
   useEffect(() => {
     if (noRestore) return;
     let off = false;
@@ -283,6 +312,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       }
       if (off) return;
       if (list == null) { setRestoreFail(true); return; }
+      // 시간 줄은 마지막으로 나눈 대화 시각(다시 들어와도 새 대화처럼 보이지 않게)
+      const lastAt = list.reduce<string | null>((m, c) => (m == null || c.updated_at > m ? c.updated_at : m), null);
+      if (lastAt) setLastTalk(lastAt);
       const latest: Partial<Record<Tab, string>> = {};
       for (const c of [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
         // 공정 표시가 없으면 이 공사 첫 공정(목공만 하는 공사의 대화가 없는 도배 탭으로 숨지 않게, #249 리뷰). 전체 탭 대화는 전체로
@@ -313,15 +345,18 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     return () => { off = true; };
   }, [pid, noRestore, restoreTry]);
   const [text, setText] = useState("");
-  // 화면을 연 시각(대화 맨 위 시간 줄). 서버 그림과 어긋나지 않게 브라우저에서 채워요
+  // 대화 맨 위 시간 줄: 지난 대화가 있으면 그 마지막 시각, 처음이면 화면을 연 시각. 서버 그림과 어긋나지 않게 브라우저에서 채워요
   const [openedAt, setOpenedAt] = useState("");
   useEffect(() => { setOpenedAt(clockNow()); }, []);
+  const back = seenBefore || lastTalk != null;
+  const timeLine = lastTalk ? `마지막 대화 · ${clockNow(new Date(lastTalk))}` : openedAt;
   const end = useRef<HTMLDivElement>(null);
-  /** 12/1 시안(GPT 방식): 새 질문을 보내면 그 질문을 대화 칸 맨 위로 올리고, 아래에 답이 들어갈 자리를 둬요 */
+  /** 새 질문을 보내면 대화 끝으로 내려요. 답이 한 화면보다 길면 질문이 맨 위에 오게 올려요(12/3: 빈 자리 · 카드에 가려지던 것) */
   const logRef = useRef<HTMLDivElement>(null);
   const lastQ = useRef<HTMLParagraphElement>(null);
   const turnStart = useRef(false);
-  const [turnRoom, setTurnRoom] = useState(0);
+  /** 대화 끝에 붙어 있는지(위로 올려 읽는 중이면 false) */
+  const stickRef = useRef(true);
   // 보드 칸(?step) · 업체 창(?vendor)으로 넘어온 첫 화면은 대화 끝으로 내리지 않아요(폰에서 위에 펼친 플랜이 가려져요, #237 리뷰)
   const toPlanFirst = useRef(data.step != null || !!data.openVendor);
   // 새로 물은 질문만 세요. 다시 불러온 예전 대화(past)는 넘어온 플랜을 가리지 않아요(#244 리뷰: 복원 뒤 폰에서 대화 끝으로 내려가던 것)
@@ -330,15 +365,55 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     // 넘어온 뒤 묻거나 처리하기 전까지는 플랜이 보이게 두어요(개발 모드에서 두 번 돌아도 같아요)
     if (toPlanFirst.current && !fresh && !done.length) { window.scrollTo(0, 0); return; }
     toPlanFirst.current = false;
-    if (turnStart.current && logRef.current && lastQ.current) {
+    if (turnStart.current && logRef.current) {
       turnStart.current = false;
       const log = logRef.current;
-      setTurnRoom(Math.max(0, log.clientHeight - 24));
-      requestAnimationFrame(() => { const q = lastQ.current; if (q) log.scrollTo({ top: q.offsetTop - log.offsetTop - 44, behavior: "smooth" }); });
+      stickRef.current = true;
+      requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
       return;
     }
     end.current?.scrollIntoView({ block: "end" });
   }, [asks.length, fresh, now, done.length]);
+  // 답이 오면: 질문부터 끝까지가 한 화면보다 길면 질문을 맨 위에 두고 붙어 있기를 풀어요(읽는 자리가 밀리지 않게)
+  const lastOut = asks[asks.length - 1]?.out;
+  useEffect(() => {
+    const log = logRef.current;
+    const q = lastQ.current;
+    if (!log || !q || !lastOut) return;
+    requestAnimationFrame(() => {
+      const top = q.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop;
+      if (log.scrollHeight - top > log.clientHeight) {
+        stickRef.current = false;
+        log.scrollTo({ top: Math.max(0, top - 12), behavior: "smooth" });
+      }
+    });
+  }, [lastOut]);
+  // 대화로 정렬을 바꾸면 업체 카드 정렬 칸이 보이게 올려요
+  const lastSaid = asks[asks.length - 1]?.said;
+  useEffect(() => {
+    const log = logRef.current;
+    const bar = log?.querySelector<HTMLElement>('#jj-live [aria-label="정렬 · 필터"]');
+    if (!log || !bar || !lastSaid) return;
+    requestAnimationFrame(() => {
+      stickRef.current = false;
+      log.scrollTo({ top: Math.max(0, bar.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 12), behavior: "smooth" });
+    });
+  }, [lastSaid, asks.length]);
+  // 대화 끝에 붙어 있기(12/3): 끝 근처(120px 안)에 있으면 카드가 늘거나 새 줄이 와도 끝까지 내려요.
+  // 위로 올려 읽는 중이면 그대로 둬요. 이전 대화를 다 불러오면 한 번 끝으로 내려요
+  useEffect(() => {
+    const log = logRef.current;
+    if (!log || !restored || toPlanFirst.current) return;
+    stickRef.current = true;
+    const bottom = () => { log.scrollTop = log.scrollHeight; };
+    const onScroll = () => { stickRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < 120; };
+    const mo = new MutationObserver(() => { if (stickRef.current) requestAnimationFrame(bottom); });
+    mo.observe(log, { childList: true, subtree: true });
+    log.addEventListener("scroll", onScroll, { passive: true });
+    requestAnimationFrame(bottom);
+    return () => { mo.disconnect(); log.removeEventListener("scroll", onScroll); };
+  }, [restored]);
+  const nudgeRef = useRef<HTMLDivElement>(null);
   // 비교 칸에서 재재가 말한 업체가 보이게 옮겨요(업체 칸은 VendorRows가 옮겨요)
   useEffect(() => {
     if ((tab === 3 || tab === 4) && (hi.length || focus)) requestAnimationFrame(() => document.querySelector("#jj-board [data-hi]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
@@ -359,8 +434,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     setWin(data.openWin ? (data.openWin === "schedule" ? { kind: "schedule", view: scheduleViewOf(data.schedule, data.scheduleView, active) } : { kind: data.openWin }) : null);
     setStdOpen(data.openStd && !!std);
     if (data.step != null || data.openVendor) {
-      setOpen(true); // 폰은 대화 위에 플랜을 펼쳐요
-      requestAnimationFrame(() => document.getElementById("jj-board")?.scrollIntoView({ block: "start" }));
+      requestAnimationFrame(() => document.getElementById("jj-live")?.scrollIntoView({ block: "start" }));
     }
     // 한 번만 써요(새로고침 · 뒤로 가기에 다시 열리지 않게). 넘어온 값만 지우고 공정 · 다른 값은 남겨요
     router.replace(withQuery(`/projects/${pid}/assistant`, window.location.search, { ...Object.fromEntries(CAME_KEYS.map((k) => [k, null])), trade: multi ? (allOn && data.step == null && !data.openVendor ? "all" : active) : null }), { scroll: false });
@@ -376,14 +450,15 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     if (to != null) setTab(to);
   }, [now, active]);
 
-  /** 대화의 '오른쪽에서 보기': 보드를 그 단계로 바꾸고(폰은 펼쳐) 그 자리로 옮겨요.
-   *  trade를 주면 공정 탭도 바꿔요(공정이 바뀌어도 고른 칸을 지켜요) */
+  /** 대화 맨 아래 카드(12/3: 고르기 · 요청 · 확정은 대화에서)를 그 단계로 바꾸고 그 자리로 옮겨요.
+   *  trade를 주면 공정도 바꿔요(공정이 바뀌어도 고른 칸을 지켜요) */
   function toBoard(step: number, trade?: Trade) {
-    // 전체 탭에서는 보드가 없어서 그 공정 탭으로 옮겨요(공정을 안 주면 지금 공정)
     if (multi && (allOn || (trade && trade !== active))) { pinTab.current = step; pickTrade(trade ?? active); }
     setTab(step);
-    setOpen(true);
-    requestAnimationFrame(() => document.getElementById("jj-board")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    setOpen(false);
+    // 대화 끝 붙어 있기를 풀어요(안 풀면 카드로 옮기자마자 끝으로 다시 내려가요)
+    stickRef.current = false;
+    requestAnimationFrame(() => document.getElementById("jj-live")?.scrollIntoView({ block: "start", behavior: "smooth" }));
   }
 
   const vendorsOf = (t: Trade) => (t === "dobae" ? vendors : t === "floor" ? floorVendors : t === "tile" ? tileVendors : mokVendors);
@@ -410,7 +485,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             <div key={v.vendor_id} role="listitem" className={v.shortlisted ? `${s.cvc} ${s.cvcOn}` : s.cvc}>
               <b className={s.cvn}>{v.name}</b>
               <span className={s.note}>{v.rating ? <><span className={s.star}>★</span> {v.rating} · </> : ""}리뷰 {v.review_count}</span>
-              <span className={s.vck}>{ck.items.map((x) => <span key={x.key} className={x.ok ? s.vckY : s.vckN}>{x.ok ? "✓" : "–"} {x.label}</span>)}</span>
+              <CheckLine ck={ck} />
               <span className={s.cvp}>{v.estimate_total != null ? <b className="mj-num">{won(v.estimate_total)}</b> : <b>{stuckWhy(v.state, t) ?? "실측 뒤 금액"}</b>}
                 <button type="button" className={s.cvi} onClick={() => openVendor(v.vendor_id, t)} aria-label={`${v.name} 자세히`}>자세히 ›</button></span>
               <PickButton v={v} trade={t} pick={pk} pid={pid} busy={busy} act={act} />
@@ -420,7 +495,16 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       </div>
     );
   };
-  const sideCard = vSide ? listOf(vSide.trade).find((v) => v.vendor_id === vSide.vendorId) ?? null : null;
+  // 첫 진입 추천 질문(멘토 12/1 #5): 지금 단계에 맞는 질문 3개. 누르면 재재에게 물어요(답은 재재가 만들어요)
+  const stepsNow = tradeKeys.map((t) => stepOf(data, t));
+  const suggest = [
+    stepsNow.some((x) => x === 4) ? "실측 견적서가 시장견적서와 왜 달라요?" : null,
+    stepsNow.some((x) => x === 3) ? "실측 날에는 뭘 준비해요?" : null,
+    stepsNow.some((x) => x >= 5 && x < 8) ? "공사 전에 관리사무소에 뭘 알려야 해요?" : null,
+    "시장견적서 금액은 어떻게 나왔어요?",
+  // 이미 물은 질문은 빼요(12/4: 새로고침 뒤 같은 칩을 또 눌러 같은 답이 쌓이던 것)
+  ].filter((x): x is string => !!x && !asks.some((a) => a.q === x)).slice(0, 3);
+  const sideCard = vSide && vSide.at === `${tabKey}/${tab}` ? listOf(vSide.trade).find((v) => v.vendor_id === vSide.vendorId) ?? null : null;
   /** AI 답 → 보드(#197, boardLink.ts): 업체 이름이면 그 업체 강조, 아니면 물은 말로 일정 · 업체 칸.
    *  apply가 false면 칸만 골라요(답을 기다리는 사이 다른 공정 탭으로 바꿨으면 그 탭 보드를 건드리지 않아요, #234 리뷰) */
   function linkBoard(q: string, out: AiTurnOut, apply = true): number | undefined {
@@ -447,11 +531,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     setHi(to.hi);
     if (to.hi.length) setQuery("");
     if (to.trade && (to.trade === "dobae" || vendorsOf(to.trade))) setTrade(to.trade);
-    setOpen(true); // 폰 · 태블릿은 플랜을 펼쳐요(대화 위에 열려 읽던 답은 그대로예요)
     return to.tab;
   }
 
-  /** AI 답 버튼(표준견적서 · 공정표 · 업체 · 실측 · 견적서)을 이 화면 창 · 보드로 열어요. '?동작'은 열 수 있는지만 물어요 */
+  /** AI 답 버튼(시장견적서 · 공정표 · 업체 · 실측 · 견적서)을 이 화면 창 · 보드로 열어요. '?동작'은 열 수 있는지만 물어요 */
   function onAiAction(a: string): boolean {
     const dry = a.startsWith("?");
     const k = dry ? a.slice(1) : a;
@@ -476,15 +559,29 @@ export function ProjectFlow({ data }: { data: FlowData }) {
       const out = await fn();
       const line = typeof said === "function" ? said(out) : said;
       if (line) setDone((x) => [...x, line]);
+      setNudgeOff(false);
       startRefresh(() => router.refresh());
     } catch (e) { setErr(errorText(e)); } finally { setBusy(null); }
   }
 
-  const asking = asks.length > 0 && !asks[asks.length - 1].out && !asks[asks.length - 1].err && asks[asks.length - 1].past == null;
+  const asking = asks.length > 0 && !asks[asks.length - 1].out && !asks[asks.length - 1].err && asks[asks.length - 1].said == null && asks[asks.length - 1].past == null;
   async function ask(q: string, button: AiButton | null = null, fromInput = false) {
     const t = q.trim().slice(0, 1000);
     if (!t || asking || !restored) return; // 답을 기다리는 동안 · 이전 대화를 읽는 동안 새 질문을 막아요(답이 엇갈리지 않게 · 대화 하나로)
+    setNudgeOff(true);
     if (fromInput) setText(""); // 입력칸에서 보낼 때만 비워요(질문 버튼은 글이 같아도 쓰던 글을 남겨요)
+    // 정렬 부탁('평점 높은 업체로')은 재재를 부르지 않고 업체 카드 정렬만 바꿔요. 담기는 고객이 눌러요
+    const sk = button ? null : sortAsk(t);
+    if (sk && listOf(trade).length && !schedule?.trades.some((d) => d.deal.trade === trade)) {
+      setSortBy((m) => ({ ...m, [trade]: sk }));
+      setTab(2);
+      setQuery("");
+      setHi([]);
+      const label = SORTS.find(([k]) => k === sk)?.[1] ?? "";
+      setAsks((a) => [...a, { q: t, at: clockNow(), said: `${TRADE_WORD[trade]} 업체를 ${label}으로 바꿨어요. 마음에 드는 곳은 카드의 + 로 담아 주세요.` }]);
+      turnStart.current = true;
+      return;
+    }
     setAsks((a) => [...a, { q: t, at: clockNow() }]);
     turnStart.current = true;
     const from = chatKey; // 물은 탭(답이 올 때 지금 탭과 견줘요). 전체 탭 답은 보드를 바꾸지 않아요
@@ -514,10 +611,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const cmp = isOther ? compareOf(oTrade) : compare;
   const myDeal = schedule?.trades.find((t) => t.deal.trade === active) ?? null;
   const plan = `내 ${TRADE_WORD[active]} 플랜`;
-  // 공정별 표준견적서 금액(시장 단가 견적의 그 공정 합계). 없으면 전체 금액
-  // 표준견적서 금액은 한 출처로(공정별 금액 · 전체 금액 · 창이 같은 기준, #234 리뷰)
+  // 공정별 시장견적서 금액(시장 단가 견적의 그 공정 합계). 없으면 전체 금액
+  // 시장견적서 금액은 한 출처로(공정별 금액 · 전체 금액 · 창이 같은 기준, #234 리뷰)
   const stdSrc = std ? stdSource(std) : null;
-  // 공정이 둘 이상이면 서버 개요 금액의 공정별 표준견적서(standard_basis 한 출처). 시장 단가 줄이 없는 공정(데코타일)이 섞여도 비교 · 서류와 같은 값
+  // 공정이 둘 이상이면 서버 개요 금액의 공정별 시장견적서(standard_basis 한 출처). 시장 단가 줄이 없는 공정(데코타일)이 섞여도 비교 · 서류와 같은 값
   const ovStd = ov.money.by_trade.find((m) => m.trade === active)?.standard ?? null;
   const tradeStd = multi ? ovStd ?? stdSrc?.per?.[active] ?? null : null;
   // 담은 업체는 상태와 상관없이 담은 곳으로 세고, 그중 지금 요청할 수 없는 곳(stuck)은 따로 알려요(#291 리뷰: 탭 숫자 · 업체 칸과 대화가 같게)
@@ -527,23 +624,30 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   const pick = pickedOf(listOf("dobae"));
   // 실측 칸은 요청서 초안 업체 중 지금 요청할 수 있는 곳만 세요(못 하는 곳은 보내도 실패해요)
   const dSend = sendable(draft?.vendors, pick.stuck);
+  // 실측 날짜 한 번에 맞추기(12/1 시안 d126): 공정 둘 이상에 아직 요청 안 한 담은 업체가 있으면 한 표로 모아요
+  const draftOf = (t: Trade) => (t === "dobae" ? draft : t === "floor" ? floorDraft : t === "tile" ? tileDraft : mokDraft) ?? null;
+  const visitGroups = tradeKeys.flatMap((t) => {
+    const d = draftOf(t);
+    if (!d?.vendors.length || schedule?.trades.some((x) => x.deal.trade === t)) return [];
+    return [{ trade: t as "dobae" | "mokgong" | "floor" | "tile", word: TRADE_WORD[t], draft: d, stuck: pickedOf(listOf(t)).stuck }];
+  });
+  const oneTable = visitGroups.length > 1;
   const oSend = sendable(otherDraft?.vendors, mokPick.stuck);
   // 재재가 말한 업체(hi)를 앞으로
   const quoted = (cmp?.vendors ?? []).filter((r) => r.latest && r.status === "quoted")
     .sort((a, b) => Number(!!b.vendor_id && hi.includes(b.vendor_id)) - Number(!!a.vendor_id && hi.includes(a.vendor_id)));
   const extras = myDeal ? myDeal.extras.items.filter((i) => (i.answer === "pending" || i.answer === "asked") && !i.superseded) : [];
-  // 표준견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207 · 부분 공사는 고른 공간 몫). 시장 단가가 오지 않을 때만 기존 표준견적서
-  // 전체 표준견적서 금액(stdSource가 고른 한 출처의 합계)
-  const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 표준견적서(#249 리뷰)
+  // 시장견적서 금액은 창 · 비교 칸과 같은 값 하나(업체 견적서 시장 단가, #207 · 부분 공사는 고른 공간 몫). 시장 단가가 오지 않을 때만 기존 시장견적서
+  // 전체 시장견적서 금액(stdSource가 고른 한 출처의 합계)
+  const stdTotal = multi && ov.money.standard_total != null ? ov.money.standard_total : stdSrc ? stdSrc.total : cmp?.standard_total ?? null; // 그 공정 비교의 시장견적서(#249 리뷰)
   const toPick = both.filter((v) => v.status === "offered" || v.status === "proposed");
-  const reqItems = Object.values(reqSel).filter((x): x is ReqBody => !!x);
   const offered = toPick.filter((v) => v.status === "offered");
-  const dayItems = toPick.flatMap((v) => (v.status === "offered" && daySel[v.id] ? [{ visit_id: v.id, ...daySel[v.id]! }] : []));
+  const dayItems = toPick.flatMap((v) => (v.status === "offered" && daySel[v.id] ? [{ visit_id: v.id, day: daySel[v.id]!.day, half: daySel[v.id]!.half }] : []));
   // 업체 답 · 실측 · 견적서를 기다리기만 하는 때(고를 것 · 볼 견적서 · 확정이 없을 때): 기다리는 동안 할 거리를 보여요(팀 피드백 4)
   // 그 탭 공정의 확정 · 견적서만 봐요(#234 리뷰: 도배 견적서 · 확정으로 목공 기다림 카드가 사라지지 않게)
   const waiting = isWaiting(both, { deal: !!myDeal, quoted: quoted.length, toPick: toPick.length });
-  const go = (step: number, label = "플랜에서 보기") => (
-    <button type="button" className={s.boardLink} onClick={() => toBoard(step)}>{label} · {PLAN_STEPS[step]} 칸</button>
+  const go = (step: number, label = "카드에서 하기") => (
+    <button type="button" className={s.boardLink} onClick={() => toBoard(step)}>{label}</button>
   );
 
   /** 업체가 바꾸자고 한 공사 날짜 수락 · 거절(12/2 8A). 거절은 다른 날짜 요청 창으로 가요 */
@@ -565,9 +669,9 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   cards.push({ key: "home", node: (
     <>
       {tradeStd != null
-        ? <><p>집 정보와 표준견적서는 끝났어요. <b>{TRADE_WORD[active]}</b> 표준견적서 <b className="mj-num">{won(tradeStd)}</b>(업체 견적이 아니에요).</p><p className={s.why}>전체 표준견적서 <b className="mj-num">{stdTotal != null ? won(stdTotal) : "—"}</b>은 공종별 금액을 합친 금액이에요(부가세 포함).</p></>
-        : <p>집 정보와 표준견적서는 끝났어요. 표준견적서 <b className="mj-num">{stdTotal != null ? won(stdTotal) : "—"}</b>(부가세 포함, 업체 견적이 아니에요).</p>}
-      {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>표준견적서 바로 보기</button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>표준견적서 보기</Link>}
+        ? <><p>집 정보와 시장견적서는 끝났어요. <b>{TRADE_WORD[active]}</b> 시장견적서 <b className="mj-num">{won(tradeStd)}</b>(업체 견적이 아니에요).</p><p className={s.why}>전체 시장견적서 <b className="mj-num">{stdTotal != null ? won(stdTotal) : "—"}</b>은 공종별 금액을 합친 금액이에요(부가세 포함).</p></>
+        : <p>집 정보와 시장견적서는 끝났어요. 시장견적서 <b className="mj-num">{stdTotal != null ? won(stdTotal) : "—"}</b>(부가세 포함, 업체 견적이 아니에요).</p>}
+      {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>시장견적서 보기</button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>시장견적서 보기</Link>}
     </>
   ) });
   // 지금 할 일은 그 공정 것만(다른 공정 할 일은 그 탭에서)
@@ -616,7 +720,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   for (const v of both) {
     if (v.status === "requested") cards.push({ key: v.id, node: <p><b>{v.vendor_name}</b>에 실측 날짜를 물어봤어요. 업체가 되는 기간을 보내면 먼저 알려 드릴게요. 궁금한 건 <button type="button" className={s.inlineLink} onClick={() => setWin({ kind: "chat", vendorName: v.vendor_name, visitId: v.id })}>업체 채팅</button>으로 물어보세요.</p> });
     else if (v.status === "offered" || v.status === "proposed") cards.push({ key: v.id, alert: true, node: <><p><b>{iga(v.vendor_name)} {v.status === "proposed" ? "다른 실측 날을 제안했어요." : "실측 되는 날을 보냈어요."}</b> 내 {TRADE_WORD[v.trade as Trade] ?? "도배"} 플랜에서 실측 날짜를 골라 주세요.</p>{go(3, "실측 날짜 고르기")}</> });
-    else if (v.status === "picked") cards.push({ key: v.id, node: <><p><b>{v.vendor_name}</b>에 고른 날을 보냈어요. 업체가 현장 정보를 보고 수락하면 실측이 확정돼요.</p><p className={s.why}>주차 · 엘리베이터 사정으로 업체가 다른 날을 제안하면 먼저 알려 드릴게요. 그 사이 <button type="button" className={s.inlineLink} onClick={() => setWin({ kind: "chat", vendorName: v.vendor_name, visitId: v.id })}>업체 채팅</button>으로 주고받을 수 있어요.</p></> });
+    else if (v.status === "picked") cards.push({ key: v.id, node: <><p><b>{v.vendor_name}</b>에 고른 날을 보냈어요. 업체가 수락하면 실측이 확정돼요.</p><p className={s.why}>주차 · 엘리베이터 사정으로 업체가 다른 날을 제안하면 먼저 알려 드릴게요. 그 사이 <button type="button" className={s.inlineLink} onClick={() => setWin({ kind: "chat", vendorName: v.vendor_name, visitId: v.id })}>업체 채팅</button>으로 주고받을 수 있어요.</p></> });
     else if (v.status === "booked") cards.push({ key: v.id, node: <>{v.trade === "mokgong"
       ? <><p><b>{v.vendor_name}</b> 실측이 잡혔어요. 실측 때 업체가 몰딩 · 걸레받이 · 문 치수와 상태를 재고 견적서를 보내요.</p><p className={s.why}>실측 전날: 문과 벽 아래가 보이게 짐을 떼어 두고, 철거 · 폐기물이 견적에 들어가는지 물어보세요.</p></>
       : v.trade === "tile"
@@ -628,8 +732,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
   }
   const oneDayCard = oneDay?.day ? { key: "one-day", alert: true, node: (
     <>
-      <p><b>{dateShort(oneDay.day)}</b>에 {oneDay.picks.map((x) => `${multi ? `${TRADE_WORD[x.trade as Trade] ?? ""} ` : ""}${x.vendor_name} ${HALF[x.half]}`).join(" · ")}로 몰면 실측을 하루에 끝내요. 사는 집이면 그날 하루만 비우면 돼요.</p>
-      {oneDay.left.length ? <p className={s.why}>그날 함께 못 오는 곳: {oneDay.left.join(" · ")}. 한 집에 반나절마다 한 업체만 와요. 따로 골라 주세요.</p> : null}
+      <p><b>{dateShort(oneDay.day)}</b>에 {oneDay.picks.map((x) => `${multi ? `${TRADE_WORD[x.trade as Trade] ?? ""} ` : ""}${x.vendor_name}`).join(" · ")}을 몰면 실측을 하루에 끝내요. 사는 집이면 그날 하루만 비우면 돼요.</p>
+      {oneDay.left.length ? <p className={s.why}>그날 함께 못 오는 곳: {oneDay.left.join(" · ")}. 그날은 더 받을 수 없어요. 따로 골라 주세요.</p> : null}
       <div className={s.row}>
         <Button size="sm" busy={busy === "one-day"} onClick={() => act("one-day", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: oneDay.picks.map((x) => ({ visit_id: x.visit_id, day: oneDay.day!, half: x.half })) }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: oneDay.picks.find((x) => x.visit_id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>이대로 한 번에 보내기</Button>
         <button type="button" className={s.boardLink} onClick={() => toBoard(3)}>따로 고를래요</button>
@@ -646,13 +750,13 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           <button type="button" className={s.boardLink} onClick={() => toBoard(2)}>다른 업체 둘러보기</button>
           <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "term", name: isMok ? "천장 몰딩" : isFloor ? FLOOR_TERM : isTile ? "가견적" : "실크 벽지" })}>{isMok ? "몰딩 알아보기" : isFloor ? "마루 알아보기" : isTile ? "가견적 알아보기" : "벽지 자재 알아보기"}</button>
           <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "plan" })}>공사 순서 다시 보기</button>
-          {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>표준견적서 다시 보기</button> : null}
+          {std ? <button type="button" className={s.boardLink} onClick={() => setStdOpen(true)}>시장견적서 보기</button> : null}
         </div>
       </>
     ) });
   }
   if (quoted.length && !myDeal) {
-    cards.push({ key: "compare", alert: true, node: <><p><b>{TRADE_WORD[active]} 견적서가 {quoted.length}곳에서 왔어요.</b> {plan}에서 확인하면 실측 완료예요. 표준견적서와 비교해 보고 확정해요.</p>{go(4)}</> });
+    cards.push({ key: "compare", alert: true, node: <><p><b>{TRADE_WORD[active]} 견적서가 {quoted.length}곳에서 왔어요.</b> {plan}에서 확인하면 실측 완료예요. 시장견적서와 비교해 보고 확정해요.</p><div className={s.row}>{go(4)}<button type="button" className={s.boardLink} onClick={() => void ask("실측 견적서가 시장견적서와 왜 달라요?")}>시장견적서와 왜 다른지 묻기</button></div></> });
   }
   if (myDeal) {
     const deal = myDeal;
@@ -707,16 +811,18 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     who ? ((visits?.visits ?? []).find((v) => v.vendor_name === who && (!trade || v.trade === trade))?.id ?? null) : null;
   if (multi) {
     // 12/2 시안 08: 가입하면 줄별 내역이 다 보이고, 공사 순서를 막대로(일 칸 · 금액은 서버 공정표 · 개요 값 그대로)
-    allCards.push({ key: "all-home", keep: true, node: (
+    // 다시 들어오면 가입 인사 · 공사 순서 카드 대신 한 줄로 이어요(공사 순서는 단추로 다시 봐요)
+    allCards.push(back ? { key: "all-home", keep: true, node: (
       <>
-        <p>가입했어요. 시장견적서 줄별 내역이 이제 다 보여요. 공사 순서는 <b>{tradeKeys.map((t) => TRADE_WORD[t]).join(" → ")}</b>예요. 업체 고르기 · 실측 · 확정은 공정을 누르면 오른쪽에서 해요.</p>
+        <p>다시 오셨어요. {backSaid(tradeKeys.map((t) => [TRADE_WORD[t], stepOf(data, t)] as [string, number]))}</p>
+        <button type="button" className={s.boardLink} onClick={() => setWin({ kind: "plan" })}>공사 순서 다시 보기</button>
+      </>
+    ) } : { key: "all-home", keep: true, node: (
+      <>
+        <p>가입했어요. 시장견적서 줄별 내역이 이제 다 보여요. 공사 순서는 <b>{tradeKeys.map((t) => TRADE_WORD[t]).join(" → ")}</b>예요. 업체 고르기 · 실측 · 확정은 맨 아래 카드에서 해요.</p>
         <OrderCard plan={data.win.plan} trades={tradeKeys} std={(t) => ov.money.by_trade.find((m) => m.trade === t)?.standard ?? null} onStd={std ? () => setStdOpen(true) : undefined} />
       </>
     ) });
-    // 12/1 시안: 채팅을 시작하면 업체 고르기 전인 공정의 업체를 공사 순서대로 보여 줘요(목공 → 도배 → 마루)
-    tradeKeys.filter((t) => stepOf(data, t) <= 2).forEach((t, i) => {
-      allCards.push({ key: `all-pick-${t}`, keep: true, node: <><p>{i === 0 ? "먼저 " : ""}<b>{TRADE_WORD[t]}</b> 업체{i === 0 ? "예요" : "도 같이 볼까요"}. 가견적을 보고 3곳까지 담아 실측을 요청해요.</p>{chatVendors(t)}<button type="button" className={s.boardLink} onClick={() => toBoard(2, t)}>{TRADE_WORD[t]} 업체 더 보기</button></> });
-    });
     for (const c of flowCards(ov.flow, tradeKeys, tradeLabel)) {
       const go = c.go;
       allCards.push({ key: c.key, alert: c.alert, node: (
@@ -728,6 +834,17 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         </>
       ) });
     }
+    // 견적서가 온 공정: 비교로 가기 + 시장견적서와 왜 다른지 재재에게 묻기(멘토 12/1 #13-2, 설명은 재재 답)
+    const q4 = tradeKeys.filter((t) => stepOf(data, t) === 4);
+    if (q4.length) allCards.push({ key: "all-quotes", alert: true, node: (
+      <>
+        <p><b>{q4.map((t) => TRADE_WORD[t]).join(" · ")} 실측 견적서가 왔어요.</b> 확인하면 실측 완료예요. 시장견적서와 견줘 보고 확정해요.</p>
+        <div className={s.row}>
+          <button type="button" className={s.boardLink} onClick={() => toBoard(4, q4[0])}>견적서 비교하기</button>
+          <button type="button" className={s.boardLink} onClick={() => void ask("실측 견적서가 시장견적서와 왜 달라요?")}>시장견적서와 왜 다른지 묻기</button>
+        </div>
+      </>
+    ) });
     // 12/2 시안 18: 업체가 낸 공사 날짜를 한 축에 보고 겹치지 않으면 한 번에 수락(공정표 버전을 이어 받아 하나씩, 겹침 · 버전은 서버가 409)
     if (schedule && schedule.trades.some((x) => x.dates_state === "proposed" && x.proposal)) {
       const sc = schedule;
@@ -748,9 +865,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     }
     if (oneDayCard) allCards.push(oneDayCard);
     const top = ov.todo;
-    if (top?.text) {
+    // 다시 온 한 줄이 이미 지금 할 일을 말해요(같은 말을 두 번 하지 않게)
+    if (top?.text && !back) {
       const t = tradeKeys.includes(top.trade as Trade) ? (top.trade as Trade) : null;
-      allCards.push({ key: "all-todo", alert: true, node: <><p>지금 할 일: <b>{top.text}</b></p>{t ? <button type="button" className={s.boardLink} onClick={() => pickTrade(t)}>{TRADE_WORD[t]}에서 하기</button> : null}</> });
+      allCards.push({ key: "all-todo", alert: true, node: <><p>지금 할 일: <b>{top.text}</b></p>{t ? <button type="button" className={s.boardLink} onClick={() => toBoard(Math.min(stepOf(data, t), 7), t)}>아래 카드에서 하기</button> : null}</> });
     }
     const fin = cards.find((c) => c.key === "final");
     if (fin) allCards.push(fin);
@@ -764,12 +882,11 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     if (step === 0) return (
       <>
         <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "edit" })}>{p.locked ? "기본 정보 보기(요청 뒤라 잠겼어요)" : "기본 정보 고치기"}</Button>
-        <SiteInfoCard projectId={p.id} />
       </>
     );
     if (step === 1) return (
       <>
-        {std ? <Button size="sm" onClick={() => setStdOpen(true)}>{tradeStd != null ? `${TRADE_WORD[active]} 표준견적서 보기 · ${won(tradeStd)}` : `표준견적서 보기 · ${won(stdTotal ?? std.view.total)}`}</Button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>표준견적서 보기 · {stdTotal != null ? won(stdTotal) : "—"}</Link>}
+        {std ? <Button size="sm" onClick={() => setStdOpen(true)}>{tradeStd != null ? `${TRADE_WORD[active]} 시장견적서 보기 · ${won(tradeStd)}` : `시장견적서 보기 · ${won(stdTotal ?? std.view.total)}`}</Button> : <Link href={withTrade(`/projects/${pid}/standard`, multi ? active : null)}>시장견적서 보기 · {stdTotal != null ? won(stdTotal) : "—"}</Link>}
         <Button size="sm" variant="secondary" onClick={() => setWin({ kind: "plan" })}>예상 공정표 보기</Button>
       </>
     );
@@ -789,10 +906,10 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             <div className={s.search} role="search">
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="업체 이름 · 지역으로 찾기" aria-label={`${TRADE_WORD[trade]} 업체 찾기`} />
             </div>
-            {/* 표준견적서 합계에는 목공 · 마루도 들어 있어서, 가견적 % 기준(도배만 시장 단가 · 서버 값)을 따로 보여요 */}
-            {trade === "dobae" && (mokVendors || floorVendors || tileVendors) && vendors ? <p className={s.note}>가견적 %는 도배만 시장 단가 <b className="mj-num">{won(vendors.standard_total)}</b>와 견줘요. 표준견적서 합계에는 {[mokVendors ? "목공" : "", tileVendors ? "타일" : "", floorVendors ? "마루" : ""].filter(Boolean).join(" · ")}도 들어 있어요.</p> : null}
+            {/* 시장견적서 합계에는 목공 · 마루도 들어 있어서, 가견적 % 기준(도배만 시장 단가 · 서버 값)을 따로 보여요 */}
+            {trade === "dobae" && (mokVendors || floorVendors || tileVendors) && vendors ? <p className={s.note}>가견적 %는 도배만 시장 단가 <b className="mj-num">{won(vendors.standard_total)}</b>과 견줘요. 시장견적서 합계에는 {[mokVendors ? "목공" : "", tileVendors ? "타일" : "", floorVendors ? "마루" : ""].filter(Boolean).join(" · ")}도 들어 있어요.</p> : null}
             {/* 고른 일을 안 하는 업체는 '이 일은 안 해요'로 두고, 담은 업체는 상태가 바뀌어도 남겨 빼기를 할 수 있게 해요(#291 리뷰) */}
-            <VendorRows list={listOf(trade).filter((v) => v.state === "ok" || v.state === "paper_unsupported" || v.shortlisted)} query={query} hi={hi} trade={trade} pick={pickOf(trade)} pid={pid} busy={busy} act={act} onOpen={(vendorId) => openVendor(vendorId, trade)} />
+            <VendorRows list={listOf(trade).filter((v) => v.state === "ok" || v.state === "paper_unsupported" || v.shortlisted)} query={query} hi={hi} trade={trade} pick={pickOf(trade)} pid={pid} busy={busy} act={act} onOpen={(vendorId) => openVendor(vendorId, trade)} sort={sortBy[trade] ?? "estimate"} onSort={(k) => setSortBy((m) => ({ ...m, [trade]: k }))} />
           </>
         ) : <p className={s.note}>{TRADE_WORD[trade]} 업체를 확정했어요. 일정 칸을 봐 주세요.</p>}
         {trade === "dobae" && dSend.length && !deal ? (
@@ -805,26 +922,22 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     );
     if (step === 3) return (
       <>
+        {oneTable ? <AllVisitRequest pid={pid} groups={visitGroups} today={today} busy={busy} act={act} /> : null}
         {/* 아직 요청하지 않은 담은 업체(draft)에는 실측 요청 뒤에도 보낼 수 있어요 */}
-        {showDobae && !deal && draft?.vendors.length ? (
+        {!oneTable && showDobae && !deal && draft?.vendors.length ? (
           <>
             {vs.length && dSend.length ? <p className={s.note}>아직 요청하지 않은 도배 업체 {dSend.length}곳에도 보낼 수 있어요.</p> : null}
-            <BoardVisitRequest pid={pid} trade="dobae" draft={draft} stuck={pick.stuck} today={today} busy={busy} act={act} onPicks={(b) => setReqSel((x) => ({ ...x, dobae: b }))} />
+            <BoardVisitRequest pid={pid} trade="dobae" draft={draft} stuck={pick.stuck} today={today} busy={busy} act={act} />
           </>
         ) : null}
         {showDobae && !vs.length && !deal && !draft?.vendors.length ? <p className={s.note}>먼저 업체 칸에서 도배 업체를 담아 주세요. <button type="button" className={s.boardLink} onClick={() => { setTrade("dobae"); setTab(2); }}>업체 칸으로</button></p> : null}
-        {showMok && otherVendors && otherDraft?.vendors.length ? (
+        {!oneTable && showMok && otherVendors && otherDraft?.vendors.length ? (
           <>
             {mvs.length && oSend.length ? <p className={s.note}>아직 요청하지 않은 {TRADE_WORD[oTrade]} 업체 {oSend.length}곳에도 보낼 수 있어요.</p> : null}
-            <BoardVisitRequest pid={pid} trade={oTrade} draft={otherDraft} stuck={mokPick.stuck} today={today} busy={busy} act={act} onPicks={(b) => setReqSel((x) => ({ ...x, [oTrade]: b }))} />
+            <BoardVisitRequest pid={pid} trade={oTrade} draft={otherDraft} stuck={mokPick.stuck} today={today} busy={busy} act={act} />
           </>
         ) : null}
         {showMok && otherVendors && !mvs.length && !otherDraft?.vendors.length ? <p className={s.note}>{TRADE_WORD[oTrade]} 업체를 담으면 여기서 {TRADE_WORD[oTrade]} 실측 날짜도 골라요. <button type="button" className={s.boardLink} onClick={() => { setTrade(oTrade); setTab(2); }}>{TRADE_WORD[oTrade]} 업체 칸으로</button></p> : null}
-        {reqItems.length > 1 ? (
-          <Button size="lg" block busy={busy === "visit-req-all"} onClick={() => act("visit-req-all", () => send<Schemas["VisitBatchOut"]>("POST", `/projects/${pid}/visits/batch`, { items: reqItems }), (out) => batchSaid((out as Schemas["VisitBatchOut"]).rows.map((r) => ({ name: TRADE_WORD[r.trade as Trade] ?? r.trade, n: r.created.length, error: r.error?.message })), "실측 요청"))}>
-            {reqItems.map((x) => TRADE_WORD[x.trade]).join(" · ")} {reqItems.reduce((n, x) => n + x.picks.length, 0)}곳에 한 번에 실측 요청 보내기
-          </Button>
-        ) : null}
         {/* 업체 × 날짜 표(12/2 1A): 날짜를 낸 업체가 둘 넘으면 한 표로 고르고, 다른 날 제안은 카드로 */}
         {offered.length > 1 ? <PickTable pid={pid} rows={offered.map((v) => ({ id: v.id, name: v.vendor_name }))} value={daySel} onSel={(id, x) => setDaySel((d) => ({ ...d, [id]: x }))} /> : null}
         {toPick.filter((v) => offered.length < 2 || v.status !== "offered").map((v) => (
@@ -834,8 +947,8 @@ export function ProjectFlow({ data }: { data: FlowData }) {
           </div>
         ))}
         {dayItems.length > 1 || (offered.length > 1 && dayItems.length) ? (<>
-          {sameHalf(dayItems) ? <p className={s.note} role="status">같은 반나절을 두 곳에 골랐어요. 한 집에는 반나절마다 한 업체만 와요.</p> : null}
-          <Button size="lg" block disabled={sameHalf(dayItems)} busy={busy === "pick-all"} onClick={() => act("pick-all", () => send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: dayItems }), (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: toPick.find((v) => v.id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>
+          {sameHalf(dayItems) ? <p className={s.note} role="status">같은 날을 고른 곳이 많아요. 그날은 더 받을 수 없어요. 다른 날을 골라 주세요.</p> : null}
+          <Button size="lg" block disabled={sameHalf(dayItems)} busy={busy === "pick-all"} onClick={() => act("pick-all", async () => { const out = await send<Schemas["PickBatchOut"]>("POST", `/projects/${pid}/visits/pick-batch`, { items: dayItems }); await sendTimes(pid, out.rows.filter((r) => r.result).map((r) => ({ visit_id: r.visit_id, day: daySel[r.visit_id]?.day ?? "", time: daySel[r.visit_id]?.time }))); return out; }, (out) => batchSaid((out as Schemas["PickBatchOut"]).rows.map((r) => ({ name: toPick.find((v) => v.id === r.visit_id)?.vendor_name ?? "업체", n: r.result ? 1 : 0, error: r.error?.message })), "실측 날짜"))}>
             고른 {dayItems.length}곳 실측 날짜 한 번에 보내기
           </Button>
         </>) : null}
@@ -904,7 +1017,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
               <div key={r.visit_id} data-hi={on ? "1" : undefined} className={on ? `${s.card} ${s.vrowHi}` : s.card}>
                 <h4>{r.vendor_name}{said ? <span className={s.hiTag}>재재가 말한 업체</span> : null}{r.expired ? <> <Badge tone="bad">유효기간 지남</Badge></> : null}</h4>
                 <b className="mj-num">{q.total != null ? won(q.total) : "—"}</b>
-                <span className={s.note}>실측 견적서 · 확정 전 금액{r.vs_direction !== "same" && vsPct(r.vs_standard, r.vs_direction) ? ` · 표준견적서보다 ${vsPct(r.vs_standard, r.vs_direction)}` : ""}</span>
+                <span className={s.note}>실측 견적서 · 확정 전 금액{r.vs_direction !== "same" && vsPct(r.vs_standard, r.vs_direction) ? ` · 시장견적서보다 ${vsPct(r.vs_standard, r.vs_direction)}` : ""}</span>
                 {r.estimate_total != null ? <span className={s.note}>가견적(실측 전) {won(r.estimate_total)}</span> : null}
                 {q.entered_amount != null && q.entered_amount !== q.total ? <span className={s.note}>업체가 적은 금액 {won(q.entered_amount)} · {vatText(q.vat_mode)}</span> : null}
                 <span className={s.note}>{r.expired ? `${q.valid_until ? `${dateShort(q.valid_until)}까지 유효 · ` : ""}지났어요 · 확정할 수 없어요` : termText(q)}</span>
@@ -935,7 +1048,7 @@ export function ProjectFlow({ data }: { data: FlowData }) {
             <p className={s.why}>확정은 직접 눌러요. 확정하면 다른 업체 견적서는 닫혀요.</p>
           </>
         ) : null}
-        {!quoted.length && !deal ? <p className={s.note}>실측 뒤 업체가 견적서를 보내면 여기서 표준견적서와 견줘 확정해요.</p> : null}
+        {!quoted.length && !deal ? <p className={s.note}>실측 뒤 업체가 견적서를 보내면 여기서 시장견적서와 견줘 확정해요.</p> : null}
         {/* 확정 전 다시 고르기(UC-QUO-03): 이 공정 실측 요청을 모두 닫고 업체 칸에서 다시 골라요 */}
         {both.length && !deal ? <Reselect projectId={p.id} trade={active} title="업체를 다시 고를까요?" body="지금 요청한 실측과 받은 견적서가 모두 닫혀요. 업체 칸에서 다시 골라요." /> : null}
       </>
@@ -1011,54 +1124,193 @@ export function ProjectFlow({ data }: { data: FlowData }) {
     );
   }
 
-  // 재재가 챙긴 일은 고른 공정 탭 상태로(목공 · 마루 · 타일 탭은 그 공정 실측 · 확정, #234 리뷰)
-  const auto = autoDone({ asked: both.length > 0, quoted: quoted.length > 0, deal: !!myDeal, maxTab: 7 });
+  // ── 오른쪽 내 공사 보드(12/3): 보기 · 체크만. 값은 서버 값 그대로 ──
+  const facts = [p.emd ?? p.sgg, sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), ...(ov.pyeong ? [`${ov.pyeong}평`] : []), p.occupied ? "살면서 공사" : "빈 집",
+    tradeKeys.map((t) => TRADE_WORD[t]).join(" · "), ...(p.startDate ? [`공사 시작 희망 ${dateShort(p.startDate)}`] : [])];
+  // 실측 · 공사 날짜 단계에서 고객이 할 일이 없으면(업체 차례) 그 글(12/4: 기다리는 단계가 할 일처럼 보이던 것)
+  const openVisits = (t: Trade) => (visits?.visits ?? []).filter((v) => v.trade === t && !CLOSED.includes(v.status));
+  const waitOf = (t: Trade): string | null => {
+    const n = stepOf(data, t);
+    if (n === 3) {
+      const vs = openVisits(t);
+      if (!vs.length || vs.some((v) => v.status === "offered" || v.status === "proposed")) return null;
+      return vs.some((v) => v.status === "booked") ? "실측 날을 기다려요" : vs.some((v) => v.status === "visited") ? "업체가 실측 견적서를 쓰는 중이에요" : "업체가 날짜를 확인하는 중이에요";
+    }
+    if (n === 5) {
+      const dl = schedule?.trades.find((d) => d.deal.trade === t);
+      return dl && dl.dates_state !== "proposed" ? "업체가 공사 날짜를 정하는 중이에요" : null;
+    }
+    return null;
+  };
+  /** 패널 공정 줄 오른쪽 상태(12/4: '실측'만 쓰던 것을 업체 답 상태로) */
+  const rowState = (t: Trade, n: number): string => {
+    if (n === 3) {
+      const vs = openVisits(t);
+      const top = vs.find((v) => v.status === "offered" || v.status === "proposed") ?? vs[0];
+      return top ? VISIT_SHORT[top.status] ?? BOARD_STATE[n] : BOARD_STATE[n];
+    }
+    if (n === 5) return schedule?.trades.find((d) => d.deal.trade === t)?.dates_state === "proposed" ? "날짜 왔어요" : "날짜 기다림";
+    return BOARD_STATE[n];
+  };
+  const boardVendors = tradeKeys.map((t) => {
+    const x = ov.trades.find((y) => y.trade === t);
+    const n = stepOf(data, t);
+    // 담은 업체 이름으로 써요(12/3: '1곳 고름'보다 '한값목공 담음'이 읽기 쉬워요)
+    const pk = listOf(t).filter((v) => v.shortlisted).map((v) => v.name);
+    const name = x?.vendor_name ?? (pk.length ? `${pk[0]}${pk.length > 1 ? ` 외 ${pk.length - 1}곳` : ""} 담음` : "아직 안 담음");
+    return { trade: t, label: TRADE_WORD[t], name, picked: pk.length, state: x?.overdue ? "기한 지남" : n >= 8 ? "완료" : rowState(t, n) };
+  });
+  const per = ov.period;
+  // 맨 아래 카드 앞 재재 한마디: 지금 단계면 할 일, 지난 단계면 끝난 것, 앞 단계면 아직(글은 화면 문구, 숫자 없음)
+  const liveWait = tab === now ? waitOf(active) : null;
+  const liveSay = liveWait ? `${eunNeun(TRADE_WORD[active])} 지금 업체 차례예요. ${liveWait}. 아래 카드에서 진행을 볼 수 있어요.`
+    : tab === now && NOW_TASK[tab]
+    ? `${eunNeun(TRADE_WORD[active])} 지금 '${NOW_TASK[tab][0]}' 차례예요. ${NOW_TASK[tab][1]}. 아래 카드에서 해요.`
+    : tab < now ? `${TRADE_WORD[active]} '${PLAN_STEPS[tab]}' 단계는 끝났어요. 한 내용을 아래 카드에서 볼 수 있어요.`
+    : `${TRADE_WORD[active]} '${PLAN_STEPS[tab]}' 단계는 아직이에요. 앞 단계를 먼저 끝내면 열려요.`;
+  // 담기 · 실측 요청 뒤 재재 한마디(12/4 피드백 3 · 4). 서버 값이 새로 온 뒤에만 보여요(담은 수 · 단계가 맞게)
+  const pickedNames = (t: Trade) => listOf(t).filter((v) => v.shortlisted).map((v) => v.name);
+  const readyT = tradeKeys.filter((t) => stepOf(data, t) === 2 && pickedNames(t).length > 0);
+  const emptyT = tradeKeys.filter((t) => stepOf(data, t) === 2 && pickedNames(t).length === 0);
+  const sentT = tradeKeys.filter((t) => stepOf(data, t) === 3);
+  // 업체를 담았고 아직 요청 전이면 '실측 날짜 잡기', 실측 요청 뒤 업체 차례만 남았으면 이어지는 순서 + 공정별 상태
+  const nudge: "pick" | "visit" | null = readyT.length ? "pick" : sentT.length && sentT.every((t) => waitOf(t)) ? "visit" : null;
+  const nudgeBody = refreshing || nudgeOff ? null : nudge === "pick" ? (
+    <>
+      <p><b>{readyT.map((t) => `${TRADE_WORD[t]} ${pickedNames(t).join(" · ")}`).join(", ")}</b> 담았어요.{" "}
+        {emptyT.length ? `${emptyT.map((t) => TRADE_WORD[t]).join(" · ")} 업체도 담으면 실측 날짜를 한 표에서 같이 잡아요. 담은 곳만 먼저 잡아도 돼요.` : "이제 업체 실측 날짜를 잡아봐요!"}</p>
+      <div className={s.nudgeBtns}>
+        <Button size="sm" onClick={() => toBoard(3, readyT[0])}>실측 날짜 잡기 →</Button>
+        {emptyT.map((t) => <Button key={t} size="sm" variant="secondary" onClick={() => toBoard(2, t)}>{TRADE_WORD[t]} 업체 담기</Button>)}
+      </div>
+    </>
+  ) : nudge === "visit" ? (
+    <>
+      <p>실측 요청을 보냈어요. 이제 업체가 답할 차례예요.</p>
+      {/* 공정마다 지금 상태를 한곳에(12/4: 공정 탭을 하나씩 눌러 봐야 하던 것) */}
+      <ul className={s.nudgeStat} aria-label="공정별 실측 상태">
+        {sentT.map((t) => <li key={t}><b>{TRADE_WORD[t]}</b><span>{openVisits(t).map((v) => v.vendor_name).join(" · ")}</span><em>{rowState(t, 3)}</em></li>)}
+      </ul>
+      <p>이렇게 이어져요.</p>
+      <ol className={s.nudgeSteps}>
+        <li>업체가 고른 날을 수락하면 실측 날짜가 잡혀요. 알림으로 알려 드려요.</li>
+        <li>실측 날 업체가 와서 재고, 실측 견적서를 보내요.</li>
+        <li>견적서를 견줘 공정마다 업체 하나를 확정해요.</li>
+        <li>확정한 업체들의 공사 날짜를 한 표에서 맞춰요.</li>
+      </ol>
+      <div className={s.nudgeBtns}>
+        <Button size="sm" variant="secondary" onClick={() => toBoard(3, sentT[0])}>보낸 요청 보기 →</Button>
+        {emptyT.map((t) => <Button key={t} size="sm" variant="secondary" onClick={() => toBoard(2, t)}>{TRADE_WORD[t]} 업체 담기</Button>)}
+      </div>
+    </>
+  ) : null;
+  // 안내가 새로 보이면(처리 뒤) 보이게 옮겨요(위 카드에서 눌러도 안내를 놓치지 않게)
+  const nudgeKey = nudgeBody ? `${nudge}:${readyT.join(",")}:${sentT.join(",")}` : "";
+  useEffect(() => {
+    if (nudgeKey) requestAnimationFrame(() => nudgeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }, [nudgeKey]);
+  const nudgeView = nudgeBody ? (
+    <div ref={nudgeRef} className={s.bot}>
+      <div className={s.face}><Jaejae mouth="smile" /></div>
+      <div className={s.bubble} role="status">{nudgeBody}</div>
+    </div>
+  ) : null;
+  // 질문 하나 + 재재 답(예전 대화는 PastAnswer)
+  const askView = (a: Ask, i: number) => (
+    <div key={`a${i}`} className={s.msgs} style={{ padding: 0, justifyContent: "flex-start" }}>
+      {a.at ? <p className={s.timeLine}>{a.at}</p> : null}
+      <p className={s.me} ref={i === asks.length - 1 ? lastQ : undefined}>{a.q}</p>
+      <div className={s.bot}><div className={s.face}><Jaejae mouth={a.out || a.said ? "smile" : "flat"} /></div><div className={s.bubble}>
+        {a.past != null ? <PastAnswer text={a.past} /> : a.said ? <p>✓ {a.said}</p> : a.out ? <><AiAnswer answer={a.out.answer} projectId={p.id} onPick={(q, b) => void ask(q, b ?? null)} />{a.to != null ? go(a.to) : null}</> : a.err ? <p className="mj-error">{a.err}</p> : <p className={s.typing} role="status"><span className={s.dots} aria-hidden="true"><i /><i /><i /></span><span className="mj-sr">재재가 답을 쓰고 있어요</span></p>}</div></div>
+    </div>
+  );
+  // ── 대화 맨 아래 카드(12/1 B안 시안): 지금 단계의 고르기 · 요청 · 확정. 공정 · 단계는 카드 안에서 바꿔요 ──
+  const live = (
+    <div id="jj-live" className={s.live} role="group" aria-label={`${TRADE_WORD[active]} ${PLAN_STEPS[tab]}`}>
+      {multi ? (
+        <div className={s.liveTrades} role="tablist" aria-label="공정">
+          {/* 단계 숫자는 아래 칩 한 곳에만(탭은 이름만) */}
+          {tradeKeys.map((t) => <button key={t} type="button" role="tab" aria-selected={t === active} className={t === active ? `${s.liveTab} ${s.liveTabOn}` : s.liveTab} onClick={() => pickTrade(t)}>{TRADE_WORD[t]}</button>)}
+        </div>
+      ) : null}
+      {/* 시안 채팅 카드 머리: 검은 칩(공정 단계 n/8) · 제목 · 단계 점 */}
+      <div className={s.liveStep}>
+        <span className={s.liveChip}>{TRADE_WORD[active]} {tab + 1}/8</span><h4>{PLAN_STEPS[tab]}</h4>{tab === now ? <Badge tone="now">지금</Badge> : null}
+        <span className={s.liveDots} aria-hidden="true">{PLAN_STEPS.map((x, i) => <i key={x} className={i === tab ? s.dOn : i < now ? s.dOk : undefined} />)}</span>
+      </div>
+      {board(tab)}
+      {/* 시안 채팅 카드 아래: 왼쪽 단계 글 · 오른쪽 ← 이전 · 다음 → */}
+      <div className={s.liveFoot}>
+        <span className="mj-num">{tab + 1}/8 단계{tab === now ? " · 지금" : tab < now ? " · 끝남" : " · 아직"}</span>
+        <button type="button" className={s.nb} disabled={tab === 0} onClick={() => setTab(tab - 1)}>← 이전</button>
+        <button type="button" className={s.nb} disabled={tab === 7} onClick={() => setTab(tab + 1)}>다음 →</button>
+      </div>
+    </div>
+  );
   return (
     <div className={s.page}>
-      <button type="button" className={s.planBar} aria-expanded={open} aria-controls="jj-board" onClick={() => setOpen((v) => !v)}><b>{allOn ? "공정별 진행" : `${Math.min(now + 1, 8)}/8 · 내 ${TRADE_WORD[active]} 플랜`}</b><span>{open ? "접기" : "보기"}</span></button>
+      <button type="button" className={s.planBar} aria-expanded={open} aria-controls="jj-board" onClick={() => setOpen((v) => !v)}><b>내 공사 보드</b><span>{open ? "접기" : "보기"}</span></button>
       <div className={s.body}>
         <section className={s.chat} aria-label={allOn ? "재재와 대화 · 전체" : multi ? `재재와 대화 · ${TRADE_WORD[active]}` : "재재와 대화"}>
           <AiActionContext.Provider value={onAiAction}>
           <div ref={logRef} className={`${s.msgs} ${s.log}`} role="log" aria-live="polite">
-            {openedAt ? <p className={s.timeLine}>{openedAt}</p> : null}
+            {timeLine ? <p className={s.timeLine}>{timeLine}</p> : null}
             {shown.map((c, i) => {
               // 지난 카드는 한 줄로 접어요(12/2 10B): 알림이 아니고 마지막 두 장보다 앞이면. 누르면 펼쳐요
               const fold = !c.alert && !c.keep && i < shown.length - 2 && !openPast.includes(c.key);
               return (
                 <div key={c.key} className={`${s.bot} ${c.alert ? s.alert : ""} ${fold ? s.past : ""}`}>
-                  <div className={s.face}><Jaejae mouth={c.alert ? "open" : "smile"} /></div>
-                  <div className={s.bubble}>{c.node}{fold ? <button type="button" className={s.pastOpen} onClick={() => setOpenPast((x) => [...x, c.key])}>펼치기</button> : null}</div>
+                  <div className={s.face}>{i === 0 ? <Jaejae mouth={c.alert ? "open" : "smile"} /> : null}</div>
+                  <div className={s.bubble}>{c.alert ? <span className={s.mark}>● 정할 것</span> : null}{c.node}{fold ? <button type="button" className={s.pastOpen} onClick={() => setOpenPast((x) => [...x, c.key])}>펼치기</button> : null}</div>
                 </div>
               );
             })}
+            {/* 12/3: 예전 대화는 카드 위, 이번에 물은 말 · 처리 줄은 카드 아래(보통 채팅처럼 새 말이 맨 아래에 와요) */}
+            {asks.map((a, i) => (a.past != null ? askView(a, i) : null))}
+            {!restored && !restoreFail ? <p className={s.done} role="status">이전 대화를 불러오는 중이에요</p> : null}
+            {restored ? (
+              // 12/1 시안 채팅처럼: 지난 단계는 한 줄로 접고, 재재 한마디 + 지금 단계 카드
+              <>
+                {Math.min(now, 8) > 0 ? (
+                  <p className={s.done}>✓ {TRADE_WORD[active]} 지난 단계 {PLAN_STEPS.slice(0, Math.min(now, 8)).map((x, i) => <button key={x} type="button" className={s.pastOpen} onClick={() => setTab(i)}>{i + 1}. {x}</button>)}</p>
+                ) : null}
+                <div className={s.bot}>
+                  <div className={s.face}><Jaejae mouth="smile" /></div>
+                  <div className={`${s.bubble} ${s.liveBubble}`}><p>{liveSay}</p>{live}</div>
+                </div>
+              </>
+            ) : null}
             {done.map((t, i) => <p key={`d${i}`} className={s.done} role="status">✓ {t}</p>)}
             {err ? <p className="mj-error" role="alert">{err}</p> : null}
-            {asks.map((a, i) => (
-              <div key={`a${i}`} className={s.msgs} style={{ padding: 0, minHeight: i === asks.length - 1 && a.past == null && turnRoom ? turnRoom : undefined, justifyContent: "flex-start" }}>
-                {a.at ? <p className={s.timeLine}>{a.at}</p> : null}
-                <p className={s.me} ref={i === asks.length - 1 ? lastQ : undefined}>{a.q}</p>
-                <div className={s.bot}><div className={s.face}><Jaejae mouth={a.out ? "smile" : "flat"} /></div><div className={s.bubble}>
-                  {a.past != null ? <PastAnswer text={a.past} /> : a.out ? <><AiAnswer answer={a.out.answer} projectId={p.id} onPick={(q, b) => void ask(q, b ?? null)} />{a.to != null ? go(a.to) : null}</> : a.err ? <p className="mj-error">{a.err}</p> : <p className={s.typing}>줄자로 재는 중…</p>}</div></div>
-              </div>
-            ))}
-            {!restored && !restoreFail ? <p className={s.done} role="status">이전 대화를 불러오는 중이에요</p> : null}
+            {asks.map((a, i) => (a.past == null ? askView(a, i) : null))}
+            {/* 담기 · 실측 요청 뒤 안내는 가장 새 말이라 맨 아래에(새로 물으면 사라져요) */}
+            {nudgeView}
             {/* 새 말이 오면 여기까지 내려요(대화 칸 안에서만 스크롤) */}
             <div ref={end} />
           </div>
           </AiActionContext.Provider>
           <div className={s.dock}>
             {restoreFail ? <p className="mj-error" role="alert">이전 대화를 불러오지 못했어요. <Button size="sm" variant="secondary" onClick={() => { setRestoreFail(false); setRestoreTry((n) => n + 1); }}>다시 불러오기</Button></p> : null}
+            {restored && !asks.some((a) => a.past == null) ? (
+              <div className={s.sugg} role="group" aria-label="이렇게 물어볼 수 있어요">
+                {suggest.map((q) => <button key={q} type="button" className={s.chip} onClick={() => void ask(q)}>{q}</button>)}
+              </div>
+            ) : null}
             <form className={s.input} onSubmit={(e) => { e.preventDefault(); void ask(text, null, true); }}>
               <label className="mj-sr" htmlFor="pflow-in">재재에게 물을 말</label>
               <textarea id="pflow-in" rows={1} maxLength={1000} value={text} placeholder="궁금한 걸 물어보세요" onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(text, null, true); } }} />
-              <Button type="submit" disabled={!text.trim() || asking || !restored}>{asking ? "답 기다리는 중" : "보내기"}</Button>
+              {asking ? <span className={s.waitBtn} role="status" aria-label="답 기다리는 중"><i aria-hidden="true" /></span>
+                : <button type="submit" className={s.sendBtn} disabled={!text.trim() || !restored} aria-label="보내기"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
             </form>
           </div>
         </section>
-        {vSide && sideCard ? <VendorSide pid={pid} trade={vSide.trade} card={sideCard} back={allOn ? "전체 진행으로" : "플랜으로"} onBack={() => setVSide(null)} onFull={() => { setVOpen(vSide); setVSide(null); }} />
-          : allOn ? <FlowSide ov={ov} trades={tradeKeys} open={open} stepOf={(t) => stepOf(data, t)} onTab={pickTrade} /> : <Plan title={`내 ${TRADE_WORD[active]} 플랜`} todo={isMok ? MOK_TODO : isFloor ? FLOOR_TODO : isTile ? TILE_TODO : undefined} now={now} scope={isOther ? `${p.id}_${active}` : p.id} open={open} auto={auto} tab={tab} onTab={setTab} render={board}
-          extra={<div className={s.row}>{multi ? <button type="button" className={s.textBtn} onClick={() => pickTrade("all")}>← 전체 진행</button> : null}<button type="button" className={s.textBtn} onClick={() => setWin({ kind: "log" })}>결정 기록</button><button type="button" className={s.textBtn} onClick={() => setWin({ kind: "docs" })}>서류</button></div>} />}
+        {vSide && sideCard ? <VendorSide pid={pid} trade={vSide.trade} card={sideCard} back="진행으로" onBack={() => setVSide(null)} onFull={() => { setVOpen({ vendorId: vSide.vendorId, trade: vSide.trade }); setVSide(null); }} />
+          : <ProjectBoard open={open} facts={facts} onHome={() => setWin({ kind: "edit" })} std={stdTotal} onStd={() => (std ? setStdOpen(true) : router.push(withTrade(`/projects/${pid}/standard`, multi ? active : null)))}
+              vendors={boardVendors} onVendors={() => toBoard(2)} trades={tradeKeys.map((t) => { const x = ov.trades.find((y) => y.trade === t); return { trade: t, label: TRADE_WORD[t], now: stepOf(data, t), start: x?.start_date ?? null, end: x?.end_date ?? null, wait: waitOf(t) }; })} active={active} onTrade={(t) => pickTrade(t as Trade)}
+              onStep={(i, t) => toBoard(i, tradeKeys.find((k) => k === t))}
+              period={per ? { start: per.start, end: per.end, days: per.work_days, final: per.kind === "final" } : null}
+              onPlan={() => setWin({ kind: "plan" })} onDocs={() => setWin({ kind: "docs" })} onLog={() => setWin({ kind: "log" })} />}
       </div>
       {cancel ? (
         <CancelSheet open onClose={() => setCancel(null)} projectId={p.id} visitId={cancel.id} vendorName={cancel.name} request={cancel.request}
@@ -1068,69 +1320,12 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         pick={pickOf(vOpen?.trade ?? "dobae")} />
       {std ? <StandardDialog open={stdOpen} onClose={() => setStdOpen(false)} onPick={() => { setStdOpen(false); toBoard(2); }} data={std} pid={pid} locked={p.locked} basis={vendors?.standard_total ?? null} trade={multi ? active : undefined}
         onEdit={() => { setStdOpen(false); setWin({ kind: "edit" }); }} onPlan={() => { setStdOpen(false); setWin({ kind: "plan" }); }} /> : null}
-      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onVendor={(vendorId) => { setWin(null); setVOpen({ vendorId, trade: active }); }}
+      <Windows win={win} onClose={() => setWin(null)} onOpen={setWin} onStd={std ? () => { setWin(null); setStdOpen(true); } : undefined} onVendor={(vendorId) => { setWin(null); setVOpen({ vendorId, trade: active }); }}
         onBoard={(to) => { const q = to === "quotes" ? quotesTarget(tradeKeys, active) : { trade: active, step: 2 }; setWin(null); toBoard(q.step, q.trade); }} data={{ ...data.win, pid, projectId: p.id, today, locked: p.locked, schedule, scheduleFailed: !!data.scheduleFailed, startDate: p.startDate,
-        mock: !!data.mock, projectName: p.name, sizeText: sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), trades: tradeKeys, trade: active,
+        mock: !!data.mock, projectName: p.shortName, sizeText: sizeLabel({ m2: p.areaM2, basis: p.areaBasis }), trades: tradeKeys, trade: active,
         warrantyMonths: cmp?.vendors.find((r) => r.visit_id === myDeal?.deal.visit_id)?.latest?.warranty_months ?? null }}
         onDone={(said) => { setWin(null); setDone((x) => [...x, said]); startRefresh(() => router.refresh()); }} />
     </div>
-  );
-}
-
-/** 전체 탭 오른쪽: 공정마다 지금 단계 · 할 일 · 공사 날짜와 그 탭으로 가는 단추. 금액 · 날짜는 서버 값 그대로 */
-function FlowSide({ ov, trades, open, stepOf, onTab }: { ov: ApiOverview; trades: Trade[]; open: boolean; stepOf: (t: Trade) => number; onTab: (t: Trade) => void }) {
-  // 표준견적서는 서버 개요 금액의 공정별 값 · 합계 그대로(공정 탭 · 비교 · 서류와 같은 한 출처)
-  const std = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t)?.standard ?? null;
-  // 확정 견적은 확정한 공정만(서버 overview.money의 확정 금액). 합계는 모든 공정을 확정했을 때 서버 합계 그대로
-  const final = (t: Trade) => ov.money.by_trade.find((m) => m.trade === t && m.source === "deal")?.total ?? null;
-  return (
-    <aside id="jj-board" className={open ? `${s.plan} ${s.planOpen}` : s.plan} aria-label="공정별 진행">
-      <h2 className={s.planT}>공정별 진행</h2>
-      <div className={s.panel}>
-        {trades.map((t, i) => {
-          const x = ov.trades.find((y) => y.trade === t);
-          const n = stepOf(t);
-          return (
-            // 12/1 시안: 공정 카드 크기는 같게, 카드 전체가 눌려요(진행은 막대 + 단계 이름). '탭으로' 단추는 없앴어요
-            <button key={t} type="button" className={`${s.card} ${s.lane}`} onClick={() => onTab(t)} aria-label={`${TRADE_WORD[t]} 열기 · ${n >= 8 ? "완료" : PLAN_STEPS[n]}`}>
-              <span className={s.laneTop}><b>{i + 1}. {TRADE_WORD[t]}</b><Badge tone={n >= 8 ? "ok" : "mute"}>{Math.min(n + 1, 8)}/8</Badge></span>
-              <span className={s.laneBar} aria-hidden="true"><i style={{ width: `${Math.round((Math.min(n + 1, 8) / 8) * 100)}%` }} /></span>
-              <span className={s.laneNow}>{n >= 8 ? "완료" : PLAN_STEPS[n]}{x?.todo?.text ? ` · ${x.todo.text}` : ""}</span>
-              <span className={s.note}>{x?.start_date && x.end_date ? `공사 ${dateShort(x.start_date)} ~ ${dateShort(x.end_date)}` : "공사 날짜 전"}</span>
-              <span className={s.laneGo} aria-hidden="true">열기 ›</span>
-            </button>
-          );
-        })}
-        <div className={s.card}>
-          <h4>공종별 금액</h4>
-          <table className={s.money}>
-            <caption className="mj-sr">공종별 표준견적서와 확정 견적 금액(부가세 포함)</caption>
-            <thead><tr><th scope="col">공종</th><th scope="col">표준견적서</th><th scope="col">확정 견적</th></tr></thead>
-            <tbody>
-              {trades.map((t) => {
-                const f = final(t);
-                const sv = std(t);
-                return (
-                  <tr key={t}>
-                    <th scope="row">{TRADE_WORD[t]}</th>
-                    <td className="mj-num">{sv != null ? won(sv) : "—"}</td>
-                    <td className={f != null ? "mj-num" : s.moneyWait}>{f != null ? won(f) : "확정 전"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row">합계</th>
-                <td className="mj-num">{ov.money.standard_total != null ? won(ov.money.standard_total) : "—"}</td>
-                <td className={ov.money.all_confirmed ? "mj-num" : s.moneyWait}>{ov.money.all_confirmed ? won(ov.money.total) : "—"}</td>
-              </tr>
-            </tfoot>
-          </table>
-          <p className={s.note}>부가세 포함이에요. 표준견적서는 믿집이 계산한 참고 금액이고, 확정 견적은 확정한 업체 견적서예요. 공사 뒤 업체 최종견적서는 공정을 열면 보여요.{ov.money.all_confirmed ? "" : " 확정 합계는 모든 공종을 확정하면 보여요."}</p>
-        </div>
-      </div>
-    </aside>
   );
 }
 
@@ -1140,10 +1335,15 @@ const VISIT_WORD: Record<string, string> = { requested: "날짜 묻는 중", pic
 type Card = ProjectVendors["local"][number];
 /** 보드 업체 줄(#197): 찾기 낱말로 거르고, AI 답에 나온 업체는 위로 올려 강조해요. 공정마다 3곳까지 담아요 */
 /** 담기 · 빼기(업체 칸 · 대화 업체 카드가 같이 써요). 확정 · 실측 요청 · 남은 칸 규칙은 pickRule 그대로 */
-function PickButton({ v, trade, pick, pid, busy, act, hint }: { v: Card; trade: Trade; pick: PickState; pid: string; busy: string | null; act: Act; hint?: boolean }) {
+function PickButton({ v, trade, pick, pid, busy, act, hint, round }: { v: Card; trade: Trade; pick: PickState; pid: string; busy: string | null; act: Act; hint?: boolean; round?: boolean }) {
   if (pick.live.has(v.vendor_id)) return <span className={s.note}>실측 요청한 업체</span>;
   const rule = pickRule(v, pick);
   const can = v.state === "ok" ? rule : { add: false, remove: rule.remove };
+  const go = () => (can.add || can.remove) && act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 담았어요"}`);
+  if (round) return (
+    <button type="button" className={[s.selb, v.shortlisted ? s.selbOn : "", hint && can.add ? s.pickHint : ""].join(" ")} aria-pressed={!!v.shortlisted} aria-label={`${v.name} ${v.shortlisted ? "빼기" : "담기"}`}
+      disabled={busy === v.vendor_id || !(can.add || can.remove)} onClick={(e) => { e.stopPropagation(); void go(); }}>{v.shortlisted ? "✓" : "+"}</button>
+  );
   return (
     <Button size="sm" variant={v.shortlisted ? "secondary" : "weak"} className={hint && can.add ? s.pickHint : undefined} busy={busy === v.vendor_id} disabled={!(can.add || can.remove)}
       onClick={() => (can.add || can.remove) && act(v.vendor_id, () => v.shortlisted ? call("DELETE", `/projects/${pid}/shortlist/${enc(v.vendor_id)}?trade=${trade}`) : call("POST", `/projects/${pid}/shortlist`, { trade, vendor_id: v.vendor_id }), `${TRADE_WORD[trade]} ${v.name}${v.shortlisted ? " 뺐어요" : " 담았어요"}`)}>
@@ -1152,10 +1352,20 @@ function PickButton({ v, trade, pick, pid, busy, act, hint }: { v: Card; trade: 
   );
 }
 
-function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { list: Card[]; query: string; hi: string[]; trade: Trade; pick: PickState; pid: string; busy: string | null; act: Act; onOpen: (vendorId: string) => void }) {
+/** 업체 체크: 맞은 수와 빠진 것만(✓ 줄을 늘어놓지 않아요) */
+function CheckLine({ ck }: { ck: { items: { key: string; label: string; ok: boolean }[]; n: number } }) {
+  const miss = ck.items.filter((x) => !x.ok).map((x) => x.label);
+  return (
+    <span className={s.vck}>
+      <b className={s.vckN3}>조건 {ck.n}/{ck.items.length}</b>
+      {miss.length ? <span className={s.vckN}>빠짐: {miss.join(", ")}</span> : null}
+    </span>
+  );
+}
+
+function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen, sort, onSort }: { list: Card[]; query: string; hi: string[]; trade: Trade; pick: PickState; pid: string; busy: string | null; act: Act; onOpen: (vendorId: string) => void; sort: SortKey; onSort: (k: SortKey) => void }) {
   const key = norm(query);
-  // 정렬 · 필터(12/2 A안): 처음엔 가견적 낮은 순 · 필터 없음. 걸린 업체는 흐리게 뒤로, 담은 업체는 그대로
-  const [sort, setSort] = useState<SortKey>("estimate");
+  // 정렬 · 필터(12/2 A안): 처음엔 가견적 낮은 순 · 필터 없음(정렬은 대화로도 바꿔서 위에서 받아요). 걸린 업체는 흐리게 뒤로, 담은 업체는 그대로
   const [on, setOn] = useState<FilterKey[]>([]);
   const found = list.filter((v) => !key || norm(`${v.name} ${v.sgg}`).includes(key));
   const view = viewCards(found, sort, on);
@@ -1174,32 +1384,36 @@ function VendorRows({ list, query, hi, trade, pick, pid, busy, act, onOpen }: { 
   const ckl = tradeChecklist(trade);
   return (
     <div className={s.vlist}>
-      <p className={s.ckl}>{TRADE_WORD[trade]} 고를 때 이 3가지를 보세요 · {ckl.items.map((x, i) => <span key={x.key}>{i ? " · " : ""}<b>{x.label}</b></span>)}{ckl.why ? <span className={s.cklWhy}>{ckl.why}</span> : null}</p>
-      <div className={s.srt} role="group" aria-label="정렬">
-        {SORTS.map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} className={sort === k ? `${s.chip} ${s.chipOn}` : s.chip} onClick={() => setSort(k)}>{l}</button>)}
-      </div>
-      <div className={s.srt} role="group" aria-label="필터">
-        {FILTERS.map(([k, l]) => { const f = on.includes(k); return <button key={k} type="button" aria-pressed={f} className={f ? `${s.chip} ${s.chipF}` : s.chip} onClick={() => setOn((x) => (f ? x.filter((y) => y !== k) : [...x, k]))}>{f ? "✓ " : ""}{l}</button>; })}
+      <p className={s.ckl}>{TRADE_WORD[trade]} 업체는 {ckl.items.map((x, i) => <span key={x.key}>{i ? ", " : ""}{x.label}</span>)}을 봐요.{ckl.why ? <span className={s.cklWhy}>{ckl.why}</span> : null}</p>
+      <div className={s.srt} role="group" aria-label="정렬 · 필터">
+        {SORTS.map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} className={sort === k ? `${s.chip} ${s.chipOn}` : s.chip} onClick={() => onSort(k)}>{l}</button>)}
+        {FILTERS.map(([k, l]) => { const f = on.includes(k); return <button key={k} type="button" aria-pressed={f} className={f ? `${s.chip} ${s.chipF}` : s.chip} onClick={() => setOn((x) => (f ? x.filter((y) => y !== k) : [...x, k]))}>{l}</button>; })}
         <span className={s.srtN} role="status">{found.length}곳 중 {view.pass}곳</span>
       </div>
+      <div className={s.vgrid}>
       {shown.slice(0, all ? shown.length : 8).map((v, i) => {
         const on = hi.includes(v.vendor_id);
         const ck = tradeChecks(trade, v);
         const dim = !passes(v, onKeys);
         const nope = stuckWhy(v.state, trade); // 담았지만 지금 못 하는 업체도 까닭을 같은 말로
         return (
-          <div key={v.vendor_id} ref={on && i === 0 ? first : undefined} className={[s.vrow, v.shortlisted ? s.vrowOn : "", on ? s.vrowHi : "", dim ? s.vrowDim : ""].join(" ")}>
-            <div className={s.vcol}><button type="button" className={s.vname} onClick={() => onOpen(v.vendor_id)} aria-label={`${v.name} 자세히`}>{v.name} ›</button>{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}<span className={s.note}>{v.rating ? `별 ${v.rating} · ` : ""}후기 {v.review_count} · 시공 {v.done_count}</span><span className={s.vck} aria-label={`${v.name} 체크 ${ck.n}/${ck.items.length}`}><b className={s.vckN3}>✓ {ck.n}/{ck.items.length}</b>{ck.items.map((x) => <span key={x.key} className={x.ok ? s.vckY : s.vckN}>{x.ok ? "✓" : "–"} {x.label}</span>)}</span></div>
-            <div className={s.row}>
+          <div key={v.vendor_id} ref={on && i === 0 ? first : undefined} className={[s.vcard, v.shortlisted ? s.vcardOn : "", on ? s.vrowHi : "", dim ? s.vrowDim : ""].join(" ")}>
+            <div className={s.vt}><b>{v.name}</b>{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}</div>
+            <PickButton round v={v} trade={trade} pick={pick} pid={pid} busy={busy} act={act} hint={none} />
+            <span className={s.vm}>{v.rating ? <><span className={s.star}>★</span> {v.rating} · </> : ""}리뷰 {v.review_count} · 시공 {v.done_count}</span>
+            <CheckLine ck={ck} />
+            <div className={s.vp}>
               {nope ? <span className={s.note}>{nope}</span> : <b className="mj-num">{v.estimate_total != null ? won(v.estimate_total) : "—"}</b>}
-              <PickButton v={v} trade={trade} pick={pick} pid={pid} busy={busy} act={act} hint={none} />
+              <button type="button" className={s.info} onClick={() => onOpen(v.vendor_id)} aria-label={`${v.name} 자세히`}>자세히 ›</button>
             </div>
           </div>
         );
       })}
+      </div>
+      <p className={s.vcnt} role="status">{list.filter((v) => v.shortlisted).length}곳 골랐어요 · {MAX_PICK}곳까지</p>
       {pick.locked ? <p className={s.note}>{TRADE_WORD[trade]} 업체를 확정해서 더 담거나 뺄 수 없어요. 업체 정보는 볼 수 있어요.</p> : null}
       {shown.length > 8 ? <button type="button" className={s.boardLink} onClick={() => setAll((x) => !x)}>{all ? "접기" : `업체 ${shown.length - 8}곳 더 보기`}</button> : null}
-      {full ? <p className={s.note}>{TRADE_WORD[trade]}는 {MAX_PICK}곳을 다 담았어요. 바꾸려면 하나를 빼 주세요.</p> : null}
+      {full ? <p className={s.note}>{eunNeun(TRADE_WORD[trade])} {MAX_PICK}곳을 다 담았어요. 바꾸려면 하나를 빼 주세요.</p> : null}
     </div>
   );
 }
@@ -1225,10 +1439,10 @@ function FinalQuotes({ pid, out }: { pid: string; out: ApiFinalQuotes }) {
   );
 }
 
-function PickCard({ pid, visitId, name, proposal, busy, act, onSel }: { pid: string; visitId: string; name: string; proposal: boolean; busy: string | null; act: Act; onSel?: (x: { day: string; half: Half } | null) => void }) {
+function PickCard({ pid, visitId, name, proposal, busy, act, onSel }: { pid: string; visitId: string; name: string; proposal: boolean; busy: string | null; act: Act; onSel?: (x: { day: string; half: Half; time?: string | null } | null) => void }) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [failed, setFailed] = useState(false);
-  const [sel, setSel] = useState<{ day: string; half: Half } | null>(null);
+  const [sel, setSel] = useState<{ day: string; half: Half; time?: string | null } | null>(null);
   useEffect(() => { void call<Pick>("GET", `/projects/${pid}/visits/${enc(visitId)}`).then(setPick).catch(() => setFailed(true)); }, [pid, visitId]);
   // 업체가 보낸 날을 달력으로(팀 피드백 3)
   // 업체가 다른 날을 제안했으면(proposed) 제안한 반나절만 골라요. 영업일 전체를 보이면 제안 밖 날을 눌러 409가 나요(PickBoard와 같은 규칙)
@@ -1243,10 +1457,10 @@ function PickCard({ pid, visitId, name, proposal, busy, act, onSel }: { pid: str
       <div className={s.vlist}>
         {days.length ? <HalfCalendar days={days} value={sel} onChange={(x) => { setSel(x); onSel?.(x); }} label={`${name} 실측 고를 수 있는 날`} /> : null}
         {failed ? <p className={s.note}>고를 수 있는 날을 불러오지 못했어요. 새로고침하거나 업체 채팅으로 물어봐 주세요.</p> : null}
-        {pick && !days.length ? <p className={s.note}>고를 수 있는 반나절이 없어요. 업체 채팅으로 다른 날을 물어봐 주세요.</p> : null}
+        {pick && !days.length ? <p className={s.note}>고를 수 있는 날이 없어요. 업체 채팅으로 다른 날을 물어봐 주세요.</p> : null}
       </div>
-      <Button size="sm" disabled={!sel} busy={busy === `p${visitId}`} onClick={() => sel && act(`p${visitId}`, () => call("POST", `/projects/${pid}/visits/${enc(visitId)}/${proposal ? "proposal/pick" : "pick"}`, sel), `${name}에 ${dateShort(sel.day)} ${HALF[sel.half]}을 보냈어요`)}>
-        {sel ? `${dateShort(sel.day)} ${euro(HALF[sel.half])} 보내기` : "반나절을 골라 주세요"}
+      <Button size="sm" disabled={!sel} busy={busy === `p${visitId}`} onClick={() => sel && act(`p${visitId}`, async () => { const out = await call("POST", `/projects/${pid}/visits/${enc(visitId)}/${proposal ? "proposal/pick" : "pick"}`, { day: sel.day, half: sel.half }); await sendTimes(pid, [{ visit_id: visitId, day: sel.day, time: sel.time }]); return out; }, `${name}에 ${dateShort(sel.day)}${sel.time ? ` ${timeWord(sel.time)}` : ""}을 보냈어요. 시각은 업체 채팅으로 함께 갔어요`)}>
+        {sel ? `${dateShort(sel.day)}${sel.time ? ` ${timeWord(sel.time)}` : ""}로 보내기` : "날짜와 시각을 골라 주세요"}
       </Button>
     </div>
   );
@@ -1254,8 +1468,10 @@ function PickCard({ pid, visitId, name, proposal, busy, act, onSel }: { pid: str
 
 /** 실측 날짜 표(12/2 1A): 날짜를 낸 업체가 둘 넘으면 업체 줄 × 날짜 칸으로 한눈에 봐요. 칸마다 열린 반나절 단추,
  *  같은 반나절을 두 곳이 고르면 '겹침', 날짜 머리에 그날 고른 곳 수. 날짜 · 반나절은 서버 값(GET …/visits/{id}) 그대로 */
-function PickTable({ pid, rows, value, onSel }: { pid: string; rows: { id: string; name: string }[]; value: Record<string, { day: string; half: Half } | null>; onSel: (id: string, x: { day: string; half: Half } | null) => void }) {
+function PickTable({ pid, rows, value, onSel }: { pid: string; rows: { id: string; name: string }[]; value: Record<string, { day: string; half: Half; time?: string | null } | null>; onSel: (id: string, x: { day: string; half: Half; time?: string | null } | null) => void }) {
   const [got, setGot] = useState<Record<string, Pick | null> | null>(null);
+  const [pop, setPop] = useState<{ id: string; name: string; day: string; at: HTMLElement } | null>(null);
+  const close = useCallback(() => setPop(null), []);
   const key = rows.map((r) => r.id).join(",");
   useEffect(() => {
     let live = true;
@@ -1267,11 +1483,13 @@ function PickTable({ pid, rows, value, onSel }: { pid: string; rows: { id: strin
   const open = (id: string, day: string, h: Half) => !!got[id]?.days.find((d) => d.day === day)?.[h];
   const days = [...new Set(rows.flatMap((r) => (got[r.id]?.days ?? []).filter((d) => d.am || d.pm).map((d) => d.day)))].sort();
   const picked = (day: string) => rows.filter((r) => value[r.id]?.day === day).length;
-  const clash = (id: string, day: string, h: Half) => rows.some((r) => r.id !== id && value[r.id]?.day === day && value[r.id]?.half === h);
+  // 12/4: 날짜만 골라요(시각은 업체와 채팅). 같은 날 두 곳이면 겹침
+  const used = (id: string, day: string) => rows.flatMap((r) => (r.id !== id && value[r.id]?.day === day ? [value[r.id]!.half] : []));
+  const clash = (id: string, day: string) => !!value[id] && used(id, day).includes(value[id]!.half);
   return (
     <div className={s.card}>
       <h4>업체 × 날짜로 실측 날짜 고르기</h4>
-      <p className={s.note}>업체마다 반나절 하나를 골라요. 같은 반나절을 두 곳이 고르면 겹침으로 보여요.</p>
+      <p className={s.note}>업체마다 &apos;가능&apos;을 눌러 날짜와 시각을 골라요. 하루에 두 곳까지 올 수 있고, 시각은 업체 채팅으로 함께 가요.</p>
       <div className={s.dayWrap}>
         <table className={s.dayTable}>
           <caption className="mj-sr">업체가 낸 실측 날짜(업체 줄 · 날짜 칸)</caption>
@@ -1282,11 +1500,14 @@ function PickTable({ pid, rows, value, onSel }: { pid: string; rows: { id: strin
                 <th scope="row">{r.name}{got[r.id] === null ? <small className={s.dayN}>못 불러옴</small> : null}</th>
                 {days.map((d) => (
                   <td key={d}>
-                    {(["am", "pm"] as Half[]).filter((h) => open(r.id, d, h)).map((h) => {
-                      const on = value[r.id]?.day === d && value[r.id]?.half === h;
-                      const bad = on && clash(r.id, d, h);
-                      return <button key={h} type="button" aria-pressed={on} aria-label={`${r.name} ${dateShort(d)} ${HALF[h]}${bad ? " · 겹침" : ""}`} className={[s.dayBtn, on ? s.dayOn : "", bad ? s.dayBad : ""].join(" ")} onClick={() => onSel(r.id, on ? null : { day: d, half: h })}>{HALF[h]}{bad ? " 겹침" : ""}</button>;
-                    })}
+                    {(() => {
+                      const hs = (["am", "pm"] as Half[]).filter((h) => open(r.id, d, h));
+                      if (!hs.length) return null;
+                      const on = value[r.id]?.day === d;
+                      const bad = on && clash(r.id, d);
+                      const t = on ? value[r.id]?.time : null;
+                      return <button type="button" aria-pressed={on} aria-haspopup="dialog" aria-label={`${r.name} ${dateShort(d)}${t ? ` ${timeWord(t)}` : ""}${bad ? " · 겹침" : ""} · 시각 고르기`} className={[s.dayBtn, on ? s.dayOn : "", bad ? s.dayBad : ""].join(" ")} onClick={(e) => setPop({ id: r.id, name: r.name, day: d, at: e.currentTarget })}>{on ? `✓ ${t ? timeWord(t) : "골랐어요"}` : "가능"}{bad ? " · 겹침" : ""}</button>;
+                    })()}
                   </td>
                 ))}
               </tr>
@@ -1294,6 +1515,13 @@ function PickTable({ pid, rows, value, onSel }: { pid: string; rows: { id: strin
           </tbody>
         </table>
       </div>
+      {pop ? (
+        <TimePop at={pop.at} title={`${pop.name} · ${dateShort(pop.day)}`} halves={(["am", "pm"] as Half[]).filter((h) => open(pop.id, pop.day, h))} taken={used(pop.id, pop.day)}
+          value={value[pop.id]?.day === pop.day ? value[pop.id]?.time : null}
+          onPick={(time, half) => { onSel(pop.id, { day: pop.day, half, time }); setPop(null); }}
+          onClear={value[pop.id]?.day === pop.day ? () => { onSel(pop.id, null); setPop(null); } : undefined}
+          onClose={close} />
+      ) : null}
     </div>
   );
 }

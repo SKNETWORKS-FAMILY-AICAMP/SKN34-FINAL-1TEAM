@@ -1,0 +1,18 @@
+/* 시연 조종 화면 틀: 왼쪽 공사 목록 · 오른쪽 업체 줄 (1024 아래는 위아래로) */
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mj-space-16); align-items: start; min-width: 0; }
+@media (min-width: 1024px) { .split { grid-template-columns: var(--mj-aside-w) minmax(0, 1fr); } }
+.list { display: flex; flex-direction: column; gap: var(--mj-space-8); padding: var(--mj-space-16); border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); min-width: 0; }
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: var(--mj-space-8); font-size: var(--mj-type-label); }
+.swap { display: inline-flex; align-items: center; min-height: var(--mj-hit-min); color: var(--mj-link); font-size: var(--mj-type-label); }
+.items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.item { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--mj-hit-min); padding: var(--mj-space-8) var(--mj-space-12); border-radius: var(--mj-radius-card); color: var(--mj-text); text-decoration: none; }
+.item:hover { background: var(--mj-surface-sub); }
+.item[aria-current="page"] { background: var(--mj-primary-weak); }
+.item b { font-size: var(--mj-type-label); font-weight: var(--mj-weight-bold); overflow-wrap: anywhere; }
+.sub { font-size: var(--mj-type-caption); color: var(--mj-text-mute); overflow-wrap: anywhere; }
+.main { display: flex; flex-direction: column; gap: var(--mj-space-16); min-width: 0; }
+.ph { display: flex; flex-direction: column; gap: var(--mj-space-4); }
+.pt { font-size: var(--mj-type-title); font-weight: var(--mj-weight-bold); }
+.flow { font-size: var(--mj-type-label); line-height: var(--mj-lh-body); color: var(--mj-text-sub); }
+.flow b { margin-right: var(--mj-space-6); color: var(--mj-text); }
+.off { font-size: var(--mj-type-body); color: var(--mj-text-sub); }

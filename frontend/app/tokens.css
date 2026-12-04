@@ -286,6 +286,8 @@
   :root:has([data-mj-band]) { --mj-band-h: 56px; }
   /* 공정 탭 줄(40)이 더해지면 */
   :root:has([data-mj-band][data-tabs]) { --mj-band-h: 96px; }
+  /* 재재 화면은 한 줄(공사 이름 · 공사 순서). 단계 · 할 일은 오른쪽 공사 플랜에 있어요 */
+  :root:has([data-mj-band][data-slim]) { --mj-band-h: 56px; }
 }
 
 @media (min-width: 1024px) {
@@ -299,6 +301,7 @@
   /* 실측 뒤 작은 단계 줄이 더해지면(누를 곳 40을 지키려고) 92 */
   :root:has([data-mj-band][data-sub]) { --mj-band-h: 92px; }
   :root:has([data-mj-band][data-tabs]) { --mj-band-h: 116px; }
+  :root:has([data-mj-band][data-slim]) { --mj-band-h: 56px; }
 }
 
 @media (min-width: 1280px) {

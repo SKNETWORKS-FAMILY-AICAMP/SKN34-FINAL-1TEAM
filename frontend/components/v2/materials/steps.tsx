@@ -119,7 +119,7 @@ function FinishCard({ toQuote }: { toQuote: boolean }) {
         <div className="swatches">{cats.map((c) => <Swatch key={c.id} c={c} />)}</div>
       </details>
       <div className="row">
-        {toQuote ? null : <button type="button" className="btn btn-pri" onClick={() => F.quoteStep()}>표준견적서 보기</button>}
+        {toQuote ? null : <button type="button" className="btn btn-pri" onClick={() => F.quoteStep()}>시장견적서 보기</button>}
         <button type="button" className="btn" onClick={copy}>요약 복사</button>
         <button type="button" className="btn-text" onClick={() => F.askReview()}>
           <span className="spark" aria-hidden="true">✦</span>총평 받기
@@ -138,7 +138,7 @@ export async function finish(toQuote = false) {
   await bot(null, <FinishCard toQuote={toQuote} />);
   if (toQuote) return F.quoteStep();
   quick([
-    ["표준견적서 보기", () => F.quoteStep()],
+    ["시장견적서 보기", () => F.quoteStep()],
     ["공정표 보기", () => F.schedStep()],
     ["자재 다시 고르기", () => matStep()],
   ]);

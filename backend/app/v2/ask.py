@@ -250,7 +250,7 @@ def _price_reference(q: v2.V2QuoteIn | None, today: date) -> dict:
             {
                 "공정": t.ko,
                 "기간_일": t.days,
-                "표준견적서_부가세포함": t.total,
+                "시장견적서_부가세포함": t.total,
                 "시장기준_부가세별도": t.band.mk.supply,
                 "보통범위_부가세별도": [t.band.lo, t.band.hi],
                 "확인한_실견적_건수": t.band.n,
@@ -534,7 +534,7 @@ def _system(
         facts = _quote_facts(q, b.profile.budget_manwon)
         level = level_text(b.profile.level, b.message)
         system = "\n".join(
-            [PROMPTS["quote_explanation"], level, "## 표준견적서 데이터", facts, "", refs]
+            [PROMPTS["quote_explanation"], level, "## 시장견적서 데이터", facts, "", refs]
         )
         calc = [facts, json.dumps(q.model_dump(mode="json"))]
         return system, [*calc, QUOTE_CONSTS, refs], calc

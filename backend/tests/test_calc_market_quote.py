@@ -1,4 +1,4 @@
-"""도배 · 목공 표준견적서 (업체 견적 235건 시장 단가)."""
+"""도배 · 목공 시장견적서 (업체 견적 235건 시장 단가)."""
 
 from decimal import Decimal
 
@@ -31,7 +31,7 @@ def test_dobae_lines_follow_market_coefficients():
 def test_totals_follow_template_rates():
     q = _q()
     assert q.net == sum(t.total for t in q.trades) == q.material + q.labor + q.expense
-    # 경비 · 만 원 절사 · 부가세는 공종마다 따로 계산해 합쳐요(2026-11-27: 표준견적서는 공종별 금액을 합친 금액)
+    # 경비 · 만 원 절사 · 부가세는 공종마다 따로 계산해 합쳐요(2026-11-27: 시장견적서는 공종별 금액을 합친 금액)
     assert [o.amount for o in q.overheads] == [
         sum(mq.won(Decimal(t.total) * r) for t in q.trades) for _k, _n, r in mq.RATES
     ]

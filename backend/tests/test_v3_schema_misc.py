@@ -63,7 +63,7 @@ def test_project_v3_columns(api):
 
 
 def test_standard_quote_scope_share_ver(api):
-    base(api)  # 실측 요청이 표준견적서를 만든다
+    base(api)  # 실측 요청이 시장견적서를 만든다
     assert query("select scope, faces, share_ver from standard_quotes")[0]["scope"] == "full"
     raises(Check, "update standard_quotes set scope = 'partial'")  # 공간 몫 표 판 없음
     query(

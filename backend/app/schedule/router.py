@@ -142,7 +142,7 @@ async def deals(
 @router.get(
     "/projects/{project_id}/quotes",
     response_model=CompareDealOut,
-    summary="실측 견적 비교 · 표준견적서와 업체가 보낸 견적서 · 확정 (한 공정)",
+    summary="실측 견적 비교 · 시장견적서와 업체가 보낸 견적서 · 확정 (한 공정)",
 )
 async def compare_quotes(
     project_id: uuid.UUID,
@@ -481,7 +481,7 @@ async def overview(
 @router.get(
     "/projects/{project_id}/docs",
     response_model=DocsOut,
-    summary="서류 모음: 표준견적서 · 공정표 버전 · 받은 실측 견적서 · 확정 견적서 · 추가 금액",
+    summary="서류 모음: 시장견적서 · 공정표 버전 · 받은 실측 견적서 · 확정 견적서 · 추가 금액",
 )
 async def docs(
     project_id: uuid.UUID,

@@ -12,8 +12,8 @@ export type Past = Schemas["QuoteVersionBrief"];
 export const CHANGED_LABEL: Record<string, string> = { total: "낼 금액", days: "공사 기간", valid_until: "유효기간", files: "파일 수" };
 export const changedText = (keys: string[]) => keys.map((k) => CHANGED_LABEL[k]).filter(Boolean).join(" · ");
 
-/** 표준견적서 대비: "+18.8%" · "−5.3%" · "0%" (API 퍼센트 그대로, 부호 모양만 바꾼다) */
-/** 표준견적서보다 몇 % 많고 적은지 (업체 고르기와 같은 말) */
+/** 시장견적서 대비: "+18.8%" · "−5.3%" · "0%" (API 퍼센트 그대로, 부호 모양만 바꾼다) */
+/** 시장견적서보다 몇 % 많고 적은지 (업체 고르기와 같은 말) */
 export function vsPct(vs: string | null, dir: string | null): string | null {
   if (vs == null || !dir) return null;
   if (dir === "same") return "같아요";

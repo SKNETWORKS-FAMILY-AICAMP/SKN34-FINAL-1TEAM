@@ -76,7 +76,7 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
   const nowLabel = steps[current]?.label ?? "";
   const subNow = sub ? sub.steps[sub.current]?.label : null;
   const multi = tracks.length > 1;
-  // 공정 탭: 고른 공정은 주소(?trade=)에 둬요. 재재 화면이 같은 값으로 대화 · 보드 · 표준견적서를 바꿔요
+  // 공정 탭: 고른 공정은 주소(?trade=)에 둬요. 재재 화면이 같은 값으로 대화 · 보드 · 시장견적서를 바꿔요
   const want = useSearchParams().get("trade");
   const picked = tracks.find((t) => t.trade === want) ?? tracks.find((t) => t.trade === "dobae") ?? tracks[0];
   // 재재 화면은 맨 앞에 전체 탭(공정끼리 흐름, 2026-11-30). 공정을 고르지 않고 들어오면 전체예요. 다른 화면은 공정 탭만
@@ -94,6 +94,16 @@ export function ProjectBand({ name, shortName, href, steps = PROJECT_STEPS, curr
   const shortText = multi
     ? tracks.map((t) => `${t.label} ${steps[t.current]?.label ?? ""}`).join(" · ")
     : `${subNow ?? nowLabel}`;
+  // 재재 화면은 한 줄만(12/3): 공사 이름 · 공사 순서. 공정별 단계 · 지금 할 일은 오른쪽 공사 플랜 · 대화 카드에 있어서 겹치지 않게 빼요
+  if (onChat && sticky) {
+    return (
+      <div className={s.band} data-mj-band="" data-slim="">
+        <div className={s.in}>
+          <p className={s.pjNow}><b>{shortName ?? name}</b><span>{multi ? `공사 순서 ${tracks.map((t) => t.label).join(" → ")}` : <span className="mj-num">지금 {current + 1}/{steps.length} · {subNow ?? nowLabel}</span>}</span></p>
+        </div>
+      </div>
+    );
+  }
   const head = many ? `지금 할 일 ${todo.length}${waiting.length ? ` · 기다림 ${waiting.length}` : ""}` : todo.length ? "지금 할 일" : "기다림";
   return (
     <div className={sticky ? s.band : `${s.band} ${s.flat}`} data-mj-band={sticky ? "" : undefined} data-sub={sticky && sub && !multi ? "" : undefined} data-tabs={sticky && multi ? "" : undefined}>

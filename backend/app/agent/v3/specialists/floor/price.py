@@ -2,7 +2,7 @@
 
 - 강마루 · 장판(두께 셋)만 금액이 있어요. 강화 · 원목 · 합판마루 · 데코타일은 업체 견적에서 확인해요.
 - 종류를 모르면 금액보다 먼저 마루인지 장판인지 물어요. 그래도 모르면 네 값을 나란히 보여요.
-- 이 집 표준견적서에 든 바닥재는 그 공종 합계와 견적서 줄로, 견적서에 없는 바닥재 · 예산 질문은 참고 금액으로 답해요.
+- 이 집 시장견적서에 든 바닥재는 그 공종 합계와 견적서 줄로, 견적서에 없는 바닥재 · 예산 질문은 참고 금액으로 답해요.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ OTHERS = (
 )
 
 CHECK = "실제 금액은 실측 뒤 업체 견적서로 정해져요."
-INTRO = "시장 단가로 낸 참고 금액이라 우리 집 표준견적서 합계에는 안 들어가요."
+INTRO = "시장 단가로 낸 참고 금액이라 우리 집 시장견적서 합계에는 안 들어가요."
 MARU_KANG = "마루는 강마루 기준으로 계산했어요."
 LEFT_OUT = "운송비와 이윤까지 넣었고, 걷어내기 · 걸레받이 · 현관과 발코니 타일은 빠졌어요."
 OWN_AREA = "말씀하신 평수가 아니라 이 공사에 넣은 면적으로 계산했어요."
@@ -102,11 +102,11 @@ NO_FIT = "{where}예산 {budget} 안에 드는 것은 없어요. 가장 적은 �
 ASK_FIRST = (
     "강마루랑 장판은 금액을 바로 계산해 드릴 수 있어요. 어떤 바닥재로 하실지 먼저 골라 주세요."
 )
-ESTIMATE = "우리 집 표준견적서에 든 {name} 줄이에요."
-ESTIMATE_VAT = "줄 금액은 부가세 별도이고, 부가세는 표준견적서 합계 칸에서 더해요."
+ESTIMATE = "우리 집 시장견적서에 든 {name} 줄이에요."
+ESTIMATE_VAT = "줄 금액은 부가세 별도이고, 부가세는 시장견적서 합계 칸에서 더해요."
 ESTIMATE_TOTAL = TRADE_TOTAL
 ESTIMATE_LINES = "{name} 줄 금액은 부가세 별도이고, 합계는 부가세를 더한 금액이에요."
-DECO = re.compile(r"(?:^|-)deco(?:-|$)")  # 표준견적서 데코타일 줄 키(deco · floor-deco-0)
+DECO = re.compile(r"(?:^|-)deco(?:-|$)")  # 시장견적서 데코타일 줄 키(deco · floor-deco-0)
 ESTIMATE_NAME = {KANG: "강마루", "deco": "데코타일"}
 
 
@@ -126,7 +126,7 @@ class Pick:
 @dataclass(frozen=True)
 class Answer:
     """head: 금액을 말하는 첫 줄. lines: 그 뒤 글. refs: 계산 상자 번호. ask: 종류부터 물을지.
-    told: 첫 줄에 든 금액(비면 refs의 합계). own: 이 집 표준견적서 줄로 답했는지."""
+    told: 첫 줄에 든 금액(비면 refs의 합계). own: 이 집 시장견적서 줄로 답했는지."""
 
     head: str = ""
     lines: list[str] = field(default_factory=list)
@@ -297,7 +297,7 @@ def _no_price(others: tuple[str, ...]) -> list[str]:
 
 
 def in_estimate(f: ProjectFacts | None) -> tuple[str, list[StandardLineFact]]:
-    """표준견적서의 바닥 줄과 그 바닥재(kang · deco). 바닥 줄이 없으면 ("", [])."""
+    """시장견적서의 바닥 줄과 그 바닥재(kang · deco). 바닥 줄이 없으면 ("", [])."""
     lines = [ln for ln in (f.standard.lines if f and f.standard else []) if ln.trade == "floor"]
     if not lines:
         return "", []
@@ -305,7 +305,7 @@ def in_estimate(f: ProjectFacts | None) -> tuple[str, list[StandardLineFact]]:
 
 
 def _own(p: Pick, f: ProjectFacts | None, text: str) -> Answer | None:
-    """물은 바닥재가 이 집 표준견적서에 있으면 마루 합계와 그 견적서 줄, 없으면 None."""
+    """물은 바닥재가 이 집 시장견적서에 있으면 마루 합계와 그 견적서 줄, 없으면 None."""
     from app.agent.v3.answer import trade_name, trade_total
 
     kind, lines = in_estimate(f)
@@ -382,7 +382,7 @@ def apply(task: Task, part: Part, knowledge_line: str) -> Part:
 
 
 def estimate(task: Task, brief: dict[str, str]) -> dict | None:
-    """floor_estimate 도구가 돌려줄 금액 값. 표준견적서 바닥 줄로 답하면 그 줄을 쓰게 None.
+    """floor_estimate 도구가 돌려줄 금액 값. 시장견적서 바닥 줄로 답하면 그 줄을 쓰게 None.
     견적서에 없는 바닥재 · 예산 질문이면 참고 금액을 돌려줘요.
     금액을 묻지 않았으면(기간 질문 등) 금액 상자 · 종류 되묻기를 붙이지 않아요."""
     f = task.facts

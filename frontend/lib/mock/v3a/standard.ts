@@ -1,4 +1,4 @@
-// 예시: 표준견적서(POST /guest/standard · GET /projects/{id}/standard 응답 모양, api.md 1장).
+// 예시: 시장견적서(POST /guest/standard · GET /projects/{id}/standard 응답 모양, api.md 1장).
 // 숫자는 9판 견본(상계동 공급 69.4㎡ · 실크 · 빈 집 · 예산 300만 원)과 부분 공사 예시(C60)를 그대로 옮겼어요. 화면에서 셈하지 않아요.
 import type { Schemas } from "@/lib/backend/client";
 

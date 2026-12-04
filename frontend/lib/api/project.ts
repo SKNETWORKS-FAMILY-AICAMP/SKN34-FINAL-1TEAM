@@ -41,7 +41,7 @@ export async function getRegions(): Promise<Region[]> {
 // ───── v3 공사 한 건 머리
 
 export type HomeSaved = Schemas["HomeInfoOut"];
-/** 표준견적서 '이 조건으로 계산했어요' 줄에 쓰는 값(v2로 만든 공사는 옛 칸에서 모아요) */
+/** 시장견적서 '이 조건으로 계산했어요' 줄에 쓰는 값(v2로 만든 공사는 옛 칸에서 모아요) */
 export type Condition = { scope: "full" | "partial"; spaces: string[]; faces: string[]; area_m2: string; area_basis: string; grade: string | null; occupied: boolean };
 
 export type ProjectShell = {

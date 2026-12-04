@@ -1,4 +1,4 @@
-// 가입 뒤 첫 카드(12/2 시안 08): 공사 순서 막대. 일 칸은 서버 예상 공정표(plan.days)의 n번째 공사일, 금액은 서버 overview.money 공정별 표준견적서 그대로
+// 가입 뒤 첫 카드(12/2 시안 08): 공사 순서 막대. 일 칸은 서버 예상 공정표(plan.days)의 n번째 공사일, 금액은 서버 overview.money 공정별 시장견적서 그대로
 import type { ApiPlan } from "@/lib/api/project";
 import { wonFull } from "@/lib/format";
 import { tradeLabel } from "@/lib/labels";
@@ -18,7 +18,7 @@ export function OrderCard({ plan, trades, std, onStd }: { plan: ApiPlan | null; 
   });
   return (
     <div className={s.card}>
-      <p className={s.head}><b>공사 순서</b><small>표준견적서 기준 · 부가세 포함</small></p>
+      <p className={s.head}><b>공사 순서</b><small>시장견적서 기준 · 부가세 포함</small></p>
       <div className={s.grid} style={{ ["--n" as string]: Math.max(n, 1) }} role="table" aria-label="공사 순서와 공사 날짜 순서">
         <div className={s.row} role="row">
           <span role="columnheader"><span className="mj-sr">공사</span></span>

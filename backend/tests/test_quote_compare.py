@@ -20,7 +20,7 @@ from tests.test_visit_vendors import priced
 
 TODAY = today_seoul()
 
-# 시험 집(32평 · 공급 105.8㎡ · 실크)의 시장 단가 표준견적서
+# 시험 집(32평 · 공급 105.8㎡ · 실크)의 시장 단가 시장견적서
 MARKET = basis_total("dobae", "105.8", "supply", "basic", "full")
 
 
@@ -87,7 +87,7 @@ def test_resend_and_compare(api):
     r = api.get(f"/projects/{p['id']}/quotes", params={"trade": "dobae"})
     assert r.status_code == 200, r.text
     c = r.json()
-    # 비교 기준 표준견적서: 시장 단가 견적(2026-11-26 팀 결정, 전에는 공공 기준 3,140,760원)
+    # 비교 기준 시장견적서: 시장 단가 견적(2026-11-26 팀 결정, 전에는 공공 기준 3,140,760원)
     assert c["standard_total"] == MARKET and c["sent_counts"] == {"dobae": 2}
     assert c["formula_ver"] and c["price_ver"] and c["computed_at"]
     names = [(x["vendor_name"], x["status"]) for x in c["vendors"]]

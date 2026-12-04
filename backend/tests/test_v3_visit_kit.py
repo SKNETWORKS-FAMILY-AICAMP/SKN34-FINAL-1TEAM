@@ -46,7 +46,7 @@ def vendor(api, email: str, name: str, **profile) -> str:
 
 
 def v2_totals(api, pid: str) -> dict[str, int | None]:
-    """지금 가견적(v2) 합계 (업체 id → 원). 표준견적서 산식이 바뀌어도 시험이 같은 값으로 견준다."""
+    """지금 가견적(v2) 합계 (업체 id → 원). 시장견적서 산식이 바뀌어도 시험이 같은 값으로 견준다."""
     r = api.get(f"/projects/{pid}/vendors", params={"trade": "dobae"})
     assert r.status_code == 200, r.text
     return {x["vendor_id"]: x["estimate_total"] for x in r.json()["vendors"]}

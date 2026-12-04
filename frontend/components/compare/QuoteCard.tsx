@@ -82,7 +82,7 @@ export function QuoteCard({ r, projectId, trade, confirmHref }: Props) {
       </div>
 
       <dl className={`mj-num ${s.qd}`}>
-        {vs ? <><dt>표준견적서보다</dt><dd className={s.b}>{vs}</dd></> : null}
+        {vs ? <><dt>시장견적서보다</dt><dd className={s.b}>{vs}</dd></> : null}
         {est ? <><dt>가견적</dt><dd>{est}</dd></> : null}
         {q.days ? <><dt>공사 기간</dt><dd>{q.days}일</dd></> : null}
         {q.valid_until ? (

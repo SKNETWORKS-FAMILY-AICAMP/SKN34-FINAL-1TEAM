@@ -1,4 +1,4 @@
-"""업체 금액과 표준견적서 금액의 차이."""
+"""업체 금액과 시장견적서 금액의 차이."""
 
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal

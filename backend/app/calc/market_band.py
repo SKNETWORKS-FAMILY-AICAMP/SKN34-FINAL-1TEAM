@@ -1,6 +1,6 @@
 """시장 기준 금액과 범위: 업체 견적서에 보통 적히는 금액(부가세 별도)을 실견적에서 맞춘 값으로 계산한다.
 
-공공 기준(표준견적서)과 따로 두고, 범위는 '시장 기준 × 실견적 띠'로 낸다.
+공공 기준(시장견적서)과 따로 두고, 범위는 '시장 기준 × 실견적 띠'로 낸다.
 gap_steps는 공공 기준 → 시장 기준을 값 하나씩 바꿔 가며 달라진 금액을 낸다.
 금액은 원 정수(won), 범위는 만 원 단위로 반올림한다.
 """
@@ -363,7 +363,7 @@ class GapStep:
 
 @dataclass(frozen=True)
 class Gap:
-    start: int  # 표준견적서 합계 (부가세 포함)
+    start: int  # 시장견적서 합계 (부가세 포함)
     steps: list[GapStep]
     end: int  # 시장 기준 (부가세 별도)
 
@@ -384,7 +384,7 @@ def gap_steps(
     def run(p):
         return dobae(inp, book, p) if is_dobae else mokgong(inp, book, p)  # type: ignore[arg-type]
 
-    why_vat = "표준견적서는 부가세 포함, 업체 견적은 보통 부가세 별도로 적어요."
+    why_vat = "시장견적서는 부가세 포함, 업체 견적은 보통 부가세 별도로 적어요."
     steps = [GapStep("vat", "부가세", why_vat, -pub_vat)]
     cur = public_eq
     prev = run(cur).supply

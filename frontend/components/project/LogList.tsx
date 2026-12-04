@@ -1,7 +1,7 @@
 // 한 공사 화면 · 기록(C63): 실측 일정 · 견적서 · 공사 이력을 시간 순 한 줄씩. 고객과 업체가 같은 기록을 봐요.
 import type { ApiLogItem } from "@/lib/api/schedule";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Group, Meta } from "./Kit";
+import { Group } from "./Kit";
 import { logLines } from "./logText";
 import s from "./home.module.css";
 
@@ -24,7 +24,6 @@ export function LogList({ items }: { items: ApiLogItem[] }) {
       ) : (
         <EmptyState icon="clock" title="아직 기록이 없어요">실측을 요청하면 여기에 한 줄씩 쌓여요</EmptyState>
       )}
-      <Meta>고객과 업체가 같은 기록을 봐요. 다툼 · 신고 때 근거가 돼요.</Meta>
     </>
   );
 }

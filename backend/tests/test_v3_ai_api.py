@@ -269,7 +269,7 @@ def test_guest_faq_needs_no_login_and_reads_cards_only(api):
     assert r.status_code == 200
     chips = r.json()
     assert len(chips) >= 3 and all(c["sentences"] for c in chips)
-    assert "표준견적서는 업체 견적이에요?" in [c["question"] for c in chips]
+    assert "시장견적서는 업체 견적이에요?" in [c["question"] for c in chips]
 
 
 def _project(api) -> str:

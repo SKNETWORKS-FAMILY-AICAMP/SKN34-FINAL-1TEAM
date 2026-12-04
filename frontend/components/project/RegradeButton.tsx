@@ -1,6 +1,6 @@
 "use client";
 // '도배 저가형으로 다시 계산하기' (시안 WStandard 예산 넘음). 집 정보는 그대로 두고 도배 유형만 저가형으로 바꿔 저장한다(PATCH).
-// 저장하면 표준견적서는 서버가 새 버전으로 다시 계산한다.
+// 저장하면 시장견적서는 서버가 새 버전으로 다시 계산한다.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FieldError } from "@/components/auth/parts";

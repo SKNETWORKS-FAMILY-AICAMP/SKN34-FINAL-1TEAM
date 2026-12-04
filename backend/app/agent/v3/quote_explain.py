@@ -1,4 +1,4 @@
-"""견적 설명: 계산 엔진이 낸 표준견적서 줄 · 가견적 차이 · 실측 견적서 비교를 정해 둔 글 + 계산 상자로 풀이한다.
+"""견적 설명: 계산 엔진이 낸 시장견적서 줄 · 가견적 차이 · 실측 견적서 비교를 정해 둔 글 + 계산 상자로 풀이한다.
 
 금액을 만들지 않는다. 상자에 옮기는 값은 ProjectFacts(계산 엔진 결과) 그대로다.
 업체 파일 · 메모 글은 풀이에 넣지 않는다(데이터 칸만). '파일을 열어 보세요 · 채팅으로 물어보세요'로 넘긴다.
@@ -40,7 +40,7 @@ VAT_Q = re.compile(r"부가세|공급가|VAT", re.IGNORECASE)
 # 가리키는 말만 있고 무엇을 묻는지 이름이 없으면 되묻는다(이어진 말은 LLM 사용일 때 문맥 해석이 먼저 풀어 씀)
 POINTER_Q = re.compile(r"(?<!\S)(?:[이그저](?:거|건|게|걸|것)|여기|[이그저]\s*(?:금액|부분))")
 LINE_POINTER_Q = re.compile(r"(?<!\S)[이그저]\s*(?:줄|항목|칸)")
-ASK_QUOTE_TARGET = "표준견적서 전체 금액과 개별 항목 중 어떤 부분을 확인하고 싶으세요?"
+ASK_QUOTE_TARGET = "시장견적서 전체 금액과 개별 항목 중 어떤 부분을 확인하고 싶으세요?"
 ASK_QUOTE_LINE = "견적서의 어떤 항목인지 이름을 조금 더 알려 주세요."
 FLOOR_Q = re.compile(r"바닥|마루|장판|데코타일")
 FLOOR_QUOTE_CARD = "floor.price.quote-check"
@@ -81,7 +81,7 @@ CHANGE_Q = re.compile(r"바꾸|바꿔|빼면|빼고|줄어|늘어|차이|대신"
 
 
 def _trade_totals(task: Task, q: str) -> tuple[list, list[str], bool]:
-    """질문에 든 공종의 표준견적서 합계 · 견적서에 없는 공종 · 전체 합계로 답할지.
+    """질문에 든 공종의 시장견적서 합계 · 견적서에 없는 공종 · 전체 합계로 답할지.
     공종이 하나뿐인 견적서면 전체 합계로 답한다."""
     st = task.facts.standard if task.facts else None
     if st is None or not st.trades or not TOTAL_Q.search(q) or CHANGE_Q.search(q):

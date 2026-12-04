@@ -72,7 +72,7 @@ VENDOR_BASE_2026_11: dict[str, VendorBase] = {
 }  # fmt: skip
 
 
-# 목공 v3 줄(#290)의 기준값: 표준견적서와 같은 시장 단가 견적 235건 품목 값(market_book).
+# 목공 v3 줄(#290)의 기준값: 시장견적서와 같은 시장 단가 견적 235건 품목 값(market_book).
 # (화면 코드, 계산 엔진 MOK_V3_ROWS 키, 235건 품목 키)
 MOK_ITEMS = (
     ("1302", "molding", "1302"),

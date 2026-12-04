@@ -1,4 +1,4 @@
-/* 날짜 수락 단계: [고른 날 · 그 주 내 일정 | 이 집 · 현장 정보 · 답하기] */
+/* 날짜 수락 단계: [고른 날 · 그 주 내 일정 | 채팅으로 묻기 · 답하기] */
 .grid { display: flex; flex-direction: column; gap: 10px; }
 .left, .right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); min-width: 0; }
@@ -36,10 +36,7 @@
 .closed { background: var(--mj-surface-sub); border-color: transparent; }
 .empty small { color: var(--mj-text-disabled); }
 
-.kv { margin: 0; }
-.kv div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: var(--mj-type-caption); }
-.kv dt { flex: none; color: var(--mj-text-mute); }
-.kv dd { margin: 0; text-align: right; color: var(--mj-text); font-weight: var(--mj-weight-semibold); }
+.chatNote { margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
 .notYet { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 6px; background: var(--mj-badge-wait-bg); color: var(--mj-badge-wait-fg); font-size: var(--mj-type-caption); font-weight: var(--mj-weight-semibold); }
 .asks { display: flex; flex-wrap: wrap; gap: 6px; }
 .ask { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-pill); background: var(--mj-surface); color: var(--mj-text); font: inherit; font-size: var(--mj-type-caption); text-decoration: none; cursor: pointer; }
@@ -84,7 +81,7 @@
   .slot { min-height: 80px; }
 }
 
-/* 시안 2: 왼쪽 한 카드(고른 날 + 그 주) · 오른쪽 한 카드(이 집 · 현장 · 답하기) */
+/* 시안 2: 왼쪽 한 카드(고른 날 + 그 주) · 오른쪽 한 카드(채팅으로 묻기 · 답하기) */
 .leftCard { gap: 10px; }
 .pickHead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .slot { justify-content: flex-end; }
@@ -92,7 +89,6 @@
 .empty { background: var(--mj-surface-sub); border-color: transparent; }
 .rightCard { gap: 10px; }
 .siteBox { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--mj-line-soft); }
-.notYetT { font-size: var(--mj-type-caption); font-weight: var(--mj-weight-semibold); color: var(--mj-badge-wait-fg); }
 .asks2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .asks2 .ask { justify-content: center; border-radius: var(--mj-radius-btn); }
 .answer { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--mj-line-soft); }

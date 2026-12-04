@@ -10,7 +10,7 @@ import { dayParts, rangeText } from "@/lib/format";
 import { tradeLabel } from "@/lib/labels";
 import s from "./planv3.module.css";
 
-/** 공사 날이 있는 줄 · 칸(쉬는 날은 열로만). final이면 하루를 오전 · 오후 두 칸으로 */
+/** 공사 날이 있는 줄 · 칸(쉬는 날은 열로만). 확정도 하루 단위(12/4: 오전 · 오후로 나누지 않아요) */
 export function planChart(plan: ApiPlan, final: boolean): { days: ChartDay[]; rows: ChartRow[] } {
   const sorted = [...plan.days].sort((a, b) => a.day.localeCompare(b.day));
   const first = sorted.findIndex((d) => d.kind === "work");
@@ -24,7 +24,7 @@ export function planChart(plan: ApiPlan, final: boolean): { days: ChartDay[]; ro
     sub: final ? [b.vendor_name ?? deal?.vendor_name, b.crew ? `${b.crew}명` : null].filter(Boolean).join(" · ") || undefined : undefined,
     cells: span
       .filter((d) => d.kind === "work" && (d.trade ?? b.trade) === b.trade && d.day >= b.start && d.day <= b.end)
-      .flatMap((d) => (final ? [{ day: d.day, half: "am" as const, note: `${b.days}일` }, { day: d.day, half: "pm" as const, note: `${b.days}일` }] : [{ day: d.day, note: `${b.days}일` }])),
+      .map((d) => ({ day: d.day, note: `${b.days}일` })),
   }));
   return { days: span.map((d) => ({ day: d.day, off: d.kind === "off" || !!d.holiday, holiday: d.holiday })), rows };
 }

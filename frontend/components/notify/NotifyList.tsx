@@ -14,7 +14,7 @@ const GO: [RegExp, string][] = [
   [/^\/projects\/[^/?#]+\/visits/, "실측 요청 보기"],
   [/^\/projects\/[^/?#]+\/vendors/, "업체 고르기"],
   [/^\/projects\/[^/?#]+\/plan/, "공정표 보기"],
-  [/^\/projects\/[^/?#]+\/standard/, "표준견적서 보기"],
+  [/^\/projects\/[^/?#]+\/standard/, "시장견적서 보기"],
   [/^\/projects\/[^/?#]+(?:[?#]|$)/, "공사 보기"],
   [/^\/vendor\/jobs/, "일정 보기"],
   [/^\/vendor\/profile/, "업체 정보 보기"],

@@ -1,0 +1,11 @@
+/* 로그인 전 내 공사(12/4): 가입 전 공사 카드 · 안내 카드 */
+.wait { margin: 0; color: var(--mj-text-sub); font-size: var(--mj-type-label); }
+.card { display: flex; flex-direction: column; gap: 10px; max-width: 720px; padding: 24px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); }
+.card h2 { margin: 0; font-size: var(--mj-type-title-s); font-weight: var(--mj-weight-bold); color: var(--mj-text); }
+.card p { margin: 0; color: var(--mj-text-sub); font-size: var(--mj-type-body); line-height: var(--mj-lh-body); }
+.tag { align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: var(--mj-primary-weak); color: var(--mj-primary); font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); }
+.card .meta { color: var(--mj-text); font-weight: var(--mj-weight-semibold); }
+.list { display: grid; gap: 10px; margin: 4px 0; padding: 0; list-style: none; }
+.list li { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--mj-radius-card); background: var(--mj-surface-sub); color: var(--mj-text-sub); font-size: var(--mj-type-label); }
+.list b { color: var(--mj-text); font-size: var(--mj-type-body); }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

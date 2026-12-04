@@ -8,19 +8,22 @@ export type HeaderKind = "guest" | Role;
 export type NavItem = { id: string; href: string; label: string };
 export type TabItem = NavItem & { icon: IconName; count?: "notify" };
 
-/** 웹 머리 메뉴(≥768). '표준견적서 받기'는 copy-fixes CF-09(믿집 견적이 셋이라 업체 견적으로 읽히지 않게) */
-// 12/1 시안: '표준견적서 받기' → '인테리어 받기' → 12/2 시안 '인테리어 시작'(손님 메뉴에 시장견적서). 진행 중 공사가 있어도 같은 화면에 머물지 않게 새로 시작(/start)으로 가요
+/** 웹 머리 메뉴(≥768). '시장견적서 받기'는 copy-fixes CF-09(믿집 견적이 셋이라 업체 견적으로 읽히지 않게) */
+// 12/1 시안: '시장견적서 받기' → '인테리어 받기' → 12/2 시안 '인테리어 시작'(손님 메뉴에 시장견적서). 진행 중 공사가 있어도 같은 화면에 머물지 않게 새로 시작(/start)으로 가요
 export const NAV: Record<HeaderKind, NavItem[]> = {
   guest: [
     { id: "start", href: "/assistant?new=1", label: "인테리어 시작" },
     { id: "estimate", href: "/estimate", label: "시장견적서" },
+    // 로그인 전에도 내 공사(12/4): 이 기기의 가입 전 공사 · 로그인 안내(GuestMy)
+    { id: "my", href: "/my", label: "내 공사" },
     { id: "guide", href: "/guide", label: "백과" },
     { id: "faq", href: "/faq", label: "자주 묻는 질문" },
   ],
   customer: [
     { id: "start", href: "/assistant?new=1", label: "인테리어 시작" },
     { id: "my", href: "/my", label: "내 공사" },
-    { id: "chat", href: "/chat", label: "채팅" },
+    // 재재 채팅과 헷갈리지 않게 '업체 채팅'(12/3)
+    { id: "chat", href: "/chat", label: "업체 채팅" },
     { id: "guide", href: "/guide", label: "백과" },
   ],
   // 실측 일정은 작업함과 같은 화면의 달력(/vendor/schedule)이에요
@@ -43,7 +46,7 @@ export const TABS: Partial<Record<HeaderKind, TabItem[]>> = {
   customer: [
     { id: "home", href: "/", label: "홈", icon: "home" },
     { id: "my", href: "/my", label: "내 공사", icon: "doc" },
-    { id: "chat", href: "/chat", label: "채팅", icon: "chat" },
+    { id: "chat", href: "/chat", label: "업체 채팅", icon: "chat" },
     { id: "notifications", href: "/notifications", label: "알림", icon: "bell", count: "notify" },
     { id: "account", href: "/account", label: "내 정보", icon: "user" },
   ],

@@ -8,3 +8,11 @@
 .chipBad { border-color: var(--mj-danger); background: var(--mj-danger-weak); cursor: default; }
 .chipBad small { color: var(--mj-danger); }
 .nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--mj-line-soft); }
+
+/* 12/4: 공사 날짜 표 칸(실측 표와 같은 틀). 낸 날 파랑 · 확정 초록 · 겹침 빨강 */
+.table tbody td { padding: 4px 2px; }
+.cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; border-radius: var(--mj-radius-field); font-size: var(--mj-type-caption); font-weight: var(--mj-weight-semibold); }
+.cell small { font-size: var(--mj-type-caption); font-weight: var(--mj-weight-regular); }
+.cOn { background: var(--mj-primary); color: var(--mj-text-inverse); }
+.cOk { background: var(--mj-green-50); color: var(--mj-green-700); border: 1px solid var(--mj-green-600); }
+.cBad { background: var(--mj-danger-weak); color: var(--mj-danger); border: 1px solid var(--mj-danger); }

@@ -21,7 +21,7 @@ test("제출할 때: 화면 위에서부터 첫 오류 칸으로 옮겨요", () 
 });
 
 test("제출 막기(#278 리뷰): 도배를 끄면 오류 칸이 없어도 손님 · 회원 · 고치기 모두 제출하지 않아요", () => {
-  // 화면 칩에서 도배를 꺼도 toHomeInfo는 늘 도배를 보내서, 막지 않으면 끈 도배가 공사 · 표준견적서에 들어가요
+  // 화면 칩에서 도배를 꺼도 toHomeInfo는 늘 도배를 보내서, 막지 않으면 끈 도배가 공사 · 시장견적서에 들어가요
   assert.equal(canSubmit([], false), false);
   assert.equal(canSubmit(["grade"], false), false);
   assert.equal(canSubmit(["grade"], true), false); // 오류 칸이 있으면 막아요

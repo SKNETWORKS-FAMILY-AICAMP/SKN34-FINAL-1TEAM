@@ -15,7 +15,7 @@ router = APIRouter(tags=["견적"])
 @router.get(
     "/projects/{project_id}/standard",
     response_model=StandardOut,
-    summary="표준견적서 (믿집 계산, 만든 사람 · 관리자)",
+    summary="시장견적서 (믿집 계산, 만든 사람 · 관리자)",
 )
 async def standard(
     project_id: uuid.UUID,

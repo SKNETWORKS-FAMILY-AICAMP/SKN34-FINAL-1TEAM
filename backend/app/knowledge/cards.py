@@ -32,11 +32,11 @@ CardTrade = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
 CardIntent = Literal["guide", "trade", "quote_explanation", "schedule"]
 # 믿집 서비스 규칙 카드(service.jsonl)가 인용하는 사용자 확정 화면 글 · 설계 결정. 지식 조각이 아니라 제품 규칙이다
 DOC_REFS: dict[str, str] = {
-    "doc:screen-c07": "9판 C07 표준견적서 화면 글",
+    "doc:screen-c07": "9판 C07 시장견적서 화면 글",
     "doc:screen-c09": "9판 C09 AI에게 묻기 첫 알림 글",
     "doc:screen-c10": "9판 C10 업체 보기 화면 글",
     "doc:screen-c13": "9판 C13 · D08 실측 일정 요청서 글",
-    "doc:screen-c57": "9판 C57 · C58 로그인 전 표준견적서 글",
+    "doc:screen-c57": "9판 C57 · C58 로그인 전 시장견적서 글",
     "doc:screen-c59": "9판 C59 가입 · 로그인 카드 글",
     "doc:rule-visit": "dev-04 실측 일정 결정(기한 48시간 · 반나절 고르기)",
     "doc:rule-thread": "dev-05 채팅 결정(실측 확정 뒤 대화)",

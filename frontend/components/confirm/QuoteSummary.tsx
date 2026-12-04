@@ -51,8 +51,8 @@ export function QuoteSummary({ r, projectId, standardTotal, title }: Props) {
         </div>
 
         <dl className={`mj-num ${s.qd}`}>
-          <dt>표준견적서</dt><dd>{won(standardTotal)}</dd>
-          {vs ? <><dt>표준견적서보다</dt><dd className={s.b}>{vs}</dd></> : null}
+          <dt>시장견적서</dt><dd>{won(standardTotal)}</dd>
+          {vs ? <><dt>시장견적서보다</dt><dd className={s.b}>{vs}</dd></> : null}
           {q.days ? <><dt>공사 기간</dt><dd>{q.days}일</dd></> : null}
           {q.valid_until ? (
             <><dt>유효기간</dt><dd>{day(q.valid_until)}까지{r.expired ? <> <span className="mj-st mj-st-bad">지났어요</span></> : null}</dd></>

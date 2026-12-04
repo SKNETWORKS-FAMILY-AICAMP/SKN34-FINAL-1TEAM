@@ -1,0 +1,20 @@
+/* 시연 조종(멘토 #22): 공정별 업체 줄 + 행동 단추. 360px에서도 넘치지 않게 단추는 줄바꿈 */
+.wrap { display: flex; flex-direction: column; gap: var(--mj-space-16); min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mj-space-8) var(--mj-space-12); padding: var(--mj-space-12) var(--mj-space-16); border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); }
+.bar > p { flex: 1 1 240px; min-width: 0; font-size: var(--mj-type-label); line-height: var(--mj-lh-body); }
+.hint { color: var(--mj-text-mute); }
+.ok { color: var(--mj-text); font-weight: var(--mj-weight-semibold); }
+.err { color: var(--mj-danger); font-weight: var(--mj-weight-semibold); }
+.group { display: flex; flex-direction: column; gap: var(--mj-space-8); padding: var(--mj-pad-group); border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); min-width: 0; }
+.gt { font-size: var(--mj-type-title-s); font-weight: var(--mj-weight-bold); }
+.rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.row { display: flex; flex-direction: column; gap: var(--mj-space-8); padding: var(--mj-space-12) 0; border-top: 1px solid var(--mj-line-soft); min-width: 0; }
+.row:first-child { border-top: 0; }
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mj-space-6) var(--mj-space-8); }
+.who b { font-size: var(--mj-type-body); font-weight: var(--mj-weight-bold); }
+.kind, .when { font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.acts { display: flex; flex-wrap: wrap; gap: var(--mj-space-8) var(--mj-space-12); }
+.act { display: flex; flex-direction: column; gap: var(--mj-space-4); flex: 1 1 180px; max-width: 280px; min-width: 0; }
+.ah { font-size: var(--mj-type-caption); line-height: var(--mj-lh-body); color: var(--mj-text-sub); }
+.wait { font-size: var(--mj-type-label); color: var(--mj-text-mute); }
+@media (max-width: 479px) { .act { max-width: none; flex-basis: 100%; } }

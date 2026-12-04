@@ -236,7 +236,7 @@ export function Gallery2() {
           { key: "3", at: "2026-11-19T09:05:00+09:00", who: "고객", what: "12.15(화) 오전으로 골랐어요" },
         ]} />
         <Accordion name="faq" items={[
-          { key: "q-grade", q: "합지랑 실크는 뭐가 달라요?", a: <p>합지는 종이 벽지, 실크는 겉에 비닐 막을 입힌 벽지예요. 표준견적서는 고른 벽지로 계산해요.</p> },
+          { key: "q-grade", q: "합지랑 실크는 뭐가 달라요?", a: <p>합지는 종이 벽지, 실크는 겉에 비닐 막을 입힌 벽지예요. 시장견적서는 고른 벽지로 계산해요.</p> },
           { key: "q-days", q: "공사는 며칠 걸려요?", a: <p>예상 공정표에서 반나절 단위로 보여요. 확정은 업체가 공사 날짜를 올린 뒤예요.</p> },
         ]} />
         <PhotoGrid label="올린 집 사진" photos={photos} onRemove={(k) => setPhotos((p) => p.filter((x) => x.key !== k))} />

@@ -1,6 +1,6 @@
 "use client";
 // 오른쪽 아래 '공사 상담' 버튼과 떠 있는 창 (시안 WProjectBChat · B안). 상담 API가 없어서 예시 데이터(lib/mock/ask.ts)로 답한다.
-// 질문 칩이나 입력한 말로 장면을 고른다. 공사 화면이면 창 맨 위에 표준견적서 합계를 보이고, 견적 설명의 숫자는 지금 공사의 저장된 표준견적서(GET /projects/{id}/standard)를
+// 질문 칩이나 입력한 말로 장면을 고른다. 공사 화면이면 창 맨 위에 시장견적서 합계를 보이고, 견적 설명의 숫자는 지금 공사의 저장된 시장견적서(GET /projects/{id}/standard)를
 // 읽어 그대로 보이기만 하고 화면에서 계산하지 않는다.
 // 창은 380 × 560, 폰(600px 아래)에서는 아래에서 올라오는 창. 닫기(X) · Esc로 닫고 '공사 상담' 버튼으로 돌아간다.
 // 업체 자세히 오른쪽 창이 열려 있으면 버튼이 창 왼쪽으로 비킨다(AskLauncher.module.css).
@@ -94,9 +94,9 @@ export function AskLauncher() {
           <div ref={log} className={s.log} role="log" aria-live="polite" aria-label="공사 상담 대화">
             {pid && cur ? (
               <div className={s.std}>
-                <span className={s.box}>표준견적서</span>
+                <span className={s.box}>시장견적서</span>
                 <span className="mj-num">합계 <strong>{won(cur.total)}</strong> · 부가세 포함</span>
-                <Link className="mj-lnk" href={`/projects/${pid}/standard`} aria-label="표준견적서 보기">보기</Link>
+                <Link className="mj-lnk" href={`/projects/${pid}/standard`} aria-label="시장견적서 보기">보기</Link>
               </div>
             ) : null}
             {/* 안내 문장 · 예시 질문은 첫 질문 전에만 보인다 */}
@@ -325,7 +325,7 @@ function PriceA({ pid, std }: { pid: string | null; std: Std | null | undefined 
         <p>{PRICE.say}</p>
         {note ? <p className="mj-small">{note}</p> : null}
         <div className={s.acts}>
-          <Link className="mj-btn mj-btn-sec mj-btn-sm" href={pid ? `/projects/${pid}/standard` : "/my"}>{pid ? "표준견적서 보기" : "내 공사에서 표준견적서 보기"}</Link>
+          <Link className="mj-btn mj-btn-sec mj-btn-sm" href={pid ? `/projects/${pid}/standard` : "/my"}>{pid ? "시장견적서 보기" : "내 공사에서 시장견적서 보기"}</Link>
         </div>
       </Bot>
     );

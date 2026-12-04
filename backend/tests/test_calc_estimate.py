@@ -1,4 +1,4 @@
-"""가견적 계산: 업체 단가 × 표준견적서 수량, 포함 줄 0원, 단가 없는 줄은 빼고 남긴다."""
+"""가견적 계산: 업체 단가 × 시장견적서 수량, 포함 줄 0원, 단가 없는 줄은 빼고 남긴다."""
 
 from decimal import Decimal
 
@@ -109,7 +109,7 @@ def test_price_rows_match_calc_lines():
         lines += [("floor", None, ln) for ln in f.lines]
     t = tile.quote(tile.TileInput(Decimal("105.8"), "supply", tile.ITEMS, True), TILE_2026H2)
     lines += [("tile", None, ln) for ln in t.lines]
-    # v3 줄(dobae_v3, 1201~1208)은 표준견적서 줄이 아니라 계산 엔진 수량(QtyV3)으로 센다(test_v3_calc_estimate_*)
+    # v3 줄(dobae_v3, 1201~1208)은 시장견적서 줄이 아니라 계산 엔진 수량(QtyV3)으로 센다(test_v3_calc_estimate_*)
     rows = {(t, r.key): r for t, rs in PRICE_ROWS.items() if t != "dobae_v3" for r in rs}
     seen = set()
     for trade, grade, ln in lines:

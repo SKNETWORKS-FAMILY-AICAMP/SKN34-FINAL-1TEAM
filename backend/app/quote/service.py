@@ -1,6 +1,6 @@
-"""표준견적서(믿집 계산)와 업체 실측 견적서.
+"""시장견적서(믿집 계산)와 업체 실측 견적서.
 
-표준견적서는 처음 볼 때 계산해 저장하고, 집 정보(rev) · 산식 · 단가 · 시장 가격 · 공간 몫 판이 그대로면
+시장견적서는 처음 볼 때 계산해 저장하고, 집 정보(rev) · 산식 · 단가 · 시장 가격 · 공간 몫 판이 그대로면
 저장본을 쓴다. 하나라도 바뀌면 새 버전을 쌓는다(예전 버전은 남는다). 숫자는 모두 계산 엔진이 만든다.
 v3(C07 · C60 · D01): 도배는 calc.dobae.standard_v3 — 도배지 줄만 벽지 평 × 시장 평균 가격(market_ver 고정),
 부분 공사는 공간 몫 표(share_ver 고정)로 벽 · 천장 면적을 줄인다. v2 공사는 전체 공사(벽 + 천장)로 본다.
@@ -105,7 +105,7 @@ def home_v3(p: ProjectOut, grade: str | None = None) -> dobae.HomeV3:
 
 
 def standard_v3(h: dobae.HomeV3, crew: int | None = None) -> dobae.StandardV3:
-    """v3 도배 표준견적서 (계산 엔진 + refprice 판). 손님 계산 · 가견적도 같은 함수 꼴을 쓴다."""
+    """v3 도배 시장견적서 (계산 엔진 + refprice 판). 손님 계산 · 가견적도 같은 함수 꼴을 쓴다."""
     dp = replace(DOBAE_2026H2, crew=crew) if crew else DOBAE_2026H2
     return dobae.standard_v3(h, dp, paper_market(h.grade), SPACE_SHARE_2026_11, HOUSE_2026H2)
 
@@ -113,7 +113,7 @@ def standard_v3(h: dobae.HomeV3, crew: int | None = None) -> dobae.StandardV3:
 def mok_doors_share(p: ProjectOut) -> tuple[int, str, Decimal, tuple[str, ...]]:
     """목공 방문 개수 · 그 설명 · 공간 몫 · 고른 공간 kind.
     - 부분 목공(v3): 고른 방 수 · 고른 공간 몫
-    - 전체 목공(v3): 시장 단가 표준견적서와 같은 '방 + 욕실' 어림(평형 기준)
+    - 전체 목공(v3): 시장 단가 시장견적서와 같은 '방 + 욕실' 어림(평형 기준)
     - v2 공사: 목공을 고른 공간 중 이름에 '방'이 든 곳(최소 1)"""
     t = p.trades.mokgong
     assert t is not None
@@ -279,8 +279,8 @@ def _fresh(row: StandardQuote, p: ProjectOut, c: TradeCalc) -> bool:
 
 
 def standard_basis(std: StandardQuote, p: ProjectOut) -> int:
-    """고객에게 보이는 그 공정 표준견적서 금액(부가세 포함) = 화면이 보여 주는 그 공정 표준견적서 금액.
-    화면이 시장 단가 견적을 보일 때만 시장 단가(2026-11-26 팀 결정 #207), 아니면 공공 기준 표준견적서(#252 리뷰:
+    """고객에게 보이는 그 공정 시장견적서 금액(부가세 포함) = 화면이 보여 주는 그 공정 시장견적서 금액.
+    화면이 시장 단가 견적을 보일 때만 시장 단가(2026-11-26 팀 결정 #207), 아니면 공공 기준 시장견적서(#252 리뷰:
     목공만 하는 공사). 부분 공사도 고른 공간 몫으로 센 시장 단가(2026-11-30). 목공은 고른 목공 할 곳만,
     마루가 데코타일이면 공공 기준. 개요 금액 · 서류 · 업체 비교가 모두 이 값 하나를 쓴다."""
     trades = {std.trade} | {t for t in ("dobae", "mokgong") if getattr(p.trades, t) is not None}
@@ -311,7 +311,7 @@ def standard_basis(std: StandardQuote, p: ProjectOut) -> int:
 
 
 async def ensure_standard(s: AsyncSession, p: ProjectOut) -> dict[str, StandardQuote]:
-    """이 집의 최신 표준견적서(공정별). 없거나 바뀌었으면 새 버전을 저장하고 commit한다."""
+    """이 집의 최신 시장견적서(공정별). 없거나 바뀌었으면 새 버전을 저장하고 commit한다."""
     latest = await _latest(s, p.id)
     wanted = {t.trade: t for t in calc_trades(p)}
     stale = [t for t in wanted if t not in latest or not _fresh(latest[t], p, wanted[t])]
@@ -393,7 +393,7 @@ async def _lines(s: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[
 async def latest_of(
     s: AsyncSession, project_ids: list[uuid.UUID]
 ) -> dict[tuple[uuid.UUID, str], StandardQuote]:
-    """프로젝트 · 공정마다 저장된 최신 표준견적서 (새로 계산하지 않는다). 평 · 면적 표시에 쓴다."""
+    """프로젝트 · 공정마다 저장된 최신 시장견적서 (새로 계산하지 않는다). 평 · 면적 표시에 쓴다."""
     if not project_ids:
         return {}
     sub = (
@@ -418,7 +418,7 @@ async def latest_of(
 async def standard_trade(
     s: AsyncSession, p: ProjectOut, trade: str
 ) -> tuple[StandardQuote, list[StandardQuoteLine]] | None:
-    """이 집 최신 표준견적서 한 공정과 그 줄 (그 공정을 고르지 않았으면 None). 가견적 수량에 쓴다."""
+    """이 집 최신 시장견적서 한 공정과 그 줄 (그 공정을 고르지 않았으면 None). 가견적 수량에 쓴다."""
     row = (await ensure_standard(s, p)).get(trade)
     if row is None:
         return None
@@ -581,7 +581,7 @@ def floor_quotes(
     area_m2: Decimal, area_basis: str
 ) -> list[tuple[str, str, market_quote.Quote, str]]:
     """집 전체 바닥을 강마루 · 장판(두께 셋)으로 깔 때의 시장 단가 견적: (종류, 이름, 견적, 면적 설명).
-    참고 금액이에요. 업체 가견적 · 표준견적서 합계에는 넣지 않아요."""
+    참고 금액이에요. 업체 가견적 · 시장견적서 합계에는 넣지 않아요."""
     out = []
     for key, name in FLOOR_NAMES.items():
         q, note = market_calc(
@@ -609,7 +609,7 @@ def market_part(p: ProjectOut) -> dict:
 def market_of(
     st: StandardOut, mok_items: list[str] | None = None, part: dict | None = None
 ) -> tuple[market_quote.Quote, str] | None:
-    """내 공사 시장 단가 견적(표준견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
+    """내 공사 시장 단가 견적(시장견적서, 2026-11-26 팀 결정 #207). 목공을 고른 공사는 목공도 켜고,
     고른 목공 할 곳(mok_items)을 선택 항목으로 맞춰요(모르면 235건에서 흔한 것).
     마루만 하는 공사는 공정별 시장 단가(market_parts_of)와 같은 마루 견적이에요(공종 7가지 조합 모두 시장 단가)."""
     d = next((t for t in st.trades if t.trade == "dobae"), None)
@@ -639,7 +639,7 @@ def market_of(
 def market_parts_of(
     st: StandardOut, mok_items: list[str] | None = None, part: dict | None = None
 ) -> list[tuple[str, market_quote.Quote, str]]:
-    """공정마다 따로 계산한 시장 단가 표준견적서(공정 탭, 2026-11-27): (공정, 견적, 면적 설명).
+    """공정마다 따로 계산한 시장 단가 시장견적서(공정 탭, 2026-11-27): (공정, 견적, 면적 설명).
     그 공정만 하는 공사로 계산해서 경비 · 부가세까지 든 금액이에요. 부분 공사는 part(공간 몫)로 세요."""
     d = next((t for t in st.trades if t.trade == "dobae"), None)
     return market_parts(
@@ -663,8 +663,8 @@ def market_parts(
     mok_items: list[str] | None,
     part: dict | None,
 ) -> list[tuple[str, market_quote.Quote, str]]:
-    """공정별 시장 단가 표준견적서 (가입 뒤 공사 · 로그인 전 손님 계산이 같이 써요).
-    trades는 공정(.trade)이 있는 것, 마루는 표준견적서 줄(.lines · supply · vat · total)도 있어야 해요"""
+    """공정별 시장 단가 시장견적서 (가입 뒤 공사 · 로그인 전 손님 계산이 같이 써요).
+    trades는 공정(.trade)이 있는 것, 마루는 시장견적서 줄(.lines · supply · vat · total)도 있어야 해요"""
     if not market_basis.screen_market({t.trade for t in trades}):
         return []
     out = []
@@ -695,9 +695,9 @@ def _floor_quote(
     part: dict | None = None,
 ) -> tuple[market_quote.Quote, str]:
     """마루(강마루) 시장 단가 견적: 바닥 참고 금액(floor_quotes)과 같은 계산이에요.
-    데코타일은 시장 실견적이 없어 표준견적서 줄을 시장 견적 모양으로 옮겨요"""
+    데코타일은 시장 실견적이 없어 시장견적서 줄을 시장 견적 모양으로 옮겨요"""
     if any(ln.key == "deco" for ln in t.lines):
-        return _floor_market(pyeong, t), "공급 평형 기준 · 데코타일은 표준견적서 그대로"
+        return _floor_market(pyeong, t), "공급 평형 기준 · 데코타일은 시장견적서 그대로"
     q, note = market_calc(
         pyeong=None,
         area_m2=area_m2,
@@ -719,7 +719,7 @@ _FLOOR_KIND = {
 
 
 def _floor_market(pyeong: Decimal, t: StandardTradeOut) -> market_quote.Quote:
-    """데코타일 표준견적서 줄(합계에 들어가는 줄) → 시장 견적 모양. 금액 · 합계는 저장된 표준견적서 값 그대로.
+    """데코타일 시장견적서 줄(합계에 들어가는 줄) → 시장 견적 모양. 금액 · 합계는 저장된 시장견적서 값 그대로.
     모은 업체 견적서가 없어 표본 수는 0(화면은 표준일위대가 · 팀 가정값으로 안내)"""
     name = FLOOR_MARKET[t.trade][0]
     lines = [
@@ -1145,7 +1145,7 @@ def _brief(r: VendorQuote) -> QuoteBriefOut:
 
 
 async def standard_versions(s: AsyncSession, project_id: uuid.UUID) -> list[StandardQuote]:
-    """이 집 표준견적서 모든 버전 (공정 · 버전 순). 서류 목록에 쓴다."""
+    """이 집 시장견적서 모든 버전 (공정 · 버전 순). 서류 목록에 쓴다."""
     q = (
         select(StandardQuote)
         .where(StandardQuote.project_id == project_id)

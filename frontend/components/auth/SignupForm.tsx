@@ -1,7 +1,7 @@
 "use client";
 // 이메일 가입 · 약관 동의(C05). 가입하면 바로 로그인돼요(API가 세션 쿠키를 심어요).
 // - 검사는 '가입하고 업체 보기'를 누를 때 한 번(I6 B), 오류는 칸 아래, 첫 틀린 칸으로 초점을 옮겨요.
-// - 가입이 끝나면 기기에 둔 답과 표준견적서를 내 공사로 옮기고(POST /projects + Idempotency-Key) 업체 보기로 가요(N1 A · dev-03).
+// - 가입이 끝나면 기기에 둔 답과 시장견적서를 내 공사로 옮기고(POST /projects + Idempotency-Key) 업체 보기로 가요(N1 A · dev-03).
 // - 휴대폰은 선택이에요(9판). 업체에는 가지 않아요.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";

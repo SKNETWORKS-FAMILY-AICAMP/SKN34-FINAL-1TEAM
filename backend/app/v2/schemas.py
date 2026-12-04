@@ -286,7 +286,7 @@ class V2QuoteOut(BaseModel):
     price_ver: str  # 공공 단가 버전 (v10 CALC.PRICE_VER)
 
 
-# ---- 출력: 표준견적서 총괄표 (calc.quote_sheet) ----
+# ---- 출력: 시장견적서 총괄표 (calc.quote_sheet) ----
 class V2SheetLineOut(BaseModel):
     key: str
     name: str
@@ -785,7 +785,7 @@ class V2AskHealthOut(BaseModel):
     live: bool
 
 
-# ---- 도배 · 목공 표준견적서 (calc.market_quote, 업체 견적 235건 시장 단가) ----
+# ---- 도배 · 목공 시장견적서 (calc.market_quote, 업체 견적 235건 시장 단가) ----
 MqOption = Literal["doors", "jungmun", "entry_hw", "board", "insulation", "bath_board"]
 
 
@@ -883,7 +883,7 @@ class V2MqOut(BaseModel):
 
 
 class V2MqPartOut(BaseModel):
-    """공정 하나만 따로 계산한 시장 단가 표준견적서 (공정 탭). 마루는 시장 실견적 표준견적서 줄"""
+    """공정 하나만 따로 계산한 시장 단가 시장견적서 (공정 탭). 마루는 시장 실견적 시장견적서 줄"""
 
     trade: Literal["dobae", "mokgong", "floor"]
     quote: V2MqOut
@@ -891,4 +891,4 @@ class V2MqPartOut(BaseModel):
 
 class V2MqPartsOut(BaseModel):
     parts: list[V2MqPartOut]
-    total: int = Field(description="공종별 표준견적서 금액을 합친 값 (부가세 포함)")
+    total: int = Field(description="공종별 시장견적서 금액을 합친 값 (부가세 포함)")

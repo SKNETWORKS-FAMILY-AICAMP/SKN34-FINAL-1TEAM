@@ -33,14 +33,14 @@ export function ProposeForm({ v }: { v: VendorVisitV3 }) {
   const [idem] = useState(newKey);
   const chosen = v.booked;
 
-  // 후보 반나절은 엔진이 고른 것(propose_options)만 써요. 화면이 날짜를 늘어놓지 않아요
-  const options = v.propose_options;
+  // 후보는 엔진이 고른 것(propose_options)만 써요. 화면이 날짜를 늘어놓지 않아요. 12/4: 하루 한 칸(시각은 채팅으로)
+  const options = v.propose_options.filter((o, i, a) => a.findIndex((x) => x.day === o.day) === i);
 
   async function go() {
     if (busy) return;
     if (!reason) { setErr("제안하는 이유를 골라 주세요."); return; }
     if (reason === "other" && !note.trim()) { setErr("그 밖이면 이유를 한 줄로 적어 주세요."); return; }
-    if (!picked.length) { setErr("제안할 반나절을 1개 이상 골라 주세요."); return; }
+    if (!picked.length) { setErr("제안할 날을 1개 이상 골라 주세요."); return; }
     setErr(null);
     setBusy(true);
     try {
@@ -66,12 +66,12 @@ export function ProposeForm({ v }: { v: VendorVisitV3 }) {
         <Group>
           <ChoiceChips
             multiple
-            legend="제안할 반나절 · 3개까지"
+            legend="제안할 날 · 3개까지 · 시각은 채팅으로"
             options={options.map((o) => ({ value: key(o.day, o.half as Half), label: halfDayText(o.day, o.half as Half), disabled: picked.length >= 3 && !picked.includes(key(o.day, o.half as Half)) }))}
             value={picked}
             onChange={(x) => { setPicked(x.slice(0, 3)); setErr(null); }}
           />
-          {!options.length ? <Small>고객 희망 기간 안에 제안할 수 있는 반나절이 없어요.</Small> : null}
+          {!options.length ? <Small>고객 희망 기간 안에 제안할 수 있는 날이 없어요.</Small> : null}
           {v.wish_start && v.wish_end ? <Small>고객 희망 기간({rangeText(v.wish_start, v.wish_end)}) 안에서 골라요.</Small> : null}
         </Group>
         {err ? <p className={s.err} role="alert"><Icon name="error" size={16} />{err}</p> : null}

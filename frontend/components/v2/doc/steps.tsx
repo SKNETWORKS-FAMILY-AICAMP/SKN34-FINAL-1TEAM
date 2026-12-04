@@ -24,7 +24,7 @@ function QuoteSumCard({ q }: { q: Quote }) {
   return (
     <div className="card v3sum">
       <div>
-        <h3>표준견적서</h3>
+        <h3>시장견적서</h3>
         <p className="muted">{`${q.inp.py}평${q.inp.measured ? ` · 도면 ${q.inp.measured.name} 수량` : ""} · ${names.join(" · ")}`}</p>
       </div>
       <div className="kpi main">
@@ -77,12 +77,12 @@ export async function quoteStep() {
     q = await loadQuote();
   } catch (e) {
     if (!stillHere(ep)) return;
-    await bot(`표준견적서를 계산하지 못했어요. ${errorText(e)}`);
+    await bot(`시장견적서를 계산하지 못했어요. ${errorText(e)}`);
     quick([["다시 해 보기", () => quoteStep()]]);
     return;
   }
   if (!stillHere(ep)) return;
-  await bot("표준견적서가 나왔어요.", <QuoteSumCard q={q} />);
+  await bot("시장견적서가 나왔어요.", <QuoteSumCard q={q} />);
   quick([
     ["공정표 보기", () => schedStep()],
     ["계약 전 점검", () => F.checkStep?.("contract")],
@@ -92,7 +92,7 @@ export async function quoteStep() {
 }
 
 export function openQuoteDoc() {
-  openOverlay((close) => <DocShell title="표준견적서" close={close}>{() => <QuoteDocBody />}</DocShell>);
+  openOverlay((close) => <DocShell title="시장견적서" close={close}>{() => <QuoteDocBody />}</DocShell>);
 }
 
 /** 견적 설명 에이전트: 저장된 금액을 풀이만 한다. 서버가 같은 입력으로 견적을 다시 계산해 설명하고 숫자를 검사한다 */
@@ -102,11 +102,11 @@ export async function explainQuote(question?: string, label = "금액 풀이") {
     if (!cachedQuote()) await loadQuote();
   } catch (e) {
     if (!stillHere(ep)) return;
-    await bot(`표준견적서를 계산하지 못했어요. ${errorText(e)}`);
+    await bot(`시장견적서를 계산하지 못했어요. ${errorText(e)}`);
     return;
   }
   if (!stillHere(ep)) return;
-  const ask = question || "이 표준견적서 금액이 어떻게 나왔는지 쉽게 풀어 주세요. 가장 큰 줄 두세 개와 실측 뒤 바뀔 수 있는 것을 알려 주세요.";
+  const ask = question || "이 시장견적서 금액이 어떻게 나왔는지 쉽게 풀어 주세요. 가장 큰 줄 두세 개와 실측 뒤 바뀔 수 있는 것을 알려 주세요.";
   if (!F.agentAnswer) {
     if (!question) me(label);
     await bot(FAIL);
@@ -134,13 +134,13 @@ export async function bandWhy() {
     return (
       <li key={t.trade}>
         <b>{t.ko}</b>
-        {` 표준견적서 ${approxMan(g.from)} → 시장 기준 ${approxMan(g.to)}(부가세 별도). 큰 이유: ` +
+        {` 시장견적서 ${approxMan(g.from)} → 시장 기준 ${approxMan(g.to)}(부가세 별도). 큰 이유: ` +
           top.map((s) => `${s.name} ${s.d > 0 ? "+" : "−"}${Math.round(Math.abs(s.d) / 10000).toLocaleString("ko-KR")}만 원`).join(" · ")}
       </li>
     );
   });
   await bot(
-    "표준견적서는 공공 기준(표준시장단가 · 시중노임단가)으로 계산해서 업체 견적과 달라요. 그래서 같은 줄에 시장 값을 넣은 '시장 기준'을 같이 보여요.",
+    "시장견적서는 공공 기준(표준시장단가 · 시중노임단가)으로 계산해서 업체 견적과 달라요. 그래서 같은 줄에 시장 값을 넣은 '시장 기준'을 같이 보여요.",
     <div className="card">
       <ul className="notes band-why">{cards}</ul>
       <p className="muted">시장 기준은 2025~2026년에 공개된 실견적(숨고 · 커뮤니티 · 블로그 · 업체 사이트)과 시장 조사로 맞췄어요. 지역 · 업체 · 자재마다 달라요.</p>

@@ -45,7 +45,7 @@ export function WithdrawButton({ vendor }: { vendor: boolean }) {
   const [busy, setBusy] = useState(false);
   const items = vendor
     ? ["회원 정보 (이름 · 이메일)", "사업자등록증과 업체 정보", "로그인 기록"]
-    : ["회원 정보 (이름 · 휴대폰 · 이메일)", "만든 공사와 표준견적서 · 사진 · 도면", "로그인 기록", "진행 중인 공사 기록과 업체에 보이던 연락처"];
+    : ["회원 정보 (이름 · 휴대폰 · 이메일)", "만든 공사와 시장견적서 · 사진 · 도면", "로그인 기록", "진행 중인 공사 기록과 업체에 보이던 연락처"];
 
   function open() { setErr(""); dlg.current?.showModal(); setTimeout(() => pw.current?.focus(), 0); }
   function close() { dlg.current?.close(); }

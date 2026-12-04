@@ -1,5 +1,5 @@
 // 상담 API가 생기면 바꾸는 예시 데이터. 발표 자료의 '묻기' 장면 4개(시작 안내 · 도배 상담 · 두 공정 · 견적 설명)와
-// 입력한 말로 장면을 고르는 낱말 맞추기. 금액 · 수량은 여기 두지 않는다(견적 설명은 저장된 표준견적서에서 읽는다).
+// 입력한 말로 장면을 고르는 낱말 맞추기. 금액 · 수량은 여기 두지 않는다(견적 설명은 저장된 시장견적서에서 읽는다).
 
 export type Scene = "guide" | "dobae" | "both" | "price";
 export type Reply = Scene | "out" | "none";
@@ -33,12 +33,12 @@ export const GUIDE = {
   steps: [
     "관리사무소 공사 신고 · 이웃 동의서",
     "예상 공정표로 순서 확인 (목공 → 도배)",
-    "표준견적서로 기준 금액 확인",
+    "시장견적서로 기준 금액 확인",
     "업체 고르기에서 가견적 비교 · 실측 요청",
   ],
   // 공사 화면이면 그 공사의 화면으로, 아니면 견적 받기 · 내 공사로 보낸다
   acts: [
-    { sub: "standard", label: "표준견적서 보기" },
+    { sub: "standard", label: "시장견적서 보기" },
     { sub: "plan", label: "예상 공정표 보기" },
   ],
   actsNoProject: [
@@ -110,7 +110,7 @@ export const BOTH_QS: { trade: string; items: BothQ[] }[] = [
 /** 정리 카드에 쓰는 이름 */
 export const BOTH_SUM: Record<BothKey, string> = { molding: "천장 몰딩 길이", base: "걸레받이", wall: "기존 벽지", grade: "도배 유형" };
 
-/** 4. 견적 설명 (숫자는 저장된 표준견적서 줄에서 읽는다) */
+/** 4. 견적 설명 (숫자는 저장된 시장견적서 줄에서 읽는다) */
 export const PRICE = {
   lineKey: "molding",
   say: "천장 몰딩 길이에 1m당 표준 단가를 곱한 금액이에요. 길이는 실측 때 다시 재요.",
@@ -118,9 +118,9 @@ export const PRICE = {
   estimated: "평형으로 어림한 길이",
   basis: "근거",
   basisLink: "/legal#prices",
-  loading: "표준견적서를 읽고 있어요.",
-  noLine: "이 공사의 표준견적서에는 천장 몰딩 줄이 없어요.",
-  noProject: "공사 화면에서 물어보면 그 공사의 표준견적서 금액으로 풀어 드려요.",
+  loading: "시장견적서를 읽고 있어요.",
+  noLine: "이 공사의 시장견적서에는 천장 몰딩 줄이 없어요.",
+  noProject: "공사 화면에서 물어보면 그 공사의 시장견적서 금액으로 풀어 드려요.",
 };
 
 /** 맞는 장면이 없거나 범위 밖일 때 */

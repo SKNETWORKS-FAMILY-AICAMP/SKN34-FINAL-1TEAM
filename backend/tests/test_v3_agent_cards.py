@@ -79,7 +79,7 @@ def test_guest_cards_are_service_cards():
     assert len(g) >= 3
     assert all(c.trade == "common" and c.kind == "서비스" for c in g)
     first = [c.keys[0] for c in g]
-    assert "표준견적서는 업체 견적이에요?" in first and "실측은 돈이 들어요?" in first
+    assert "시장견적서는 업체 견적이에요?" in first and "실측은 돈이 들어요?" in first
 
 
 def test_deep_trade_asks_use_known_slots():

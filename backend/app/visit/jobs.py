@@ -218,7 +218,6 @@ async def on_reminder(s: AsyncSession, job: Job, now: datetime) -> bool | Outcom
     key = f"visit_reminder:{v.id}:{v.booked_day:%Y%m%d}{v.booked_half}"
     if await repo.noticed(s, owner, key):
         return False
-    half = svc.HALF_LABEL[v.booked_half]
     tail = (
         ""
         if await repo.address_sent(s, v.project_id, v.vendor_id)
@@ -228,7 +227,7 @@ async def on_reminder(s: AsyncSession, job: Job, now: datetime) -> bool | Outcom
         s,
         user_id=owner,
         kind="visit_reminder",
-        body=f"내일 {half} 실측이에요 · {v.vendor_name}{tail}",
+        body=f"내일 실측이에요 · {v.vendor_name}{tail}",
         link=link("visit_reminder", pid=v.project_id, vid=v.id, trade=v.trade),
         dedup_key=key,
         project_id=v.project_id,
@@ -239,7 +238,7 @@ async def on_reminder(s: AsyncSession, job: Job, now: datetime) -> bool | Outcom
         s,
         user_id=v.vendor_id,
         kind="visit_reminder",
-        body=f"내일 {half} 실측이에요 · {svc.area_label(h, std) or h.sgg}",
+        body=f"내일 실측이에요 · {svc.area_label(h, std) or h.sgg}",
         link=f"/vendor/requests/{v.id}",
         dedup_key=key,
     )

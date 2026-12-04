@@ -250,10 +250,10 @@ def test_one_kind_shows_lines_and_total_outside_the_standard_total():
     ]
     assert a.calc[-1].amount == kang.total
     assert a.calc[-1].label == "강마루 참고 금액(부가세 포함)" and a.calc[-1].note == ""
-    # 줄은 이 바닥재 합계에 들어가고(화면에 '합계 밖'이 되풀이되지 않게), 합계만 표준견적서 밖이에요
+    # 줄은 이 바닥재 합계에 들어가고(화면에 '합계 밖'이 되풀이되지 않게), 합계만 시장견적서 밖이에요
     assert [c.in_total for c in a.calc] == [True] * len(kang.lines) + [False]
     words = _words(a)
-    assert words.count("표준견적서 합계에는 안 들어가요") == 1 and words.count("부가세") == 1
+    assert words.count("시장견적서 합계에는 안 들어가요") == 1 and words.count("부가세") == 1
     assert "1.2" not in words and "평형" not in words
     assert price.INTRO in _words(a) and price.LEFT_OUT in _words(a)
     assert "도배 · 목공" not in _words(a)
@@ -399,7 +399,7 @@ _KQ = quote_service.floor_quotes(Decimal("84.9"), "exclusive")[0][2]
 KANG_EST = market_facts(replace(_KQ, trades=[replace(_KQ.trades[0], name="마루")]))
 OWN = FACTS.model_copy(update={"trades": ["dobae", "floor"], "standard": KANG_EST})
 OWN_REFS = [*(f"standard.lines.{ln.key}" for ln in KANG_EST.lines), "standard.trades.floor"]
-OWN_HEAD = f"우리 집 표준견적서의 마루 합계는 {price.won(KANG_EST.total)}이에요(부가세 포함)."
+OWN_HEAD = f"우리 집 시장견적서의 마루 합계는 {price.won(KANG_EST.total)}이에요(부가세 포함)."
 
 
 def _first(a):
@@ -443,12 +443,12 @@ def test_deco_tile_in_the_estimate_shows_its_lines_instead_of_asking_a_vendor():
     a = _ask("데코타일 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
     # 공종 합계가 없는 사실이면 줄만 보여요
     assert [c.ref for c in a.calc] == ["standard.lines.floor-deco-0"]
-    assert _first(a) == "우리 집 표준견적서에 든 데코타일 줄이에요."
+    assert _first(a) == "우리 집 시장견적서에 든 데코타일 줄이에요."
     total = TradeTotalFact(trade="floor", name="마루", supply=70, vat=7, total=77)
     st2 = st.model_copy(update={"trades": [total]})
     a = _ask("데코타일 얼마예요?", facts=FACTS.model_copy(update={"standard": st2}))
     assert [c.ref for c in a.calc] == ["standard.lines.floor-deco-0", "standard.trades.floor"]
-    assert _first(a) == "우리 집 표준견적서의 마루 합계는 77원이에요(부가세 포함)."
+    assert _first(a) == "우리 집 시장견적서의 마루 합계는 77원이에요(부가세 포함)."
     assert price.ESTIMATE_LINES.format(name="데코타일") in _words(a)
     # 견적서에 없는 강마루는 참고 금액이에요
     kang = _ask("강마루 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
@@ -560,7 +560,7 @@ def test_llm_cannot_write_a_price_of_its_own(monkeypatch):
 def test_price_notices_said_again_by_the_llm_are_echoes():
     notes = [price.INTRO, price.MARU_KANG, price.OWN_AREA, price.LEFT_OUT, price.CHECK]
     said = [
-        "참고 금액이고 표준견적서 합계에는 포함되지 않아요.",
+        "참고 금액이고 시장견적서 합계에는 포함되지 않아요.",
         "강마루 기준이에요.",
         "걷어내기·걸레받이·현관과 발코니 타일은 이 금액에 포함되지 않아요.",
         "실측 뒤 업체 견적서에서 확인해 보세요.",

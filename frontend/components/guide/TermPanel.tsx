@@ -43,7 +43,7 @@ export function TermLink({ term, inPanel, ...rest }: Omit<ComponentProps<typeof 
   );
 }
 
-/** onClose: 주소(?term=)를 쓰지 않고 그 화면이 직접 여닫을 때(표준견적서 받기 도움말 '자세히') */
+/** onClose: 주소(?term=)를 쓰지 않고 그 화면이 직접 여닫을 때(시장견적서 받기 도움말 '자세히') */
 export function TermPanel({ id, label, head, children, onClose }: { id: string; label: string; head: ReactNode; children: ReactNode; onClose?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);

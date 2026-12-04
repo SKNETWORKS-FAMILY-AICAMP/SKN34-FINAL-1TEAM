@@ -1,5 +1,5 @@
 // 기본 정보 · 요청 뒤 잠김(C50): 실측 요청을 보내면 업체가 받은 내용과 같아야 해서 바꿀 수 없어요(점검판 P3-1).
-// 한 공사 화면의 '기본 정보'와 표준견적서 '바꾸기'가 이 화면을 열어요. 다른 조건으로 보려면 새로 받아요.
+// 한 공사 화면의 '기본 정보'와 시장견적서 '바꾸기'가 이 화면을 열어요. 다른 조건으로 보려면 새로 받아요.
 import { Icon } from "@/components/ui/Icon";
 import { dateShort } from "@/lib/format";
 import { summaryRows, type InfoDraft } from "@/lib/guest/info";

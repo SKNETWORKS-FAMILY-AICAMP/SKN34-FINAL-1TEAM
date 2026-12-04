@@ -1,4 +1,4 @@
-"""손님 표준견적서(POST /guest/standard, dev-03 · C57)와 읍면동 목록(GET /regions/{sido}/{sgg}).
+"""손님 시장견적서(POST /guest/standard, dev-03 · C57)와 읍면동 목록(GET /regions/{sido}/{sgg}).
 로그인 없이 계산만 하고 DB에 아무것도 쓰지 않는다. 지역 밖 · 모르는 칸은 422."""
 
 from datetime import timedelta
@@ -82,7 +82,7 @@ def test_budget_fit_and_partial_scope(api):
 
 
 def test_mokgong_doors_follow_rooms_and_partial_share(api):
-    # 전체 목공: 방문은 평형으로 어림한 방 + 욕실(21평 = 방 3 + 욕실 1 = 4개, 시장 단가 표준견적서와 같음)
+    # 전체 목공: 방문은 평형으로 어림한 방 + 욕실(21평 = 방 3 + 욕실 1 = 4개, 시장 단가 시장견적서와 같음)
     full = api.post(URL, json={**HOME, "mokgong": ["door", "molding"]})
     assert full.status_code == 200, full.text
     fm = full.json()["parts"][0]
@@ -129,7 +129,7 @@ def test_unknown_fields_and_bad_shapes_are_422(api):
 
 
 def test_every_district_gets_a_standard_quote(api):
-    # 표준견적서는 모든 시 · 군 · 구에서 나와요(업체는 업체 고르기에서 시공 지역으로 걸러요). 동은 안 받아도 돼요
+    # 시장견적서는 모든 시 · 군 · 구에서 나와요(업체는 업체 고르기에서 시공 지역으로 걸러요). 동은 안 받아도 돼요
     home = {k: v for k, v in HOME.items() if k != "emd"}
     for over in ({}, {"sgg": "강남구"}, {"sido": "busan", "sgg": "해운대구"}, {"emd": "역삼동"}):
         r = api.post(URL, json={**home, **over})

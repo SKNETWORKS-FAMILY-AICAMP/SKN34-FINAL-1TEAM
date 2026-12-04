@@ -117,8 +117,7 @@ def test_tabs_states_and_due_order(api):
     day = TODAY + timedelta(days=5)
     assert sched["id"] == v["booked"] and sched["state"] == {"icon": "ok", "label": "실측 확정"}
     assert (
-        sched["next"]["label"]
-        == f"{day.month}.{day.day}({'월화수목금토일'[day.weekday()]}) 오전 실측"
+        sched["next"]["label"] == f"{day.month}.{day.day}({'월화수목금토일'[day.weekday()]}) 실측"
     )
     (done,) = api.get(INBOX, params={"tab": "done"}).json()["items"]
     assert done["id"] == v["old"] and done["state"]["icon"] == "done" and done["closed_at"]

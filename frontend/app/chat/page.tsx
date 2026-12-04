@@ -18,7 +18,7 @@ export default async function ChatListPage() {
   const today = todaySeoul();
   return (
     <>
-      <AppHeader only="phone" phone={{ title: "채팅" }} />
+      <AppHeader only="phone" phone={{ title: me.role === "customer" ? "업체 채팅" : "채팅" }} />
       <main id="main" className={s.main}>
         <h1 className="mj-sr">채팅</h1>
         {threads.length ? (
@@ -49,9 +49,9 @@ async function CustomerEmpty() {
       <EmptyState
         icon="chat"
         title={<>실측을 요청하면<br />업체와 채팅할 수 있어요</>}
-        action={pid ? <Button variant="text" arrow href={`/projects/${encodeURIComponent(pid)}/visits`}>실측 일정 보기</Button> : <Button variant="text" arrow href="/my">내 공사 보기</Button>}
+        action={pid ? <Button arrow href={`/projects/${encodeURIComponent(pid)}/assistant`}>재재와 이어서 하기</Button> : <Button variant="text" arrow href="/start">인테리어 시작</Button>}
       >
-        {offered ? `${offered.vendor_name} 채팅은 요청할 때 열려요` : "담은 업체에 실측을 요청하면 바로 열려요"}
+        {offered ? `${offered.vendor_name} 채팅은 요청할 때 열려요` : "업체 고르기 · 실측 요청은 재재 화면에서 해요. 요청하면 여기에 업체 채팅이 열려요"}
       </EmptyState>
     </div>
   );

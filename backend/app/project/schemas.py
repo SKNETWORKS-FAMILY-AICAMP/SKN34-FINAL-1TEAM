@@ -280,10 +280,11 @@ class HomeInfoIn(BaseModel):
         description="타일 할 곳(현관 바닥 · 주방 벽 · 베란다 바닥). 지금은 준비 중이라 비워야 해요(값이 있으면 422)",
     )
 
-    @field_validator("emd", "title")
+    @field_validator("emd", "title", mode="before")
     @classmethod
-    def _emd(cls, v: str | None) -> str | None:
-        return (v or "").strip() or None
+    def _emd(cls, v: object) -> object:
+        # 20자 검사 전에 앞뒤 공백을 잘라요(공백이 붙은 20자 이름이 422가 되지 않게)
+        return (v.strip() or None) if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def _scope(self) -> "HomeInfoIn":
@@ -329,7 +330,7 @@ class HomeInfoIn(BaseModel):
 
 def check_home(data: HomeInfoIn, today: date) -> None:
     """모양 검사로 못 보는 것: 있는 시 · 군 · 구인지, 시작 희망일(오늘 ~ 2년 안).
-    서비스 지역 · 동은 보지 않는다. 표준견적서는 모든 시 · 군 · 구에서 나오고, 업체는 업체 고르기에서
+    서비스 지역 · 동은 보지 않는다. 시장견적서는 모든 시 · 군 · 구에서 나오고, 업체는 업체 고르기에서
     시공 지역으로 거른다. 틀리면 422 invalid + 칸(fields). 손님 계산과 공사 만들기 · 고치기가 같이 쓴다.
     입력값은 오류에 넣지 않는다."""
 

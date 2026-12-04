@@ -92,7 +92,7 @@ def test_waiting_agent_keeps_short_answer():
 
 
 def test_quote_and_schedule_need_a_project():
-    q = "표준견적서에서 철거 줄은 왜 합계에 없어요?"
+    q = "시장견적서에서 철거 줄은 왜 합계에 없어요?"
     assert gate(q).route == "guide"
     assert gate(q, has_project=True).route == "quote_explanation"
 

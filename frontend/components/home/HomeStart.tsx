@@ -15,11 +15,11 @@ import { draftOf, readGuest, writeGuest } from "@/lib/guest/store";
 import { tradeLabel } from "@/lib/labels";
 import s from "./HomeStart.module.css";
 
-const TILES: { key: TradeKey | null; icon: string; name: string; sub: string }[] = [
-  { key: "mokgong", icon: "🪵", name: "목공", sub: "몰딩 · 걸레받이 · 문" },
-  { key: "floor", icon: "🟫", name: "마루", sub: "강마루" },
-  { key: "dobae", icon: "🧻", name: "도배", sub: "실크 · 합지" },
-  { key: null, icon: "🛁", name: "욕실 · 타일", sub: "준비 중" },
+const TILES: { key: TradeKey | null; name: string; sub: string }[] = [
+  { key: "mokgong", name: "목공", sub: "몰딩 · 걸레받이 · 문" },
+  { key: "floor", name: "마루", sub: "강마루" },
+  { key: "dobae", name: "도배", sub: "실크 · 합지" },
+  { key: null, name: "욕실 · 타일", sub: "준비 중" },
 ];
 /** 견본 줄 이름(시안: '목공 - 몰딩 · 걸레받이') */
 const SAMPLE_ROW: Record<TradeKey, string> = { mokgong: "목공 - 몰딩 · 걸레받이", floor: "마루 - 강마루", dobae: "도배 - 실크" };
@@ -71,7 +71,6 @@ export function HomeStart({ regions, today, sample }: { regions: Region[]; today
               <button key={t.name} type="button" className={`${s.tile} ${sel ? s.on : ""}`} disabled={!t.key} aria-pressed={t.key ? sel : undefined}
                 onClick={() => t.key && toggle(t.key)}>
                 <span className={s.bx} aria-hidden="true">✓</span>
-                <span className={s.ic} aria-hidden="true">{t.icon}</span>
                 <b>{t.name}</b>
                 <small>{t.sub}</small>
               </button>

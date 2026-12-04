@@ -16,7 +16,7 @@ export function VendorCard({ name, href, amount, compare, place, badge, rating, 
   href: string;
   /** 가견적(부가세 포함, 계산 엔진 값). 없으면 '가견적 준비 중' */
   amount: number | null;
-  /** '표준견적서보다 41% 많아요'(계산 엔진 값으로 만든 글). 가견적이 있을 때만 보여요 */
+  /** '시장견적서보다 41% 많아요'(계산 엔진 값으로 만든 글). 가견적이 있을 때만 보여요 */
   compare?: string;
   /** 가까운 구 카드의 구 이름(9판 C12 · CF-30). 견줌 줄 자리에 가견적 · 상태와 상관없이 보여요 */
   place?: string;

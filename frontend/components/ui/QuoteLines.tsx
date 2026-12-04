@@ -1,8 +1,8 @@
-// 견적서 줄 표(design-system 3.3 QuoteLines): 표준견적서 · 가견적(업체 단가 줄) · 부분 공사.
+// 견적서 줄 표(design-system 3.3 QuoteLines): 시장견적서 · 가견적(업체 단가 줄) · 부분 공사.
 // 담긴 칸이 560px보다 좁으면 줄 목록(이름 16/600 + 아래 '130.1㎡ × 5,993원', 오른쪽 금액 16/700), 넓으면 표(줄 · 수량 · 단가 · 금액).
 // 금액 · 수량 · 단가 · 합계는 모두 계산 엔진 값이에요. 이 조각은 더하지 않아요. 합계 위에 2px 진한 줄(서류형).
 // 합계에는 '포함' · '따로 계산'만 들어가요. 선택 · 실측 후는 괄호 + '합계 밖', 묶음 포함 · 안 함은 '—'.
-// 공급가 · 부가세를 나눠 보이는 곳은 표준견적서 합계 칸 하나(vatSplit)예요(copy-guide F1-2).
+// 공급가 · 부가세를 나눠 보이는 곳은 시장견적서 합계 칸 하나(vatSplit)예요(copy-guide F1-2).
 import { decText, wonFull, numText } from "@/lib/format";
 import { LINE_STATES, outsideTotal } from "@/lib/labels";
 import s from "./QuoteLines.module.css";
@@ -45,7 +45,7 @@ export function QuoteLines({ lines, totals, vatSplit, showCode, caption }: {
   totals?: QuoteTotals;
   vatSplit?: boolean;
   showCode?: boolean;
-  /** 표 이름(화면 읽기). 예: '표준견적서 줄' */
+  /** 표 이름(화면 읽기). 예: '시장견적서 줄' */
   caption: string;
 }) {
   const split = vatSplit && totals?.supply != null && totals?.vat != null;

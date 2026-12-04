@@ -1,6 +1,6 @@
 """프로젝트(집 정보) 만들기 · 보기 · 고치기.
 
-표준견적서는 quote, 공정표는 schedule이 이 프로젝트를 읽어 만든다(rev가 바뀌면 새 버전).
+시장견적서는 quote, 공정표는 schedule이 이 프로젝트를 읽어 만든다(rev가 바뀌면 새 버전).
 v3: 몸통은 지금 화면(ProjectCreate)과 v3 기본 정보(HomeInfoIn, 손님 계산과 같은 칸) 둘 다 받는다.
 손님 답 옮기기는 Idempotency-Key(= projects.client_key)로 한 번만 만든다(dev-03).
 """
@@ -317,7 +317,7 @@ async def update(
     s: AsyncSession, owner: User, project_id: uuid.UUID, data: Body, today: date
 ) -> ProjectOut:
     """집 정보 고치기: 실측을 요청하기 전까지만(뒤에는 409 locked). 공간 · 공정 · 파일은 통째로 바꾸고
-    rev를 올린다(표준견적서 · 공정표가 새 버전이 된다). 만든 길(source)은 그대로 둔다."""
+    rev를 올린다(시장견적서 · 공정표가 새 버전이 된다). 만든 길(source)은 그대로 둔다."""
     p = await repo.get_for_update(s, project_id)
     if p is None or p.owner_id != owner.id:
         raise AppError(404, "not_found", "프로젝트를 찾을 수 없어요.")

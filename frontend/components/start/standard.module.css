@@ -1,4 +1,4 @@
-/* 표준견적서 한 장(C07 · C57 · C60 · D01 · D12) */
+/* 시장견적서 한 장(C07 · C57 · C60 · D01 · D12) */
 .group { display: flex; flex-direction: column; gap: 10px; padding: var(--mj-pad-group); border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); min-width: 0; }
 .badge { align-self: flex-start; }
 .eyebrow { font-size: var(--mj-type-caption); font-weight: var(--mj-weight-bold); color: var(--mj-text-mute); }
@@ -29,7 +29,7 @@
 .askBtn:hover { background: var(--mj-primary-weak); }
 .saved { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; color: var(--mj-text-mute); font-size: var(--mj-type-caption); }
 
-/* 로그인 전 표준견적서: 왼쪽 재재 대화 · 오른쪽 견적서(재재 공사 화면과 같은 배치) */
+/* 로그인 전 시장견적서: 왼쪽 재재 대화 · 오른쪽 견적서(재재 공사 화면과 같은 배치) */
 .split { display: flex; flex-direction: column-reverse; gap: 16px; min-width: 0; }
 .sheetCol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .chat { display: flex; flex-direction: column; min-width: 0; border-radius: var(--mj-radius-group); background: var(--mj-surface); box-shadow: var(--mj-group-edge); padding-bottom: 12px; }

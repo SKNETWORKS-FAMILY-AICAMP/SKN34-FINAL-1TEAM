@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     files_s3_bucket: str = ""
     # true면 worker가 시연 업체(app/demo.py) 일을 몇 초마다 대신 한다. 운영에서는 켜도 돌지 않는다
     demo_auto: bool = False
+    # true면 관리자 시연 조종 화면(/admin/demo)이 업체 쪽 행동을 단추로 일으킨다. production에서는 켜도 닫힌다
+    demo_control: bool = False
     # 에이전트 LLM. agent/llm.py만 읽는다
     openai_agent_model: str = "gpt-6.1-terra"
     openai_reasoning_effort: str = "low"

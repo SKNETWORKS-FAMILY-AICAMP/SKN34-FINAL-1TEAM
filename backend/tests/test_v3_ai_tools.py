@@ -54,7 +54,7 @@ def test_no_vendor_answer_means_no_recommend():
     assert pick_facts(_pick(recommend=None)) is None
 
 
-# ---- 표준견적서: 화면과 AI 칸이 같은 시장 단가 견적을 쓴다 (PR #164 리뷰) ----
+# ---- 시장견적서: 화면과 AI 칸이 같은 시장 단가 견적을 쓴다 (PR #164 리뷰) ----
 def _st(scope="full", grade="basic", trades=("dobae",), mokgong_scope=None):
     from decimal import Decimal
 

@@ -12,6 +12,7 @@ from app.account.router import router as account_router
 from app.auth.router import router as auth_router
 from app.chat.router import router as ai_router
 from app.config import settings
+from app.democtl.router import router as democtl_router
 from app.files.router import router as files_router
 from app.guest.router import router as guest_router
 from app.notify.router import router as notify_router
@@ -63,6 +64,7 @@ ROUTERS = [
     account_router,
     ai_router,
     auth_router,
+    democtl_router,
     files_router,
     guest_router,
     notify_router,

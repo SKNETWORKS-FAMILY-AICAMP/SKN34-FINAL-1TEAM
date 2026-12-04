@@ -1,5 +1,5 @@
 "use client";
-// 표준견적서 문서 (v10 quoteDocEl + 2494 덧씌움 · customerGuide · vendorGuide · preciseTable · refTable · bandLine(v5) · gapList · marketTable
+// 시장견적서 문서 (v10 quoteDocEl + 2494 덧씌움 · customerGuide · vendorGuide · preciseTable · refTable · bandLine(v5) · gapList · marketTable
 // · vendorQuoteForm · customerCompare). 금액은 모두 API 응답(quote · estimate · entered)을 보이기만 한다.
 import { Fragment, useEffect, useState } from "react";
 import { errorText } from "@/lib/backend/client";
@@ -569,7 +569,7 @@ function PreciseTable({ t, vendor, bump, inline = false }: { t: Precise; vendor:
       <BandLine t={t} vendor={vendor} />
       {!vendor && est?.ok && vps()[t.trade] === "confirmed" ? (
         <p className="est-line">
-          {`업체 가견적 ${fmt(est.total)}원 · 표준견적서보다 ${Math.abs(est.pct ?? 0)}% ${(est.pct ?? 0) < 0 ? "적어요" : (est.pct ?? 0) > 0 ? "많아요" : "같아요"}` +
+          {`업체 가견적 ${fmt(est.total)}원 · 시장견적서보다 ${Math.abs(est.pct ?? 0)}% ${(est.pct ?? 0) < 0 ? "적어요" : (est.pct ?? 0) > 0 ? "많아요" : "같아요"}` +
             (t.lines.some((l) => l.key === "occupied") ? " · 짐 있는 집 할증은 가견적에서 빠지고 실측 견적서에서 정해요" : "")}
         </p>
       ) : null}
@@ -585,7 +585,7 @@ function GapList({ t }: { t: Precise }) {
   return (
     <div className="gap">
       <div className="gap-row end">
-        <span>표준견적서 (공공 기준 · 부가세 포함)</span>
+        <span>시장견적서 (공공 기준 · 부가세 포함)</span>
         <b className="num">{fmt(g.from) + "원"}</b>
       </div>
       {g.steps.map((s) => (
@@ -765,7 +765,7 @@ function VendorQuoteForm({ q }: { q: Quote }) {
     vq()[sel] = { ...r, mode, days: days ? +days : null, valid: valid || null, file: file.name, ver, at: todaySeoul() };
     setOut(
       `보냈어요 · 버전 ${ver} · 공급가 ${fmt(r.supply)}원 · 부가세 ${fmt(r.vat)}원 · 합계 ${fmt(r.total)}원` +
-        (std && r.pct != null ? ` · 표준견적서보다 ${Math.abs(r.pct)}% ${r.pct < 0 ? "적어요" : "많아요"}` : ""),
+        (std && r.pct != null ? ` · 시장견적서보다 ${Math.abs(r.pct)}% ${r.pct < 0 ? "적어요" : "많아요"}` : ""),
     );
     log(`업체가 ${CAT[sel]?.ko || (sel === "dobae" ? "도배" : "목공")} 실측 견적서 버전 ${ver}을 보냈어요`);
   };
@@ -821,7 +821,7 @@ function CustomerCompare({ q }: { q: Quote }) {
           const p = std ? v.pct : null;
           return (
             <li key={k}>
-              {`${std?.ko || CAT[k]?.ko} · 버전 ${v.ver} · ${fmt(v.total)}원(부가세 포함)${v.days ? ` · ${v.days}일` : ""}${v.valid ? ` · ${v.valid}까지` : ""}${p != null ? ` · 표준견적서보다 ${Math.abs(p)}% ${p < 0 ? "적어요" : p > 0 ? "많아요" : "같아요"}` : ""} · 파일 ${v.file}`}
+              {`${std?.ko || CAT[k]?.ko} · 버전 ${v.ver} · ${fmt(v.total)}원(부가세 포함)${v.days ? ` · ${v.days}일` : ""}${v.valid ? ` · ${v.valid}까지` : ""}${p != null ? ` · 시장견적서보다 ${Math.abs(p)}% ${p < 0 ? "적어요" : p > 0 ? "많아요" : "같아요"}` : ""} · 파일 ${v.file}`}
             </li>
           );
         })}

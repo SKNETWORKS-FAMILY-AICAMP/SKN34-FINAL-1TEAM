@@ -48,7 +48,7 @@ def test_patch_can_drop_floor(api):
 
 
 def test_guest_matches_member(api):
-    """손님 계산 합계 · 일수 = 가입 뒤 표준견적서 합계 · 일수"""
+    """손님 계산 합계 · 일수 = 가입 뒤 시장견적서 합계 · 일수"""
     signup(api)
     for home in (FLOOR, ALL, {**HOME, "floor": "deco", "occupied": True}):
         home = {**home, "start_date": None}
@@ -81,8 +81,8 @@ def test_jangpan_trade_is_gone(api):
 
 
 def test_market_parts_include_floor(api):
-    """공정별 시장 단가 표준견적서(market-quotes)에 마루도 들어가요.
-    강마루 금액은 상담 바닥 참고 금액(floor_quotes)과 같은 계산이고, 데코타일은 표준견적서 그대로예요"""
+    """공정별 시장 단가 시장견적서(market-quotes)에 마루도 들어가요.
+    강마루 금액은 상담 바닥 참고 금액(floor_quotes)과 같은 계산이고, 데코타일은 시장견적서 그대로예요"""
     from decimal import Decimal
 
     from app.quote.service import floor_quotes
@@ -127,7 +127,7 @@ def test_plan_puts_floor_before_dobae(api):
 
 
 def test_patch_with_old_body_keeps_floor(api):
-    """표준견적서의 벽지 바꾸기(옛 몸통 ProjectCreate)로 고쳐도 바닥 공정이 남는다"""
+    """시장견적서의 벽지 바꾸기(옛 몸통 ProjectCreate)로 고쳐도 바닥 공정이 남는다"""
     signup(api)
     p = create(api, FLOOR).json()
     body = {
@@ -156,7 +156,7 @@ def test_patch_with_old_body_keeps_floor(api):
     ],
 )
 def test_ai_standard_total_is_screen_parts_total(api, home):
-    """QA #278-1: AI 표준견적서 사실(chat.tools.parts_facts)이 화면 공정별 시장 견적과 같은 금액 · 같은 공정 줄"""
+    """QA #278-1: AI 시장견적서 사실(chat.tools.parts_facts)이 화면 공정별 시장 견적과 같은 금액 · 같은 공정 줄"""
     from app.chat.tools import parts_facts
     from app.quote.schemas import StandardOut
     from app.quote.service import market_parts_of

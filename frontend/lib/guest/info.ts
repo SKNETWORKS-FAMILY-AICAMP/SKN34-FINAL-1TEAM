@@ -287,7 +287,7 @@ export function projectName(emd: string | null | undefined, region: string, trad
   return `${place} 아파트 ${t}`;
 }
 
-/** 표준견적서 위 '이 조건으로 계산했어요' 줄(C07 · C57 · C60): '도배 전체 · 아파트 공급 69.4㎡ · 실크 · 빈 집' */
+/** 시장견적서 위 '이 조건으로 계산했어요' 줄(C07 · C57 · C60): '도배 전체 · 아파트 공급 69.4㎡ · 실크 · 빈 집' */
 export function conditionText(h: { scope: string; spaces: readonly string[]; faces: readonly string[]; area_m2: string | number; area_basis: string; grade: string | null; occupied: boolean; dobae?: boolean }): string {
   const area = `${h.area_basis === "exclusive" ? "전용" : "공급"} ${String(h.area_m2).replace(/(\.\d)0+$/, "$1")}㎡`;
   if (h.dobae === false) return [`아파트 ${area}`, h.occupied ? "사는 중" : "빈 집"].join(" · ");

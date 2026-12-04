@@ -70,3 +70,20 @@ def test_address_pattern(text):
 )
 def test_not_address(text):
     assert not rules.has_address(text)
+
+
+@pytest.mark.parametrize(
+    ("trade", "want"),
+    [
+        ("dobae", "서대문구 · 도배"),
+        ("mokgong", "서대문구 · 목공"),
+        ("floor", "서대문구 · 마루"),
+        ("tile", "서대문구 · 타일"),
+        (None, "서대문구"),
+    ],
+)
+def test_project_label_all_trades(trade, want):
+    """고객 채팅 목록 둘째 줄: 마루 · 타일 업체도 공정 이름이 나와요(12/4: 마루만 빠지던 것)"""
+    from app.thread.service import _project_label
+
+    assert _project_label("서대문구", trade) == want

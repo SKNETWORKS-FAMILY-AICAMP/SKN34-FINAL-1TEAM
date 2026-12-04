@@ -1,7 +1,7 @@
 """AI 칸 도구: 기능 service 공개 함수로 프로젝트 사실(ProjectFacts)을 읽어 에이전트에 넘긴다.
 
 - 에이전트(app.agent)는 기능 service를 import하지 않는다. 여기(chat)가 읽어서 넘긴다.
-- 숫자 · 날짜는 계산 엔진이 이미 만든 값만 옮긴다(표준견적서 · 공정표 · 실측 초안). 여기서 계산하지 않는다.
+- 숫자 · 날짜는 계산 엔진이 이미 만든 값만 옮긴다(시장견적서 · 공정표 · 실측 초안). 여기서 계산하지 않는다.
 - 남의 프로젝트는 기능 service가 404로 막는다(project.service.get_for). 동 · 호 · 연락처는 옮기지 않는다.
 - 부르는 함수는 B1a 계약(docs/v3/contract.md 5장)만: project.get_for · quote.standard_for(+ market_of) · schedule.plan_for ·
   schedule.overview_for · visit.vendors_for · visit.draft_for · visit.pick_view(날짜 고르기 화면, context.ids의 실측 id).
@@ -158,7 +158,7 @@ async def _standard(s: AsyncSession, user: User, project_id: uuid.UUID) -> Stand
 
 def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQuoteFact]:
     """면적을 알면 바닥재 참고 금액(계산 엔진 값 그대로). 공사에 바닥을 안 골랐어도 상담에 써요.
-    공사에 마루를 골랐으면 에이전트는 표준견적서의 마루 줄을 먼저 써요(floor.price.estimate)."""
+    공사에 마루를 골랐으면 에이전트는 시장견적서의 마루 줄을 먼저 써요(floor.price.estimate)."""
     from app.quote import service as quote_service
 
     if area_m2 is None or area_m2 <= 0:
@@ -188,7 +188,7 @@ def floor_facts(area_m2: Decimal | None, area_basis: str | None) -> list[FloorQu
 
 
 def parts_facts(quotes: Sequence[market_quote.Quote]) -> StandardFacts:
-    """공정별 시장 단가 견적 → 표준견적서 사실. 공정마다 줄 · 간접비 · 단수 정리를 그 공정에 달고,
+    """공정별 시장 단가 견적 → 시장견적서 사실. 공정마다 줄 · 간접비 · 단수 정리를 그 공정에 달고,
     공급가 · 부가세 · 합계는 공정별 값을 더한다(화면 합계와 같음)."""
     facts = [market_facts(q) for q in quotes]
     return StandardFacts(
@@ -202,7 +202,7 @@ def parts_facts(quotes: Sequence[market_quote.Quote]) -> StandardFacts:
 
 
 def market_facts(q: market_quote.Quote) -> StandardFacts:
-    """시장 단가 견적 → 표준견적서 사실. 공종 줄 + 양식 요율 + 단수 정리 줄(합이 공급가). 금액은 계산 엔진 값 그대로."""
+    """시장 단가 견적 → 시장견적서 사실. 공종 줄 + 양식 요율 + 단수 정리 줄(합이 공급가). 금액은 계산 엔진 값 그대로."""
     lines = [
         StandardLineFact(
             key=f"{t.key}-{ln.item}-{i}",

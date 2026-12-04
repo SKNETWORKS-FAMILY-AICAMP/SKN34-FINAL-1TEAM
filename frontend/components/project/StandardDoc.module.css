@@ -1,4 +1,4 @@
-/* 표준견적서 한 장 (시안 WStandard) */
+/* 시장견적서 한 장 (시안 WStandard) */
 .paper { flex: 999 1 640px; min-width: 0; padding: 48px clamp(20px, 4vw, 44px) 40px; display: flex; flex-direction: column; gap: 36px; }
 .docHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
 .docName { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

@@ -1,4 +1,4 @@
-// 표준견적서 줄 → 화면 줄(QuoteLines). 손님 계산(POST /guest/standard) · 내 공사(GET /projects/{id}/standard)가 같이 써요.
+// 시장견적서 줄 → 화면 줄(QuoteLines). 손님 계산(POST /guest/standard) · 내 공사(GET /projects/{id}/standard)가 같이 써요.
 // 금액 · 수량 · 단가는 계산 엔진 값을 그대로 넘겨요. 여기서는 줄 이름을 화면 말로 다듬고, 줄 아래 설명 앞부분만 붙여요.
 import type { LineState, QuoteLine } from "@/components/ui/QuoteLines";
 import { decText, won } from "@/lib/format";

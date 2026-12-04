@@ -1,4 +1,4 @@
-// 표준견적서 공정별 줄 · 순서 띠(#193): 공사 순서 목공 → (타일) → 마루 → 도배. 타일은 준비 중이라 고른 공사(예전 공사)에만 보여요. 고른 공정만 줄이 와요.
+// 시장견적서 공정별 줄 · 순서 띠(#193): 공사 순서 목공 → (타일) → 마루 → 도배. 타일은 준비 중이라 고른 공사(예전 공사)에만 보여요. 고른 공정만 줄이 와요.
 // 금액은 공정마다 계산 엔진 값 그대로예요. 공정 합계를 화면에서 더하지 않아요.
 import { QuoteLines } from "@/components/ui/QuoteLines";
 import type { StdView } from "@/lib/guest/standard";
@@ -25,7 +25,7 @@ export function TradePartSheets({ parts }: { parts: NonNullable<StdView["parts"]
       {parts.map((p) => (
         <section key={p.trade} className={s.group} aria-labelledby={`std-${p.trade}`}>
           <h2 id={`std-${p.trade}`} className={s.eyebrow}>{tradeLabel(p.trade)} 줄 · 이 공정만의 합계예요</h2>
-          <QuoteLines lines={p.lines} totals={{ supply: p.supply, vat: p.vat, total: p.total }} vatSplit caption={`${tradeLabel(p.trade)} 표준견적서 줄`} />
+          <QuoteLines lines={p.lines} totals={{ supply: p.supply, vat: p.vat, total: p.total }} vatSplit caption={`${tradeLabel(p.trade)} 시장견적서 줄`} />
         </section>
       ))}
     </>

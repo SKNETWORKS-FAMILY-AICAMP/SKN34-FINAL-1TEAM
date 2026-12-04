@@ -7,7 +7,8 @@ import { call, errorText, type Schemas } from "@/lib/backend/client";
 import { HalfCalendar } from "./HalfCalendar";
 import s from "./OpenDayPicker.module.css";
 
-export type DayPick = { day: string; half: "am" | "pm" };
+/** 고른 날 · 서버에 보낼 반나절 · 고른 시각(12/4, "14:00". 채팅으로 함께 가요) */
+export type DayPick = { day: string; half: "am" | "pm"; time?: string | null };
 type Days = Schemas["VisitOpenDaysOut"];
 
 /** 오늘(서울 날짜)에서 n일 뒤 YYYY-MM-DD (날짜 칸 읽기 범위만 정해요) */

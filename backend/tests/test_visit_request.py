@@ -176,7 +176,7 @@ def test_three_slots_one_request_per_vendor_and_freed_slots(api):
 def test_two_requests_at_once_only_one_fits(api):
     v = [listed(api, f"v{i}@mitjip.test", f"업체{i}") for i in range(4)]
     _, p = home(api)
-    api.get(f"/projects/{p['id']}/standard")  # 표준견적서를 먼저 저장해 둔다
+    api.get(f"/projects/{p['id']}/standard")  # 시장견적서를 먼저 저장해 둔다
     me = query("select id from users where email = 'home@mitjip.test'")[0]["id"]
 
     async def ask(ids):

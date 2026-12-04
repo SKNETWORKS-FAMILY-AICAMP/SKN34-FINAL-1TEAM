@@ -1,7 +1,7 @@
 // 업체 정렬 · 필터(12/2 A안) 시험: pnpm test:unit
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checks, tradeChecklist, tradeChecks, viewCards } from "./vendorView.ts";
+import { checks, sortAsk, tradeChecklist, tradeChecks, viewCards } from "./vendorView.ts";
 
 const A = { name: "바른목공", estimate_total: 1350000, rating: "4.2", review_count: 33, reply_hours: 1, visit_fee: 0 };
 const B = { name: "새솜목공", estimate_total: 1282500, rating: "4.8", review_count: 6, reply_hours: 3, visit_fee: 0 };
@@ -46,7 +46,7 @@ test("공정별 체크리스트(3C): 공정마다 3가지 · 맞춘 수", () => 
   assert.deepEqual(tradeChecklist("mokgong").items.map((i) => i.key), ["estimate", "near", "fast"]);
   assert.ok(tradeChecklist("mokgong").why);
   assert.deepEqual(tradeChecklist("floor").items.map((i) => i.key), ["estimate", "near", "free"]);
-  // 가견적 있음 · 표준견적서 −8% · 답 1시간 → 목공 3/3
+  // 가견적 있음 · 시장견적서 −8% · 답 1시간 → 목공 3/3
   const a = tradeChecks("mokgong", { ...A, state: "ok", vs_standard_pct: "-8.0" });
   assert.equal(a.n, 3);
   // 가견적 없음(no_estimate) · 차이 모름 · 답 느림 → 0/3
@@ -54,4 +54,18 @@ test("공정별 체크리스트(3C): 공정마다 3가지 · 맞춘 수", () => 
   // ±10% 경계는 안으로, 넘으면 밖
   assert.equal(tradeChecks("dobae", { ...C, state: "ok", vs_standard_pct: "10.0" }).items[1].ok, true);
   assert.equal(tradeChecks("dobae", { ...C, state: "ok", vs_standard_pct: "-10.5" }).items[1].ok, false);
+});
+
+test("대화 정렬 부탁: 부탁이면 정렬 키, 질문이면 null", () => {
+  assert.equal(sortAsk("평점 높은 업체로 잡아줄래"), "rating");
+  assert.equal(sortAsk("별점 순으로 보여 줘"), "rating");
+  assert.equal(sortAsk("리뷰 많은 곳 먼저"), "reviews");
+  assert.equal(sortAsk("답 빠른 업체 보여줘"), "reply");
+  assert.equal(sortAsk("싼 업체부터"), "estimate");
+  assert.equal(sortAsk("가견적 낮은 순"), "estimate");
+  assert.equal(sortAsk("평점은 어떻게 매겨요?"), null);
+  assert.equal(sortAsk("가견적 낮은 업체 골라도 괜찮아?"), null);
+  assert.equal(sortAsk("비싼 업체가 더 나아요?"), null);
+  assert.equal(sortAsk("견적서 금액이 낮게 왔어요"), null);
+  assert.equal(sortAsk("실크 벽지랑 합지는 뭐가 달라요?"), null);
 });

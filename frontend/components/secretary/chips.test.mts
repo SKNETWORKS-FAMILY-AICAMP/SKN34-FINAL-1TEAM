@@ -17,7 +17,7 @@ test("고객 공사: 칸마다 시작 질문, 물은 건 빼고 3개까지", () 
 test("고객 공사: 답을 받으면 그 답의 추천 질문으로 바뀌고, 없으면 시작 질문", () => {
   const sug = ["초배지는 왜 발라요?", "풀은 뭘 써요?", "보양은 뭐예요?", "네 번째"];
   assert.deepEqual(quickChips(5, [], null), starterChips(5, []));
-  assert.deepEqual(quickChips(5, ["표준견적서는 뭐예요?"], sug), sug.slice(0, 3));
+  assert.deepEqual(quickChips(5, ["시장견적서는 뭐예요?"], sug), sug.slice(0, 3));
   assert.deepEqual(quickChips(5, ["풀은 뭘 써요?"], sug), ["초배지는 왜 발라요?", "보양은 뭐예요?", "네 번째"]);
   assert.deepEqual(quickChips(5, [], []), starterChips(5, [])); // 추천이 없는 답이면 시작 질문
   const allStarters = [2, 3, 4, 5, 6, 7, 8].flatMap((s) => starterChips(s, []));

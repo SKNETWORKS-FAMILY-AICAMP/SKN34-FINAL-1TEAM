@@ -72,6 +72,8 @@ export async function visitToday(): Promise<string> {
 export type VisitProject = {
   id: string;
   name: string;
+  /** 공사 띠와 같은 짧은 이름(고객이 붙인 이름, 없으면 '동네 아파트'). 공정 이름은 안 붙여요 */
+  shortName: string;
   sgg: string;
   emd: string | null;
   areaM2: string | null;
@@ -87,7 +89,7 @@ export async function getVisitProject(projectId: string): Promise<VisitProject |
   if (!UUID.test(projectId)) return null;
   if (MOCK_V3B) {
     const p = MOCK_PROJECT;
-    return { id: projectId, name: p.name, sgg: p.sgg, emd: p.emd, areaM2: p.area_m2, areaBasis: p.area_basis, scope: p.scope, occupied: p.occupied, grade: p.grade, budgetWon: p.budget_won, startDate: p.start_date, locked: true };
+    return { id: projectId, name: p.name, shortName: `${p.emd ?? p.sgg} 아파트`, sgg: p.sgg, emd: p.emd, areaM2: p.area_m2, areaBasis: p.area_basis, scope: p.scope, occupied: p.occupied, grade: p.grade, budgetWon: p.budget_won, startDate: p.start_date, locked: true };
   }
   const p = await getMyProject(projectId);
   if (!p) return null;
@@ -97,6 +99,7 @@ export async function getVisitProject(projectId: string): Promise<VisitProject |
   return {
     id: p.id,
     name: `${emd ?? p.sgg} 아파트 ${tradeLabel(trade)}`,
+    shortName: h?.title?.trim() || `${emd ?? p.sgg} 아파트`,
     sgg: h?.sgg ?? p.sgg,
     emd,
     areaM2: h?.area_m2 ?? p.size.m2 ?? null,

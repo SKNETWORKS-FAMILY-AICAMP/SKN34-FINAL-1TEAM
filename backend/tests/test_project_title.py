@@ -20,6 +20,10 @@ def test_blank_title_is_empty_and_long_title_is_422(api):
     assert r.status_code == 201 and r.json()["home"]["title"] is None
     pid = r.json()["id"]
     assert create(api, {**HOME, "title": "가" * 21}).status_code == 422
+    # 앞뒤 공백은 20자 검사 전에 잘라요
+    r = create(api, {**HOME, "title": " " + "가" * 20 + " "})
+    assert r.status_code == 201, r.text
+    assert r.json()["home"]["title"] == "가" * 20
     # 고치기에서 이름을 바꿔요
     assert (
         api.patch(f"/projects/{pid}", json={**HOME, "title": "새 이름"}).json()["home"]["title"]

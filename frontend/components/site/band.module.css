@@ -93,3 +93,5 @@ a.pi:hover { background: var(--mj-fill); color: var(--mj-text); }
 .allRows { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--mj-type-label); color: var(--mj-text-sub); }
 .allRows b { color: var(--mj-text); font-weight: var(--mj-weight-semibold); }
 .allRows span { color: var(--mj-link); font-weight: var(--mj-weight-semibold); }
+/* 12/3 성민 피드백: 띠는 막대만, 단계 이름은 오른쪽 보드 '진행 상황'에서 봐요(화면 읽기에는 남겨요) */
+.steps .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

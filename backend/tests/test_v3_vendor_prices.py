@@ -232,7 +232,7 @@ def test_customer_estimate_v3_for_c11(api):
         "general",
         "basic",
     )
-    # 비교 기준은 시장 단가 표준견적서(2026-11-26 팀 결정). 그 견적에도 퍼티 · 식대 · 운송비가 있어 가견적 전체로 견줘요
+    # 비교 기준은 시장 단가 시장견적서(2026-11-26 팀 결정). 그 견적에도 퍼티 · 식대 · 운송비가 있어 가견적 전체로 견줘요
     market = basis_total("dobae", HOME["area_m2"], HOME["area_basis"], HOME["grade"], "full")
     assert e.vs_standard_pct == percent_vs(3_186_150, market) and e.paper_ok is True
     assert [(x.code, x.qty, x.amount) for x in e.lines][:2] == [

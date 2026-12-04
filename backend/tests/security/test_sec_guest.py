@@ -1,4 +1,4 @@
-"""W2 · W3: 로그인 없는 표준견적서 계산 (security-02 · dev-03, security.md IN-03 · PI-05 · T09 · T20).
+"""W2 · W3: 로그인 없는 시장견적서 계산 (security-02 · dev-03, security.md IN-03 · PI-05 · T09 · T20).
 IP 한도 분당 20(Redis가 멈춰도) · 본문 4KB · 답을 저장 · 쿠키 · 로그 · 오류 글에 남기지 않음."""
 
 import logging

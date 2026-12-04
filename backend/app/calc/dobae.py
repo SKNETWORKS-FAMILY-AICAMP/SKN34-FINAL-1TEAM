@@ -1,10 +1,10 @@
-"""도배 표준견적서와 예상 공정표.
+"""도배 시장견적서와 예상 공정표.
 
 금액은 원 정수이고 반올림은 won() 한 곳에서만 한다. 면적은 ㎡ 소수 한 자리, 품은 0.5 단위로 올린다.
 실측 전이라 면적은 평형에서 가정값으로 추정하고, 그 가정은 결과의 assumptions에 그대로 남긴다.
 
-- quote(): 옛 표준견적서(도배지 ㎡ × 공공 재료비). v2 업체 단가표 예시 · 다른 계산이 그대로 쓴다.
-- quote_v3() · standard_v3(): v3 표준견적서(D07 A · D02 A). 도배지 줄만 '벽지 평 × 시장 평균 가격'으로 바꾸고,
+- quote(): 옛 시장견적서(도배지 ㎡ × 공공 재료비). v2 업체 단가표 예시 · 다른 계산이 그대로 쓴다.
+- quote_v3() · standard_v3(): v3 시장견적서(D07 A · D02 A). 도배지 줄만 '벽지 평 × 시장 평균 가격'으로 바꾸고,
   부분 공사는 고른 공간 몫으로 벽 · 천장 면적을 줄인다. 가견적 v3 수량(QtyV3)도 같이 만든다.
 """
 
@@ -230,7 +230,7 @@ def quote(inp: DobaeInput, p: DobaePrices) -> DobaeQuote:
     )
 
 
-# ---- v3 표준견적서 (D07 A · D02 A, data-model 6장) ----
+# ---- v3 시장견적서 (D07 A · D02 A, data-model 6장) ----
 
 
 class PaperPrice(Protocol):
@@ -265,7 +265,7 @@ class _QtyLine(Protocol):
 
 
 def paper_m2_from_lines(lines: Sequence[_QtyLine], p: DobaePrices) -> Decimal:
-    """v3 표준견적서 줄의 벽 · 천장 시공 수량으로 도배지 소요량(㎡)을 다시 센다.
+    """v3 시장견적서 줄의 벽 · 천장 시공 수량으로 도배지 소요량(㎡)을 다시 센다.
     옛 v2 업체 단가(도배지 ㎡당)로 가견적을 낼 때 쓴다(quote()의 도배지 ㎡ 수량과 같은 값)."""
     area = sum(
         (
@@ -283,7 +283,7 @@ def _paper_source(paper: PaperPrice) -> str:
 
 
 def quote_v3(inp: DobaeV3Input, p: DobaePrices, paper: PaperPrice) -> DobaeQuote:
-    """v3 표준견적서. 도배지 줄 = 벽지 평(도배 면적 × 소요량 ÷ 3.3058) × 시장 평균 가격(basis market).
+    """v3 시장견적서. 도배지 줄 = 벽지 평(도배 면적 × 소요량 ÷ 3.3058) × 시장 평균 가격(basis market).
     부분 공사면 벽 · 천장 면적에 공간 몫을 곱하고, 고르지 않은 면은 '안 함'(수량 · 금액 없음)."""
     if inp.area_m2 <= 0:
         raise ValueError("면적은 0보다 커야 해요")
@@ -473,7 +473,7 @@ class StandardV3:
 def standard_v3(
     h: HomeV3, p: DobaePrices, paper: PaperPrice, shares: SpaceShares, house: HouseRules
 ) -> StandardV3:
-    """기본 정보 → v3 표준견적서 + 가견적 수량. 표준견적서 저장 · 손님 계산 · 가견적이 같은 값을 쓴다."""
+    """기본 정보 → v3 시장견적서 + 가견적 수량. 시장견적서 저장 · 손님 계산 · 가견적이 같은 값을 쓴다."""
     share = share_of(h.spaces, shares) if h.scope == "partial" else None
     q = quote_v3(
         DobaeV3Input(h.area_m2, h.area_basis, h.grade, h.occupied, h.faces, share, h.balcony_ext),

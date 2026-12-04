@@ -12,7 +12,7 @@ import { enc } from "../send";
 import { LOC_NOTE } from "../text";
 import { Notice } from "@/components/ui/Notice";
 import { Eyebrow, Group, Row, Rows, Small } from "../ui/parts";
-import { factLine, siteLine, visitTitle } from "./facts";
+import { factLine, visitTitle } from "./facts";
 
 export function VisitStatus({ v, now }: { v: VendorVisitV3; now: string }) {
   const st = v.state ? { tone: v.state.icon as StateTone, label: v.state.label } : visitState(v.status, "vendor");
@@ -37,7 +37,7 @@ export function VisitStatus({ v, now }: { v: VendorVisitV3; now: string }) {
       body = (
         <>
           <p>고객이 제안한 날을 고르는 중이에요.</p>
-          {v.proposal ? <Rows label="제안한 반나절">{v.proposal.slots.map((x) => <Row key={`${x.day}${x.half}`} label={halfDayText(x.day, x.half)} />)}</Rows> : null}
+          {v.proposal ? <Rows label="제안한 날">{v.proposal.slots.map((x) => <Row key={`${x.day}${x.half}`} label={halfDayText(x.day, x.half)} />)}</Rows> : null}
           {v.proposal ? <Small>{dueText(v.proposal.due_at, { now })} 고객이 골라요.</Small> : null}
         </>
       );
@@ -68,7 +68,6 @@ export function VisitStatus({ v, now }: { v: VendorVisitV3; now: string }) {
         <Group>
           <StateTag tone={st.tone}>{st.label}</StateTag>
           <Eyebrow>{factLine(v)}</Eyebrow>
-          {siteLine(v) ? <Small>현장 정보 · {siteLine(v)}</Small> : null}
           {body}
         </Group>
         {v.change && v.change.status === "open" ? (

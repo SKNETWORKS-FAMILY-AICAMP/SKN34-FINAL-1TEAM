@@ -1,7 +1,7 @@
-"""표준견적서 비교 기준(2026-11-26 팀 결정): 업체 견적서 235건 시장 단가 견적 금액.
+"""시장견적서 비교 기준(2026-11-26 팀 결정): 업체 견적서 235건 시장 단가 견적 금액.
 
-가견적 · 실측 견적서 · 업체 목록이 '표준견적서보다 몇 %'를 말할 때, 화면이 보여 주는 표준견적서(시장 단가)와
-같은 금액을 기준으로 써요. 공공 기준 표준견적서(calc.dobae · mokgong)는 가견적 수량을 세는 데만 남아요.
+가견적 · 실측 견적서 · 업체 목록이 '시장견적서보다 몇 %'를 말할 때, 화면이 보여 주는 시장견적서(시장 단가)와
+같은 금액을 기준으로 써요. 공공 기준 시장견적서(calc.dobae · mokgong)는 가견적 수량을 세는 데만 남아요.
 부분 공사(2026-11-30)도 시장 단가예요: 집 전체 견적에 고른 공간 몫(평면도 20곳 공간 몫 표) · 면 몫을 곱해요.
 """
 
@@ -40,7 +40,7 @@ def mok_base(items: list[str] | None) -> dict[str, bool]:
 # 시장 단가 견적(235건)으로 셀 수 있는 공정. 새 공정은 시장 단가 자료가 생기면 여기에 더해요
 MARKET_TRADES = ("dobae", "mokgong")
 # 마루(강마루): 바닥 참고 금액(floor_book)과 같은 시장 단가 계산
-# 데코타일은 시장 실견적이 없어 기존 표준견적서 금액을 써요
+# 데코타일은 시장 실견적이 없어 기존 시장견적서 금액을 써요
 FLOOR_MARKET: dict[str, market_quote.Floor] = {"floor": "kang"}
 
 
@@ -74,7 +74,7 @@ _FLOOR_PART = ("floor_share",)
 def trade_input(
     trade: str, grade: str | None, mok_items: list[str] | None, part: dict | None = None
 ) -> dict:
-    """그 공정 하나만 하는 시장 단가 견적의 공정 입력(가견적 % 기준 · 공정 탭 표준견적서가 같은 값).
+    """그 공정 하나만 하는 시장 단가 견적의 공정 입력(가견적 % 기준 · 공정 탭 시장견적서가 같은 값).
     part는 partial_input 결과(부분 공사면 그 공정 몫만 넣어요)"""
     if trade in FLOOR_MARKET:
         own = {k: v for k, v in (part or {}).items() if k in _FLOOR_PART}
@@ -94,9 +94,9 @@ def trade_input(
 def screen_market(
     trades: set[str], dobae_scope: str | None = None, mokgong_scope: str | None = None
 ) -> bool:
-    """화면 표준견적서가 시장 단가 견적인지(quote.service market_of · market_parts_of와 같은 조건).
+    """화면 시장견적서가 시장 단가 견적인지(quote.service market_of · market_parts_of와 같은 조건).
     시장 단가가 있는 공정이 하나라도 있으면 시장 단가예요(2026-12-01, 목공 · 마루만 하는 공사도).
-    부분 공사도 공간 몫으로 세서 시장 단가(2026-11-30). 화면 · 가견적 · 견적서 '표준견적서보다 몇 %'는 같은 금액을 봐요"""
+    부분 공사도 공간 몫으로 세서 시장 단가(2026-11-30). 화면 · 가견적 · 견적서 '시장견적서보다 몇 %'는 같은 금액을 봐요"""
     return any(t in MARKET_TRADES or t in FLOOR_MARKET for t in trades)
 
 
@@ -144,7 +144,7 @@ def mok_quantities(
     mok_items: list[str] | None,
     part: dict | None = None,
 ) -> dict[str, Decimal]:
-    """목공 가견적 v3 수량: 표준견적서(시장 단가 견적)와 같은 계산의 목공 줄 수량을 품목 코드별로.
+    """목공 가견적 v3 수량: 시장견적서(시장 단가 견적)와 같은 계산의 목공 줄 수량을 품목 코드별로.
     고르지 않은 할 곳의 줄은 없어요(업체 단가 x 이 수량 = 목공 가견적)"""
     q = _quote("mokgong", area_m2, area_basis, None, mok_items, part)
     out: dict[str, Decimal] = {}

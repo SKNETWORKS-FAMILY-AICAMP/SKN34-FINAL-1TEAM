@@ -158,6 +158,74 @@ export interface paths {
         patch: operations["patch_me_me_patch"];
         trace?: never;
     };
+    "/admin/demo/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 조종할 공사 (최근 순) */
+        get: operations["projects_admin_demo_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demo/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 공사의 업체별 줄과 누를 단추 */
+        get: operations["board_admin_demo_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demo/visits/{visit_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 실측 요청에 업체 행동 (실측 날짜 보냄 · 수락 · 실측함 · 안 옴 · 답 없음 · 견적서 보냄) */
+        post: operations["act_visit_admin_demo_visits__visit_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demo/deals/{deal_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 확정 건에 업체 행동 (공사 날짜 제안 · 최종견적서 보냄) */
+        post: operations["act_deal_admin_demo_deals__deal_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files": {
         parameters: {
             query?: never;
@@ -202,7 +270,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 로그인 전 표준견적서 계산 (저장 안 함 · IP 요청 제한 · 4KB · 지역 밖 422)
+         * 로그인 전 시장견적서 계산 (저장 안 함 · IP 요청 제한 · 4KB · 지역 밖 422)
          * @description IP 한도(429)는 router 의존성, 본문 4KB(413)는 입구(BodyLimit)에서 막는다. DB · 로그에 입력을 쓰지 않는다.
          */
         post: operations["guest_standard_guest_standard_post"];
@@ -398,7 +466,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 표준견적서 (믿집 계산, 만든 사람 · 관리자) */
+        /** 시장견적서 (믿집 계산, 만든 사람 · 관리자) */
         get: operations["standard_projects__project_id__standard_get"];
         put?: never;
         post?: never;
@@ -808,7 +876,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 실측 견적 비교 · 표준견적서와 업체가 보낸 견적서 · 확정 (한 공정) */
+        /** 실측 견적 비교 · 시장견적서와 업체가 보낸 견적서 · 확정 (한 공정) */
         get: operations["compare_quotes_projects__project_id__quotes_get"];
         put?: never;
         post?: never;
@@ -1165,7 +1233,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 서류 모음: 표준견적서 · 공정표 버전 · 받은 실측 견적서 · 확정 견적서 · 추가 금액 */
+        /** 서류 모음: 시장견적서 · 공정표 버전 · 받은 실측 견적서 · 확정 견적서 · 추가 금액 */
         get: operations["docs_projects__project_id__docs_get"];
         put?: never;
         post?: never;
@@ -1459,7 +1527,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** v2 표준견적서 */
+        /** v2 시장견적서 */
         post: operations["v2_quote_v2_quote_post"];
         delete?: never;
         options?: never;
@@ -1476,7 +1544,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** v2 표준견적서 총괄표 */
+        /** v2 시장견적서 총괄표 */
         post: operations["v2_quote_sheet_v2_quote_sheet_post"];
         delete?: never;
         options?: never;
@@ -1494,7 +1562,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 도배 · 목공 표준견적서
+         * 도배 · 목공 시장견적서
          * @description 로그인 없이 쓴다: 평형(또는 면적)만 넣으면 계산한다. 저장하지 않는다.
          */
         post: operations["v2_market_quote_v2_market_quote_post"];
@@ -1512,7 +1580,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 내 공사 시장 단가 표준견적서 (전체 도배, 아니면 null)
+         * 내 공사 시장 단가 시장견적서 (전체 도배, 아니면 null)
          * @description 화면(/projects/{id}/standard)과 AI 칸이 같은 계산(quote.service.market_for)을 읽는다.
          */
         get: operations["v2_project_market_quote_v2_projects__project_id__market_quote_get"];
@@ -1532,8 +1600,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 내 공사 공정별 표준견적서와 합계 (전체 공사가 아니면 빈 목록)
-         * @description 공정 탭: 공정마다 그 공정만 계산한 표준견적서. 남의 공사는 404.
+         * 내 공사 공정별 시장견적서와 합계 (전체 공사가 아니면 빈 목록)
+         * @description 공정 탭: 공정마다 그 공정만 계산한 시장견적서. 남의 공사는 404.
          */
         get: operations["v2_project_market_quotes_v2_projects__project_id__market_quotes_get"];
         put?: never;
@@ -3275,7 +3343,7 @@ export interface components {
             trade: string;
             /**
              * Standard Total
-             * @description 표준견적서 합계 (부가세 포함)
+             * @description 시장견적서 합계 (부가세 포함)
              */
             standard_total: number;
             /** Formula Ver */
@@ -3355,7 +3423,7 @@ export interface components {
             estimate_total: number | null;
             /**
              * Vs Standard
-             * @description 표준견적서 대비 % (믿집 계산)
+             * @description 시장견적서 대비 % (믿집 계산)
              */
             vs_standard: string | null;
             /** Vs Direction */
@@ -3718,6 +3786,106 @@ export interface components {
              */
             note?: string | null;
         };
+        /** DemoActOut */
+        DemoActOut: {
+            /**
+             * Message
+             * @description 한 일 · 고객 화면에서 이어서 할 일
+             */
+            message: string;
+            board: components["schemas"]["DemoBoardOut"];
+        };
+        /** DemoActionOut */
+        DemoActionOut: {
+            /**
+             * Key
+             * @description 단추 열쇠 (POST 주소 끝)
+             */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Hint
+             * @description 누르면 무엇이 바뀌는지 한 줄
+             */
+            hint: string;
+        };
+        /** DemoBoardOut */
+        DemoBoardOut: {
+            project: components["schemas"]["DemoProjectOut"];
+            /** Rows */
+            rows: components["schemas"]["DemoRowOut"][];
+        };
+        /**
+         * DemoProjectOut
+         * @description 조종할 공사 한 줄
+         */
+        DemoProjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Title */
+            title: string | null;
+            /** Owner Email */
+            owner_email: string;
+            /** Owner Name */
+            owner_name: string;
+            /** Trades */
+            trades: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * DemoRowOut
+         * @description 업체 한 곳의 실측 요청 또는 확정 건
+         */
+        DemoRowOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "visit" | "deal";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Trade */
+            trade: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Vendor Email */
+            vendor_email: string | null;
+            /**
+             * State
+             * @description 지금 상태 (한국어)
+             */
+            state: string;
+            /**
+             * Day
+             * @description 실측 날 · 공사 시작일
+             */
+            day?: string | null;
+            /**
+             * Half
+             * @description 실측 반나절 (오전 · 오후)
+             */
+            half?: string | null;
+            /**
+             * End
+             * @description 공사 끝나는 날
+             */
+            end?: string | null;
+            /** Actions */
+            actions: components["schemas"]["DemoActionOut"][];
+        };
         /** DobaeIn */
         DobaeIn: {
             /** Spaces */
@@ -3753,7 +3921,7 @@ export interface components {
             standard: components["schemas"]["StandardDocOut"][];
             /**
              * Standard Total
-             * @description 최신 표준견적서 공정 합계 (부가세 포함)
+             * @description 최신 시장견적서 공정 합계 (부가세 포함)
              */
             standard_total: number;
             /** Plans */
@@ -3813,7 +3981,7 @@ export interface components {
         };
         /**
          * EstimateDetailOut
-         * @description 가견적 '어떻게 계산했나요': 업체가 확인한 단가 × 이 집 표준견적서 수량 (믿집 계산)
+         * @description 가견적 '어떻게 계산했나요': 업체가 확인한 단가 × 이 집 시장견적서 수량 (믿집 계산)
          */
         EstimateDetailOut: {
             /** Lines */
@@ -3865,7 +4033,7 @@ export interface components {
         EstimateLineOut: {
             /**
              * Key
-             * @description 표준견적서 줄 키
+             * @description 시장견적서 줄 키
              */
             key: string;
             /**
@@ -3901,7 +4069,7 @@ export interface components {
         };
         /**
          * EstimateOut
-         * @description 가견적 (믿집 계산): 업체 단가 × 표준견적서 수량. 금액은 원, 부가세는 따로.
+         * @description 가견적 (믿집 계산): 업체 단가 × 시장견적서 수량. 금액은 원, 부가세는 따로.
          */
         EstimateOut: {
             /** Lines */
@@ -3954,7 +4122,7 @@ export interface components {
             included_in: string | null;
             /**
              * In Standard
-             * @description 표준견적서에 같은 일이 있는 줄. False(퍼티 · 식대 · 운송비)는 비교 %에서 빼고 '표준견적서에 없는 줄'로 따로 보여요
+             * @description 시장견적서에 같은 일이 있는 줄. False(퍼티 · 식대 · 운송비)는 비교 %에서 빼고 '시장견적서에 없는 줄'로 따로 보여요
              * @default true
              */
             in_standard: boolean;
@@ -3999,7 +4167,7 @@ export interface components {
             total: number;
             /**
              * Vs Standard Pct
-             * @description 표준견적서 대비 % (표준에 없는 줄은 뺀다)
+             * @description 시장견적서 대비 % (표준에 없는 줄은 뺀다)
              */
             vs_standard_pct: string | null;
             /**
@@ -4388,7 +4556,7 @@ export interface components {
         };
         /**
          * GuestLineOut
-         * @description 표준견적서 줄 (계산 엔진). 합계에는 included · separate만 들어간다.
+         * @description 시장견적서 줄 (계산 엔진). 합계에는 included · separate만 들어간다.
          */
         GuestLineOut: {
             /** Key */
@@ -4425,7 +4593,7 @@ export interface components {
         };
         /**
          * GuestPartOut
-         * @description 도배 밖 공정 한 장(목공 · 바닥). 가입 뒤 표준견적서 StandardTradeOut과 같은 계산 엔진 값.
+         * @description 도배 밖 공정 한 장(목공 · 바닥). 가입 뒤 시장견적서 StandardTradeOut과 같은 계산 엔진 값.
          */
         GuestPartOut: {
             /**
@@ -4517,7 +4685,7 @@ export interface components {
             parts: components["schemas"]["GuestPartOut"][];
             /** @description 공정이 둘 이상이면 모든 공정 합계. 예산 안/밖 · days도 이 합계 기준 */
             sum?: components["schemas"]["GuestSumOut"] | null;
-            /** @description 공정별 시장 단가 표준견적서(가입 뒤 market-quotes와 같은 계산). 화면은 이 금액을 보여요 */
+            /** @description 공정별 시장 단가 시장견적서(가입 뒤 market-quotes와 같은 계산). 화면은 이 금액을 보여요 */
             market?: components["schemas"]["V2MqPartsOut"] | null;
         };
         /**
@@ -4804,7 +4972,7 @@ export interface components {
             area_name: string;
             /**
              * Pyeong
-             * @description 표준견적서에 저장한 평 (공급 기준)
+             * @description 시장견적서에 저장한 평 (공급 기준)
              */
             pyeong: string | null;
             /** Status */
@@ -5385,7 +5553,7 @@ export interface components {
         };
         /**
          * MoneySumOut
-         * @description 낼 금액: 확정한 공정은 확정 견적서, 아니면 표준견적서 (계산 엔진이 더함, 추가 금액은 빼고)
+         * @description 낼 금액: 확정한 공정은 확정 견적서, 아니면 시장견적서 (계산 엔진이 더함, 추가 금액은 빼고)
          */
         MoneySumOut: {
             /** Total */
@@ -5396,7 +5564,7 @@ export interface components {
             all_confirmed: boolean;
             /**
              * Standard Total
-             * @description 공정별 표준견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 표준견적서 금액
+             * @description 공정별 시장견적서 합계(계산 엔진이 더함). 전체 탭 · 공정 탭 시장견적서 금액
              */
             standard_total?: number | null;
             /** @description 넣은 예산과 견줌 (예산을 안 넣었으면 비어 있다) */
@@ -5465,6 +5633,11 @@ export interface components {
              * @description 읍면동
              */
             emd?: string | null;
+            /**
+             * Apt Name
+             * @description 아파트 이름 (실측 요청 때 적은 값, 목록 구분용)
+             */
+            apt_name?: string | null;
             /**
              * Vendors
              * @description 업체별 요약 + 기한
@@ -8393,7 +8566,7 @@ export interface components {
             project_label?: string | null;
             /**
              * Visit Label
-             * @description 실측 12.15(화) 오전 (화면 말)
+             * @description 실측 12.15(화) (화면 말)
              */
             visit_label: string | null;
             last: components["schemas"]["ThreadLastOut"] | null;
@@ -8532,13 +8705,13 @@ export interface components {
             total: number;
             /**
              * Source
-             * @description 확정 견적서 · 표준견적서
+             * @description 확정 견적서 · 시장견적서
              * @enum {string}
              */
             source: "deal" | "standard";
             /**
              * Standard
-             * @description 그 공정 표준견적서(부가세 포함, 화면 표준견적서와 같은 값). 확정해도 그대로 둔다
+             * @description 그 공정 시장견적서(부가세 포함, 화면 시장견적서와 같은 값). 확정해도 그대로 둔다
              */
             standard?: number | null;
         };
@@ -9886,7 +10059,7 @@ export interface components {
         };
         /**
          * V2MqPartOut
-         * @description 공정 하나만 따로 계산한 시장 단가 표준견적서 (공정 탭). 마루는 시장 실견적 표준견적서 줄
+         * @description 공정 하나만 따로 계산한 시장 단가 시장견적서 (공정 탭). 마루는 시장 실견적 시장견적서 줄
          */
         V2MqPartOut: {
             /**
@@ -9902,7 +10075,7 @@ export interface components {
             parts: components["schemas"]["V2MqPartOut"][];
             /**
              * Total
-             * @description 공종별 표준견적서 금액을 합친 값 (부가세 포함)
+             * @description 공종별 시장견적서 금액을 합친 값 (부가세 포함)
              */
             total: number;
         };
@@ -11067,7 +11240,7 @@ export interface components {
             estimate_total: number | null;
             /**
              * Vs Standard Pct
-             * @description 표준견적서 대비 % (믿집 계산)
+             * @description 시장견적서 대비 % (믿집 계산)
              */
             vs_standard_pct: string | null;
             /**
@@ -11228,7 +11401,7 @@ export interface components {
             area_name: string;
             /**
              * Standard Total
-             * @description 그 공정 표준견적서 합계 (부가세 포함)
+             * @description 그 공정 시장견적서 합계 (부가세 포함)
              */
             standard_total: number;
             /**
@@ -11451,7 +11624,7 @@ export interface components {
             estimate_total: number | null;
             /**
              * Vs Standard
-             * @description 표준견적서 대비 % (음수면 적어요)
+             * @description 시장견적서 대비 % (음수면 적어요)
              */
             vs_standard: string | null;
             /** Vs Direction */
@@ -11616,7 +11789,7 @@ export interface components {
             area_name: string;
             /**
              * Pyeong
-             * @description 표준견적서에 저장한 평 (공급 기준)
+             * @description 시장견적서에 저장한 평 (공급 기준)
              */
             pyeong: string | null;
             /** Status */
@@ -12622,6 +12795,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    projects_admin_demo_projects_get: {
+        parameters: {
+            query?: {
+                /** @description 고객 이메일로 거르기 */
+                email?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoProjectOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_admin_demo_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoBoardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_visit_admin_demo_visits__visit_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: string;
+                action: "window" | "accept" | "visited" | "no_show" | "no_reply" | "quote";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoActOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_deal_admin_demo_deals__deal_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deal_id: string;
+                action: "dates" | "final";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoActOut"];
                 };
             };
             /** @description Validation Error */

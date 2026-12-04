@@ -65,7 +65,7 @@ export const PATH: { title: string; href: string }[] = [
   { title: "인테리어는 이렇게 진행돼요", href: articleHref("how-it-goes") },
   { title: "믿집으로 하는 순서", href: "/guide/steps" },
   { title: "우리 집 정보 준비하기", href: articleHref("home-info") },
-  { title: "표준견적서 읽기", href: articleHref("read-standard") },
+  { title: "시장견적서 읽기", href: articleHref("read-standard") },
   { title: "업체 고르고 실측 일정 잡기", href: articleHref("pick-vendor") },
   { title: "공사 중 · 끝난 뒤", href: articleHref("during-after") },
 ];
@@ -100,7 +100,7 @@ export const NAV_GROUPS: { title: string; slugs: string[] }[] = [
 export type GuideStep = { name: string; desc: string; slugs: string[]; flow?: { label: string; or?: string }[] };
 export const STEPS: GuideStep[] = [
   { name: "기본 정보", desc: "집 크기 · 방 · 공사 범위를 넣어요", slugs: ["home-info", "how-it-goes"] },
-  { name: "표준견적서", desc: "공공 기준으로 계산한 참고 금액을 봐요", slugs: ["read-standard", "quote-missing"] },
+  { name: "시장견적서", desc: "공공 기준으로 계산한 참고 금액을 봐요", slugs: ["read-standard", "quote-missing"] },
   { name: "업체 담기", desc: "가견적을 견줘 실측 받을 업체를 담아요", slugs: ["pick-vendor", "quote-kinds"] },
   { name: "실측 일정", desc: "믿집이 업체와 실측 날짜를 맞춰요", slugs: ["pick-vendor", "living-during"] },
   { name: "실측", desc: "업체가 집을 보고 실측 견적서를 내요", slugs: ["quote-kinds", "quote-missing"] },

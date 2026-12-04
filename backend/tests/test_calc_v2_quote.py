@@ -1,4 +1,4 @@
-"""v2 표준견적서 (v10 refTrade · v3Inputs · buildQuote). 순수 함수만 본다. 기대값은 손으로 검산한 값이다."""
+"""v2 시장견적서 (v10 refTrade · v3Inputs · buildQuote). 순수 함수만 본다. 기대값은 손으로 검산한 값이다."""
 
 from datetime import date
 from decimal import Decimal

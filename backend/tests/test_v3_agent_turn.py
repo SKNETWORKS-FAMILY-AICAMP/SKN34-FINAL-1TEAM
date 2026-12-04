@@ -690,7 +690,7 @@ def test_molding_types_card_explains_the_seam_in_plain_words():
     assert "일반 몰딩은 이음매를" not in " ".join(s.text for s in c.answer)
 
 
-# ---- 표준견적서 계산 기준 안내 (PR #164 리뷰): 시장 단가로 계산했으면 공공 기준이라고 말하지 않는다 ----
+# ---- 시장견적서 계산 기준 안내 (PR #164 리뷰): 시장 단가로 계산했으면 공공 기준이라고 말하지 않는다 ----
 MARKET = FACTS.model_copy(
     update={
         "standard": StandardFacts(
@@ -713,7 +713,7 @@ MARKET = FACTS.model_copy(
     ("text", "view"),
     [
         ("도배 비용이 얼마나 나와요?", None),
-        ("이 표준견적서 금액은 어떻게 나온 거예요?", "standard"),
+        ("이 시장견적서 금액은 어떻게 나온 거예요?", "standard"),
     ],
 )
 def test_market_standard_says_market_price_not_public(text, view):
@@ -731,8 +731,8 @@ def test_public_standard_still_says_public():
 @pytest.mark.parametrize(
     "text",
     [
-        "지금 이 집 도배 표준견적서 총액이 얼마예요?",
-        "도배 표준견적서에 적힌 전체 금액을 알려 주세요.",
+        "지금 이 집 도배 시장견적서 총액이 얼마예요?",
+        "도배 시장견적서에 적힌 전체 금액을 알려 주세요.",
     ],
 )
 def test_standard_quote_total_takes_priority_over_trade_line(text):
@@ -742,7 +742,7 @@ def test_standard_quote_total_takes_priority_over_trade_line(text):
 
 
 def test_standard_quote_total_does_not_add_an_item_card_for_a_material_mention():
-    text = "실크 벽지로 시공하는 표준견적서 전체 금액을 알려 주세요."
+    text = "실크 벽지로 시공하는 시장견적서 전체 금액을 알려 주세요."
     a = turn(text, facts=MARKET, view="standard").answer
     assert [(c.ref, c.amount) for c in a.calc] == [("standard.total", 4070000)]
     assert all(card.kind != "house" for card in a.cards)
@@ -781,7 +781,7 @@ def test_quote_ask_back_in_a_mixed_question_is_not_a_failed_part():
         ("왜 이렇게 비싸요?", ["standard.total"]),
         ("금액이 왜 이래요?", ["standard.total"]),
         ("이거 합계 얼마예요?", ["standard.total"]),
-        ("이게 표준견적서예요?", ["standard.total"]),
+        ("이게 시장견적서예요?", ["standard.total"]),
         ("이거 부가세 포함이에요?", ["standard.supply", "standard.vat"]),
     ],
 )
@@ -899,9 +899,9 @@ MULTI = FACTS.model_copy(
 @pytest.mark.parametrize(
     ("q", "code", "head"),
     [
-        ("도배 비용 얼마예요?", "dobae", "우리 집 표준견적서의 도배 합계는 492만 8,000원이에요(부가세 포함)."),
-        ("마루 합계 얼마예요?", "floor", "우리 집 표준견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
-        ("바닥 총액은?", "floor", "우리 집 표준견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
+        ("도배 비용 얼마예요?", "dobae", "우리 집 시장견적서의 도배 합계는 492만 8,000원이에요(부가세 포함)."),
+        ("마루 합계 얼마예요?", "floor", "우리 집 시장견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
+        ("바닥 총액은?", "floor", "우리 집 시장견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
     ],
 )  # fmt: skip
 def test_trade_price_in_a_multi_trade_estimate_shows_that_trade_total(q, code, head):
@@ -947,7 +947,7 @@ def test_total_of_the_only_trade_is_the_standard_total_not_a_line():
 
 def test_total_of_a_trade_not_in_the_estimate_says_it_is_not_there():
     a = turn("마루 합계 얼마예요?", facts=SINGLE).answer
-    assert "우리 집 표준견적서에는 바닥 공사가 없어요." in words(a)
+    assert "우리 집 시장견적서에는 바닥 공사가 없어요." in words(a)
     assert not any(c.ref.startswith("standard.") for c in a.calc)
 
 
@@ -970,7 +970,7 @@ def test_sum_of_every_trade_adds_the_standard_total_but_not_a_partial_sum():
     got = with_whole_total(part(), "도배랑 마루 다 해서 얼마예요?", MULTI)
     assert got.calc[0].ref == "standard.total" and got.calc[0].amount == 8_822_000
     assert got.sections[0].sentences[0].text == (
-        "공종을 모두 더한 우리 집 표준견적서 합계는 882만 2,000원이에요(부가세 포함)."
+        "공종을 모두 더한 우리 집 시장견적서 합계는 882만 2,000원이에요(부가세 포함)."
     )
     # 공종 일부의 합은 계산 엔진 값이 없어 더하지 않음
     some = part()

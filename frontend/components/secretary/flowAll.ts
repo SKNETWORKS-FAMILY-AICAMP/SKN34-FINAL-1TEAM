@@ -54,6 +54,12 @@ export function finalSum(fq: Finals | null | undefined, money: Money): { kind: "
   return null;
 }
 
+/** 날짜만 고를 때(12/4) 서버에 함께 보낼 반나절: 그날 다른 업체가 쓰지 않은 열린 반나절(오전 먼저).
+ *  다 쓰였으면 null(그날은 겹침). 화면에는 반나절이 보이지 않고 시각은 업체와 채팅으로 맞춰요 */
+export function freeHalf<H extends string>(open: readonly H[], used: readonly string[]): H | null {
+  return open.find((h) => !used.includes(h)) ?? null;
+}
+
 /** 묶음으로 보낼 실측 날짜에 같은 날 같은 반나절이 둘 넘나(한 집에 반나절마다 한 업체). 겹치면 보내기를 막아요 */
 export function sameHalf(items: readonly { day: string; half: string }[]): boolean {
   return new Set(items.map((x) => `${x.day}/${x.half}`)).size !== items.length;

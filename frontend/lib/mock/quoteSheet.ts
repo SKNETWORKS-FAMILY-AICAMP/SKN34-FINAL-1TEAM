@@ -1,4 +1,4 @@
-// 표준견적서 견본 페이지(/standard-sample)의 예시. API · DB 없이 화면만 띄워 볼 때 쓴다.
+// 시장견적서 견본 페이지(/standard-sample)의 예시. API · DB 없이 화면만 띄워 볼 때 쓴다.
 // 값은 손으로 쓰지 않고 계산 엔진(POST /v2/quote-sheet와 같은 service.sheet)으로 만든 결과다 (2026-11-18 계산).
 // 계산 엔진이 바뀌면 다시 만든다.
 import type { components } from "@/lib/backend/schema";

@@ -31,3 +31,4 @@
 /* 추가 금액: 확정 견적서 줄 아래 들여서 */
 .tbl tbody tr.extra th { padding-left: 16px; box-shadow: inset 3px 0 0 var(--line); }
 .exName { font-weight: 500; }
+button.doc { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--mj-link); text-align: left; cursor: pointer; }

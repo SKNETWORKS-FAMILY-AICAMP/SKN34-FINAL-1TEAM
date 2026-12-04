@@ -5,7 +5,7 @@ import { F } from "../engine";
 import { scopeCats } from "../flow";
 import { S, V3 } from "../store";
 
-/* ---------- 표준견적서 (POST /v2/quote = v10 buildQuote) ---------- */
+/* ---------- 시장견적서 (POST /v2/quote = v10 buildQuote) ---------- */
 export type LineState = "included" | "bundled" | "separate" | "optional" | "after_visit" | "excluded";
 export type QLine = { key: string; name: string; qty: number | null; unit: string; unit_price: number | null; amount: number | null; state: LineState; source: string; basis: string; calc?: string | null };
 export type MkLine = { key: string; name: string; qty: number | null; unit: string; unit_price: number | null; amount: number; note?: string | null };

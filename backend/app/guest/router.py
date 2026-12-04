@@ -13,7 +13,7 @@ router = APIRouter(tags=["손님 (로그인 없음)"], dependencies=[Depends(rat
 @router.post(
     "/guest/standard",
     response_model=GuestStandardOut,
-    summary="로그인 전 표준견적서 계산 (저장 안 함 · IP 요청 제한 · 4KB · 지역 밖 422)",
+    summary="로그인 전 시장견적서 계산 (저장 안 함 · IP 요청 제한 · 4KB · 지역 밖 422)",
 )
 async def guest_standard(data: HomeInfoIn) -> GuestStandardOut:
     """IP 한도(429)는 router 의존성, 본문 4KB(413)는 입구(BodyLimit)에서 막는다. DB · 로그에 입력을 쓰지 않는다."""

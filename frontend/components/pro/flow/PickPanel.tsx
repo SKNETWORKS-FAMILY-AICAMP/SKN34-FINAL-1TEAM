@@ -1,6 +1,6 @@
 "use client";
-// 날짜 수락 단계(시안 11-30): 가운데 = 그 달 달력(날마다 오전 · 오후 칸) — 고객이 고른 반나절 · 보낸 기간 · 잡힌 일정 · 쉬는 날,
-// 오른쪽 = 현장 정보 · 고른 날 · 수락 단추. 수락 · 다른 날 제안은 잡아 둔 요청(picked)에서만 서버가 받아요(POST /accept · /propose, 멱등 키).
+// 날짜 수락 단계(시안 11-30): 가운데 = 그 달 달력(하루 한 칸) — 고객이 고른 날 · 보낸 기간 · 잡힌 일정 · 쉬는 날,
+// 오른쪽 = 채팅으로 묻기 · 고른 날 · 수락 단추(12/4: 현장 정보 칸은 빼고 주차 · 엘리베이터 · 시각은 채팅으로). 수락 · 다른 날 제안은 잡아 둔 요청(picked)에서만 서버가 받아요(POST /accept · /propose, 멱등 키).
 // 다른 날 제안은 달력에서 서버가 준 고를 거리(propose_options) 칸만 눌러 골라요. 못 받아요는 기간 답하기와 같은 창.
 // kind="booked"(실측 예정): 같은 자리에서 고객의 일정 바꾸기 요청을 받거나(POST /changes/{id}/accept) 달력 빈칸으로 다른 날을 내요(/changes/{id}/propose). 서버가 다시 봐요(409).
 // 달력 칸은 서버가 준 실측 일정(/vendor/schedule) · 영업일(/vendor/open-days)을 그대로 놓아요. 화면은 날짜를 새로 정하지 않아요.
@@ -20,8 +20,6 @@ import s from "./pick.module.css";
 type Half = "am" | "pm";
 type Item = VendorSchedule["items"][number];
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
-const HALF = { am: "오전", pm: "오후" } as const;
-const YN: Record<string, string> = { yes: "돼요", no: "안 돼요", unknown: "몰라요" };
 
 const toDate = (d: string) => new Date(`${d}T00:00:00Z`);
 const toKey = (d: Date) => d.toISOString().slice(0, 10);
@@ -79,12 +77,12 @@ export function PickPanel({ v, now, items, openDays, kind = "pick", back = null 
   function propose() {
     if (!reason) return setErr("이유를 골라 주세요.");
     if (reason === "other" && !note.trim()) return setErr("이유를 한 줄로 적어 주세요.");
-    if (!picked.length) return setErr("반나절을 1개 이상 골라 주세요.");
+    if (!picked.length) return setErr("날짜를 1개 이상 골라 주세요.");
     void post("propose", { reason_code: reason, note: reason === "other" ? note.trim() : null, slots: slotsOf() }, "다른 날을 제안했어요.");
   }
   function counter() {
     if (!change) return;
-    if (!picked.length) return setErr("반나절을 1개 이상 골라 주세요.");
+    if (!picked.length) return setErr("날짜를 1개 이상 골라 주세요.");
     void post(`changes/${enc(change.id)}/propose`, { slots: slotsOf() }, "다른 날을 제안했어요.");
   }
   const toggle = (k: string) => { setPicked(picked.includes(k) ? picked.filter((x) => x !== k) : picked.length >= 3 ? picked : [...picked, k]); setErr(null); };
@@ -102,16 +100,10 @@ export function PickPanel({ v, now, items, openDays, kind = "pick", back = null 
     }
   }
 
-  const site = v.site;
-  const siteRows: [string, string][] = site ? [
-    ...(site.parking ? [["주차", YN[site.parking] ?? site.parking] as [string, string]] : []),
-    ...(site.elevator ? [["엘리베이터", YN[site.elevator] ?? site.elevator] as [string, string]] : []),
-    ...(site.entry_note ? [["출입", site.entry_note] as [string, string]] : []),
-  ] : [];
-  const slotText = `${bd.getUTCMonth() + 1}.${bd.getUTCDate()}(${WD[bd.getUTCDay()]}) ${HALF[b.half as Half]}`;
+  const slotText = `${bd.getUTCMonth() + 1}.${bd.getUTCDate()}(${WD[bd.getUTCDay()]})`;
   const otherHalf: Half = b.half === "am" ? "pm" : "am";
   const other = at(b.day, otherHalf);
-  const nearText = other ? `같은 날 ${HALF[otherHalf]}에 ${other.area_label.split(" · ")[0] ?? ""} ${other.kind === "hold" ? "잡아 둔 일정" : "실측"}` : null;
+  const nearText = other ? `같은 날 ${other.area_label.split(" · ")[0] ?? ""} ${other.kind === "hold" ? "잡아 둔 일정" : "실측"}도 있어요 · 시각은 채팅으로 맞춰요` : null;
 
   function slot(d: string, h: Half) {
     const x = at(d, h);
@@ -124,9 +116,26 @@ export function PickPanel({ v, now, items, openDays, kind = "pick", back = null 
     if (!open.has((w + 6) % 7)) return <span key={h} className={`${s.cs} ${s.closed}`}>휴무</span>;
     if (canPick(d, h)) {
       const on = picked.includes(k);
-      return <button key={h} type="button" className={`${s.cs} ${s.pickable}`} aria-pressed={on} onClick={() => toggle(k)} aria-label={`${halfDayText(d, h)} ${on ? "빼기" : "고르기"}`}>{on ? `제안 ${picked.indexOf(k) + 1}` : HALF[h]}</button>;
+      return <button key={h} type="button" className={`${s.cs} ${s.pickable}`} aria-pressed={on} onClick={() => toggle(k)} aria-label={`${halfDayText(d, h)} ${on ? "빼기" : "고르기"}`}>{on ? `제안 ${picked.indexOf(k) + 1}` : "가능"}</button>;
     }
-    return <span key={h} className={`${s.cs} ${s.empty}`}>{HALF[h]}</span>;
+    return <span key={h} className={`${s.cs} ${s.empty}`}>{" "}</span>;
+  }
+
+  /** 12/4: 하루 한 칸(오전 · 오후로 나누지 않아요). 제안은 그날 빈 반나절 하나를 서버에 보내고, 시각은 채팅으로 맞춰요 */
+  function dayCell(d: string) {
+    const hs: Half[] = ["am", "pm"];
+    if (d === b.day) return slot(d, b.half as Half);
+    if (change && change.to_day === d) return slot(d, change.to_half as Half);
+    const w = toDate(d).getUTCDay();
+    if (off.has(d) || !open.has((w + 6) % 7)) return slot(d, "am");
+    const pk = hs.filter((h) => canPick(d, h));
+    if (pk.length) {
+      const k = picked.find((x) => x.startsWith(`${d}|`)) ?? `${d}|${pk[0]}`;
+      const on = picked.includes(k);
+      return <button key="d" type="button" className={`${s.cs} ${s.pickable}`} aria-pressed={on} onClick={() => toggle(k)} aria-label={`${halfDayText(d, pk[0])} ${on ? "빼기" : "고르기"}`}>{on ? `제안 ${picked.indexOf(k) + 1}` : "가능"}</button>;
+    }
+    const busy = hs.find((h) => at(d, h));
+    return slot(d, busy ?? "am");
   }
 
   const legend = (
@@ -141,10 +150,9 @@ export function PickPanel({ v, now, items, openDays, kind = "pick", back = null 
   const right = (
     <>
       <div className={s.cardH}>
-        <h3 className={s.cardT}>현장 정보</h3>
-        {siteRows.length ? null : <span className={s.notYetT}>아직 안 적었어요</span>}
+        <h3 className={s.cardT}>채팅으로 묻기</h3>
       </div>
-      {siteRows.length ? <dl className={s.kv}>{siteRows.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}</dl> : null}
+      <p className={s.chatNote}>고객이 바라는 시각은 채팅으로 와요. 주차 · 엘리베이터도 채팅으로 물어보세요.</p>
       {v.thread_id ? (
         <div className={s.asks2}>
           <button type="button" className={s.ask} onClick={() => void ask("주차 되나요?")}>주차 물어보기</button>
@@ -170,7 +178,7 @@ export function PickPanel({ v, now, items, openDays, kind = "pick", back = null 
                 {reason === "other" ? <input className={s.in} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} aria-label="그 밖 이유" /> : null}
               </fieldset>
             ) : null}
-            <p className={s.sumRow}><span>제안할 반나절</span><b className="mj-num">{picked.length ? picked.map((k) => { const [d, h] = k.split("|"); return halfDayText(d, h as Half); }).join(", ") : "0개"}</b></p>
+            <p className={s.sumRow}><span>제안할 날</span><b className="mj-num">{picked.length ? picked.map((k) => { const [d, h] = k.split("|"); return halfDayText(d, h as Half); }).join(", ") : "0개"}</b></p>
             <button type="button" className={s.pri} disabled={busy || !picked.length} onClick={booked ? counter : propose}>{busy ? "보내는 중" : picked.length ? `${picked.length}개 제안 보내기` : "제안 보내기"}</button>
             <button type="button" className={s.sec} disabled={busy} onClick={() => { setMode("view"); setPicked([]); setErr(null); }}>뒤로</button>
           </>
@@ -204,7 +212,7 @@ export function PickPanel({ v, now, items, openDays, kind = "pick", back = null 
 
   return (
     <>
-      <FlowCols step={booked ? 4 : 3} title={booked ? "실측" : "고객 날짜 고름"} top={back} badge={viewOnly ? <span className={fs.doneTag}>완료</span> : null} extra={legend} right={right} rightLabel="현장 정보와 답하기">
+      <FlowCols step={booked ? 4 : 3} title={booked ? "실측" : "고객 날짜 고름"} top={back} badge={viewOnly ? <span className={fs.doneTag}>완료</span> : null} extra={legend} right={right} rightLabel="채팅으로 묻기와 답하기">
         <section className={s.monthCard} aria-label={`${bd.getUTCFullYear()}년 ${bd.getUTCMonth() + 1}월 일정`}>
           <h3 className={`${s.monthT} mj-num`}>{bd.getUTCFullYear()}년 {bd.getUTCMonth() + 1}월</h3>
           <div className={s.month}>
@@ -212,8 +220,7 @@ export function PickPanel({ v, now, items, openDays, kind = "pick", back = null 
             {cells.map((d, i) => d ? (
               <div key={d} className={`${s.mday} ${inWin(d) ? s.inWin : ""} ${d === b.day ? s.dayOn : ""}`}>
                 <span className={`${s.mnum} ${i % 7 === 0 || off.has(d) ? s.sun : i % 7 === 6 ? s.sat : ""} mj-num`}>{toDate(d).getUTCDate()}</span>
-                {slot(d, "am")}
-                {slot(d, "pm")}
+                {dayCell(d)}
               </div>
             ) : <span key={`x${i}`} className={s.mblank} />)}
           </div>

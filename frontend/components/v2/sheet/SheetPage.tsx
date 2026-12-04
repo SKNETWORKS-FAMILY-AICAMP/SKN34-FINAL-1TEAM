@@ -1,5 +1,5 @@
 "use client";
-// 표준견적서 쉽게 보기: 총 금액 → 계산 과정(합계 칸) → 포함되지 않은 것 → 공정별 금액 → 확인할 것 → 용어.
+// 시장견적서 쉽게 보기: 총 금액 → 계산 과정(합계 칸) → 포함되지 않은 것 → 공정별 금액 → 확인할 것 → 용어.
 // 숫자는 모두 POST /v2/quote-sheet(계산 엔진) 응답을 보이기만 한다. 공급가 · 부가세를 나눠 보이는 곳은 계산 과정 칸 하나다.
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
@@ -46,7 +46,7 @@ export function SheetPage() {
   if (empty || err) {
     return (
       <main id="main" className={s.wrap}>
-        <h1 className={s.h1}>표준견적서 쉽게 보기</h1>
+        <h1 className={s.h1}>시장견적서 쉽게 보기</h1>
         <p className={s.lead}>{err || "상담에서 견적서를 먼저 만들어 주세요."}</p>
         <Link className="mj-btn mj-btn-pri" href="/v2">상담으로 가기</Link>
       </main>
@@ -74,7 +74,7 @@ export function SheetView({ q, top, back = { href: "/v2", label: "상담으로 �
   return (
     <main id="main" className={s.wrap}>
       {top}
-      <h1 className={s.h1}>{numText(q.pyeong)}평 아파트 표준견적서, 쉽게 보기</h1>
+      <h1 className={s.h1}>{numText(q.pyeong)}평 아파트 시장견적서, 쉽게 보기</h1>
 
       <section className={s.hero} aria-label="총 금액">
         <p className={s.heroLab}>총 금액 (부가세 포함)</p>

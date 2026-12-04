@@ -122,7 +122,7 @@ export function PeriodForm({ v, now, openDecline, embedded = false }: { v: Vendo
                 <b className={`${s.sideBig} mj-num`}>{ready ? rangeText(p.start!, p.end!, { weekday: true }) : p.start ? `${dateShort(p.start)} ~ 끝날을 눌러요` : "시작 날을 눌러요"}</b>
               </div>
               <dl className={s.sideRows}>
-                <div><dt>고객이 고를 수 있는 날</dt><dd className="mj-num">{openCount != null ? `반나절 ${openCount}개` : "—"}</dd></div>
+                <div><dt>고객이 고를 수 있는 날</dt><dd className="mj-num">{openCount != null ? `자리 ${openCount}개` : "—"}</dd></div>
                 <div><dt>빠지는 날</dt><dd className={`${exText ? s.warnV : ""} mj-num`}>{exText ?? "없어요"}</dd></div>
               </dl>
               <Switch label="고객이 고르면 바로 확정" checked={instant} onChange={setInstant} />
@@ -143,7 +143,7 @@ export function PeriodForm({ v, now, openDecline, embedded = false }: { v: Vendo
           </div>
         </FlowCols>
         <div className={s.phoneBar}>
-          <BottomBar summary={ready ? { label: exText ?? "빼는 날 없음", value: openCount != null ? `고객이 고를 반나절 ${openCount}칸` : rangeText(p.start!, p.end!, { weekday: true }) } : undefined}>{declineBtn("lg")}{sendBtn("lg")}</BottomBar>
+          <BottomBar summary={ready ? { label: exText ?? "빼는 날 없음", value: openCount != null ? `고객이 고를 자리 ${openCount}개` : rangeText(p.start!, p.end!, { weekday: true }) } : undefined}>{declineBtn("lg")}{sendBtn("lg")}</BottomBar>
         </div>
         <DeclineSheet open={decline} onClose={() => setDecline(false)} visitId={v.id} />
       </>
@@ -193,7 +193,7 @@ export function PeriodForm({ v, now, openDecline, embedded = false }: { v: Vendo
               <span id="period-send" className={s.sideL}>보낼 기간</span>
               <b className={`${s.sideBig} mj-num`}>{ready ? rangeText(p.start!, p.end!, { weekday: true }) : p.start ? `${dateShort(p.start)} ~ 끝날을 눌러요` : "시작 날을 눌러요"}</b>
               <dl className={s.sideRows}>
-                <div><dt>고객이 고를 수 있는 날</dt><dd className="mj-num">{openCount != null ? `반나절 ${openCount}개` : "—"}</dd></div>
+                <div><dt>고객이 고를 수 있는 날</dt><dd className="mj-num">{openCount != null ? `자리 ${openCount}개` : "—"}</dd></div>
                 <div><dt>빠지는 날</dt><dd className={`${exText ? s.warnV : ""} mj-num`}>{exText ?? "없어요"}</dd></div>
               </dl>
               <Switch label="고객이 고르면 바로 확정" checked={instant} onChange={setInstant} />
@@ -211,7 +211,7 @@ export function PeriodForm({ v, now, openDecline, embedded = false }: { v: Vendo
       </Wrap>
       <div className={s.phoneBar}>
         {/* 폰은 고른 기간의 빼는 날 · 열리는 반나절 수를 띠 위 한 줄로 보여요 */}
-        <BottomBar summary={ready ? { label: exText ?? "빼는 날 없음", value: openCount != null ? `고객이 고를 반나절 ${openCount}칸` : rangeText(p.start!, p.end!, { weekday: true }) } : undefined}>{declineBtn("lg")}{sendBtn("lg")}</BottomBar>
+        <BottomBar summary={ready ? { label: exText ?? "빼는 날 없음", value: openCount != null ? `고객이 고를 자리 ${openCount}개` : rangeText(p.start!, p.end!, { weekday: true }) } : undefined}>{declineBtn("lg")}{sendBtn("lg")}</BottomBar>
       </div>
       <DeclineSheet open={decline} onClose={() => setDecline(false)} visitId={v.id} />
     </>

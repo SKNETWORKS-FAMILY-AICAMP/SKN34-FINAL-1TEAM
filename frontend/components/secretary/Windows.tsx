@@ -1,6 +1,6 @@
 "use client";
 // 재재 화면 창들(2026-11-26 사용자: 재재와 대화에서 다 해결, 다른 화면으로 옮기지 않기).
-// 표준견적서 · 업체 자세히 창과 같은 틀(StandardDialog.module.css)에 기본 정보 고치기 · 공정표 · 업체 채팅 · 리뷰 · 공사 일정 · 용어 · 결정 기록을 띄워요.
+// 시장견적서 · 업체 자세히 창과 같은 틀(StandardDialog.module.css)에 기본 정보 고치기 · 공정표 · 업체 채팅 · 리뷰 · 공사 일정 · 용어 · 결정 기록을 띄워요.
 // 금액 · 날짜는 모두 API 값 그대로예요. 쓰기는 각 조각이 원래 부르던 API 그대로(StepForm PATCH · ReviewForm · DatesActions …).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ExpectedPlan } from "@/components/plan/ExpectedPlan";
@@ -25,6 +25,7 @@ import type { ApiDocs, ApiLogItem, ApiSchedule } from "@/lib/api/schedule";
 import type { Message, Thread } from "@/lib/api/thread";
 import { call, errorText } from "@/lib/backend/client";
 import { dateLong } from "@/lib/format";
+import { tradeLabel } from "@/lib/labels";
 import { placeText, type InfoDraft } from "@/lib/guest/info";
 import { termByName } from "@/lib/guide";
 import { reviewState, scheduleState, threadOf } from "./boardLink";
@@ -43,7 +44,7 @@ export type Win =
   | { kind: "docs" }
   | null;
 
-/** 창 한 개 틀(표준견적서 창과 같아요) */
+/** 창 한 개 틀(시장견적서 창과 같아요) */
 export function JjWindow({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -79,6 +80,7 @@ export type WinData = {
   startDate: string | null;
   /** 시연(모의) 공사면 공정표 할 일 체크를 서버에 쓰지 않아요(옛 공정표 화면과 같아요) */
   mock: boolean;
+  /** 리뷰 창 머리 공사 이름(공사 띠와 같은 짧은 이름). 공정 이름은 리뷰하는 확정의 공정으로 붙여요 */
   projectName: string;
   /** 서류 창 머리 줄 면적 · 공정(옛 서류 화면과 같아요) */
   sizeText: string;
@@ -98,7 +100,7 @@ export const scheduleViewOf = (sch: ApiSchedule | null, asked: ScheduleView | nu
 
 const TITLE: Record<NonNullable<Win>["kind"], string> = { edit: "기본 정보 고치기", plan: "공정표", chat: "업체 채팅", review: "리뷰 쓰기", schedule: "공사 일정", term: "믿집 백과", log: "결정 기록", docs: "서류" };
 
-export function Windows({ win, onClose, onDone, onOpen, onBoard, onVendor, data }: { win: Win; onClose: () => void; onDone: (said: string) => void; onOpen: (w: Win) => void; /** 보드 실측 견적서 · 업체 칸으로 */ onBoard: (to: "quotes" | "vendors") => void; /** 업체 자세히 창 */ onVendor: (vendorId: string) => void; data: WinData }) {
+export function Windows({ win, onClose, onDone, onOpen, onBoard, onVendor, onStd, data }: { win: Win; /** 시장견적서 창(서류 창에서) */ onStd?: () => void; onClose: () => void; onDone: (said: string) => void; onOpen: (w: Win) => void; /** 보드 실측 견적서 · 업체 칸으로 */ onBoard: (to: "quotes" | "vendors") => void; /** 업체 자세히 창 */ onVendor: (vendorId: string) => void; data: WinData }) {
   // 공사 일정 창에서 공정표 · 리뷰 · 채팅 · 공사 날짜로 갈 때 재재 화면 밖으로 나가지 않고 창만 바꿔요(#222 리뷰)
   const go = (to: ScheduleGo) => {
     if (to.kind === "plan") onOpen({ kind: "plan" });
@@ -117,7 +119,7 @@ export function Windows({ win, onClose, onDone, onOpen, onBoard, onVendor, data 
       {win?.kind === "schedule" ? <ScheduleGoProvider value={go}><ScheduleBody data={data} view={win.view} onView={(view) => onOpen({ kind: "schedule", view })} onQuotes={() => onBoard("quotes")} /></ScheduleGoProvider> : null}
       {win?.kind === "term" ? <TermBody name={win.name} /> : null}
       {win?.kind === "log" ? <LogBody data={data} /> : null}
-      {win?.kind === "docs" ? <DocsBody data={data} /> : null}
+      {win?.kind === "docs" ? <DocsBody data={data} onStd={onStd} onPlan={() => onOpen({ kind: "plan" })} /> : null}
     </JjWindow>
   );
 }
@@ -192,7 +194,7 @@ function ReviewBody({ data, onDone, onOpen, onVendor }: { data: WinData; onDone:
     const thread = deal.thread_id;
     return (
       <ReviewForm projectId={data.projectId} dealId={deal.id} vendorId={deal.vendor_id} onDone={onDone}
-        top={<p className={s.note}>{deal.vendor_name} · {data.projectName}{deal.work_done_on ? <> · <span className="mj-num">{dateLong(deal.work_done_on)}</span> 공사 끝</> : null}</p>}
+        top={<p className={s.note}>{deal.vendor_name} · {data.projectName} {tradeLabel(deal.trade)}{deal.work_done_on ? <> · <span className="mj-num">{dateLong(deal.work_done_on)}</span> 공사 끝</> : null}</p>}
         after={
           <Strip label="하자가 보이면"
             sub={months ? `견적서의 하자 보수 기간(${warrantyText(months)}) 안에 채팅으로 접수해요` : "견적서의 하자 보수 기간 안에 채팅으로 접수해요"}
@@ -263,8 +265,8 @@ function LogBody({ data }: { data: WinData }) {
   return <LogList items={items} />;
 }
 
-/** 서류(UC-PRJ-04): 표준견적서 · 공정표 · 실측 견적서 · 추가 금액 기록. 열 때 GET /projects/{id}/docs */
-function DocsBody({ data }: { data: WinData }) {
+/** 서류(UC-PRJ-04): 시장견적서 · 공정표 · 실측 견적서 · 추가 금액 기록. 열 때 GET /projects/{id}/docs */
+function DocsBody({ data, onStd, onPlan }: { data: WinData; onStd?: () => void; onPlan: () => void }) {
   const [docs, setDocs] = useState<ApiDocs | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -277,8 +279,8 @@ function DocsBody({ data }: { data: WinData }) {
   // 공정은 옛 서류 화면처럼 이 공사가 고른 공정, 머리 줄(지역 · 면적 · 공사 번호)도 같아요(#237)
   return (
     <>
-      <p className={`${s.note} mj-num`}>{docs.region} · {data.sizeText} · 공사 번호 <span className="mj-code">{docs.code}</span></p>
-      <DocsTable docs={docs} trades={data.trades} deals={(data.schedule?.trades ?? []).map((t) => t.deal)} />
+      <p className={`${s.note} mj-num`}>{docs.region} · {data.sizeText}</p>
+      <DocsTable docs={docs} trades={data.trades} deals={(data.schedule?.trades ?? []).map((t) => t.deal)} onStd={onStd} onPlan={onPlan} />
     </>
   );
 }

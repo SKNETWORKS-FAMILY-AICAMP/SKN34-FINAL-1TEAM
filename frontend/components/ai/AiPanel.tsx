@@ -96,7 +96,7 @@ export function AiPanel({ screen, projectId, ids, embed = false, draft }: {
     }
   }
 
-  const chips = msgs.length ? [] : CHIPS[screen] ?? ["처음이라 순서를 알고 싶어요", "표준견적서는 업체 견적이에요?"];
+  const chips = msgs.length ? [] : CHIPS[screen] ?? ["처음이라 순서를 알고 싶어요", "시장견적서는 업체 견적이에요?"];
   const foot = (
     <>
       {chips.length ? (

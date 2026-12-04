@@ -402,7 +402,7 @@ def calc_box(ref: str, facts: ProjectFacts | None, label: str = "") -> CalcBox |
     if ref == "standard.total" and facts.standard:
         st = facts.standard
         return CalcBox(
-            label=label or "표준견적서 합계",
+            label=label or "시장견적서 합계",
             ref=ref,
             amount=st.total,
             note="부가세 포함 · 시장 단가 기준" if st.basis == "market" else "부가세 포함",
@@ -502,7 +502,7 @@ def plan_lines(facts: ProjectFacts | None, code: str, *, days: bool = False) -> 
 
 def floor_box(ref: str, facts: ProjectFacts) -> CalcBox | None:
     """바닥 참고 금액 상자(floor.<종류>.<줄 | total>). 줄은 이 바닥재 합계에 들어가고,
-    그 합계는 표준견적서 합계에 안 들어가요(글은 price.INTRO가 한 번만 말해요)."""
+    그 합계는 시장견적서 합계에 안 들어가요(글은 price.INTRO가 한 번만 말해요)."""
     _, key, what = ref.split(".", 2)
     q = next((q for q in facts.floor if q.key == key), None)
     if q is None:

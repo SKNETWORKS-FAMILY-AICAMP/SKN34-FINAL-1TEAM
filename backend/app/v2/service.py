@@ -139,10 +139,10 @@ def quote(q: v2.V2QuoteIn, today: date) -> v2.V2QuoteOut:
 
 
 def sheet(q: v2.V2QuoteIn, today: date) -> v2.V2SheetOut:
-    """표준견적서 총괄표: 정밀 공정(도배 · 목공)만 금액에 넣고, 그 밖 공정은 이름만 돌려준다."""
+    """시장견적서 총괄표: 정밀 공정(도배 · 목공)만 금액에 넣고, 그 밖 공정은 이름만 돌려준다."""
     _, r = _build(q, today)
     if not r["precise"]:
-        raise AppError(422, "invalid", "도배나 목공을 골라야 표준견적서를 만들 수 있어요.")
+        raise AppError(422, "invalid", "도배나 목공을 골라야 시장견적서를 만들 수 있어요.")
     s = quote_sheet.build(r["precise"], Decimal(str(r["inp"]["py"])))
     ko = books().cat_ko
     others = [t["ko"] for t in r["ref"]] + [ko.get(c, c) for c in r["missing"]]
@@ -152,7 +152,7 @@ def sheet(q: v2.V2QuoteIn, today: date) -> v2.V2SheetOut:
 
 
 def market(b: v2.V2MqIn) -> v2.V2MqOut:
-    """도배 · 목공 표준견적서 (업체 견적 235건 시장 단가). 평형(또는 면적)만 있어도 계산한다. DB를 쓰지 않는다."""
+    """도배 · 목공 시장견적서 (업체 견적 235건 시장 단가). 평형(또는 면적)만 있어도 계산한다. DB를 쓰지 않는다."""
     q, note = quote_service.market_calc(
         pyeong=b.pyeong,
         area_m2=b.area_m2,
@@ -182,7 +182,7 @@ async def market_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> v2.V
 
 
 async def market_parts_for(s: AsyncSession, user: User, project_id: uuid.UUID) -> v2.V2MqPartsOut:
-    """공정마다 따로 계산한 표준견적서와 그 합계(공정 탭). 합계는 공종별 금액을 합친 값이에요."""
+    """공정마다 따로 계산한 시장견적서와 그 합계(공정 탭). 합계는 공종별 금액을 합친 값이에요."""
     return parts_out(await quote_service.market_parts_for(s, user, project_id))
 
 

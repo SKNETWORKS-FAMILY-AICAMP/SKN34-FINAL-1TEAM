@@ -57,7 +57,7 @@ export function mockShortlist(key: MockKey): Shortlist {
 // ───── 업체 자세히(D07 · C11): 가견적 1201~1208
 
 type Line = S["EstimateV3LineOut"];
-/** 표준견적서에 없는 줄(퍼티 · 식대 · 운송비)은 in_standard false — 비교 %에서 빠져요(API와 같은 규칙) */
+/** 시장견적서에 없는 줄(퍼티 · 식대 · 운송비)은 in_standard false — 비교 %에서 빠져요(API와 같은 규칙) */
 const OUTSIDE = new Set(["putty", "meal", "truck"]);
 const L = (code: string, key: string, name: string, qty: string, unit: string, unit_price: number | null, amount: number, mode: Line["mode"] = "price"): Line =>
   ({ code, key, name, qty, unit, unit_price, amount, mode, included_in: null, in_standard: !OUTSIDE.has(key) });

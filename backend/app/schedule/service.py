@@ -351,13 +351,17 @@ async def _save(
         work_days=plan.work_days,
         weekend_work=weekend_work,
     )
-    s.add(row)
     try:
-        await s.flush()
-        _add_parts(s, row, plan, man_days)
-        await s.commit()
+        # 충돌하면 이 저장(savepoint)만 되돌린다. 세션 전체를 되돌리면 읽어 둔 시장견적서까지 만료돼
+        # 다음 읽기가 MissingGreenlet으로 깨진다(가입 직후 overview 500)
+        async with s.begin_nested():
+            s.add(row)
+            await s.flush()
+            _add_parts(s, row, plan, man_days)
     except IntegrityError:  # 동시에 두 번 만들면 먼저 저장한 버전을 쓴다
-        await s.rollback()
+        pass
+    else:
+        await s.commit()
 
 
 async def ensure_expected(s: AsyncSession, p: ProjectOut, today: date) -> Plan:
@@ -2901,7 +2905,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
     prev = LABEL.get(e.prev or "", "")
     d = deals.get(e.trade or "")
     if e.kind == "standard":
-        return "표준견적서를 받았어요"
+        return "시장견적서를 받았어요"
     if e.kind == "asked":
         return f"{label} 업체 {e.count}곳에 실측을 요청했어요. 업체가 되는 날을 보내면 먼저 알려 드릴게요"
     if e.kind == "visit_offered" and e.day:
@@ -2909,7 +2913,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
         who = i_ga(e.who) if e.who else "업체가"
         return f"{who} {label} 실측 날짜를 보냈어요 · {span}. {_check_text(e)}"
     if e.kind == "visit_booked" and e.day:
-        when = {"am": " 오전으로", "pm": " 오후로"}.get(e.half or "", "로")
+        when = "로"  # 12/4: 반나절은 글에 넣지 않아요
         who = f" · {e.who}" if e.who else ""
         return f"{label} 실측이 {_md(e.day)}{when} 잡혔어요{who}. {_check_text(e)}"
     if e.kind == "visit_lost":
@@ -2935,7 +2939,7 @@ def _flow_text(e: FlowEvent, deals: dict[str, Deal]) -> str:
             f"{_check_text(e)}"
         )
     if e.kind == "quoted":
-        return f"{label} 견적서 {e.count}곳이 왔어요. 확인하면 실측 완료예요. 표준견적서와 견줘 보고 확정해 주세요"
+        return f"{label} 견적서 {e.count}곳이 왔어요. 확인하면 실측 완료예요. 시장견적서와 견줘 보고 확정해 주세요"
     if e.kind == "deal":
         return (
             f"{label} 업체 확정"
@@ -3110,7 +3114,7 @@ async def overview_for(
     trades = [_trade_out(p.id, pr, d, ctx, today) for pr, d, ctx, _ in rows]
     top = first_todo([pr for pr, *_ in rows])
     quotes = await quote_service.briefs_by_id(s, [d.quote_id for d in deals.values()])
-    # 표준견적서는 공정마다 standard_basis 한 출처(전체 탭 · 공정 탭 · 비교 · 서류가 같은 값)
+    # 시장견적서는 공정마다 standard_basis 한 출처(전체 탭 · 공정 탭 · 비교 · 서류가 같은 값)
     basis = {t: quote_service.standard_basis(x, p) for t, x in std.items()}
     by_trade = [
         TradeMoneyOut(
@@ -3302,6 +3306,9 @@ async def my_projects(s: AsyncSession, user: User, today: date) -> list[MyProjec
         nexts = [
             _next(pr.trade, d, ctx["request"], ctx["proposal"], today) for pr, d, ctx, _ in rows
         ]
+        place = (
+            await s.execute(select(Project.emd, Project.apt_name).where(Project.id == p.id))
+        ).one()
         out.append(
             MyProjectOut(
                 **item.model_dump(),
@@ -3323,7 +3330,8 @@ async def my_projects(s: AsyncSession, user: User, today: date) -> list[MyProjec
                 next=_soonest(nexts),
                 updated_at=await _updated_at(s, p, deals, [f for *_, f in rows]),
                 grades={t: getattr(getattr(p.trades, t), "grade", None) for t in item.trades},
-                emd=await s.scalar(select(Project.emd).where(Project.id == p.id)),
+                emd=place.emd,
+                apt_name=place.apt_name,
                 vendors=await _vendor_steps(s, p.id, now, live_only=True),
             )
         )
@@ -3374,7 +3382,7 @@ async def plan_ics(s: AsyncSession, user: User, project_id: uuid.UUID, today: da
 
 
 async def docs_for(s: AsyncSession, user: User, project_id: uuid.UUID, today: date) -> DocsOut:
-    """GET /projects/{id}/docs: 표준견적서 · 예상 · 확정 공정표 버전, 받은 실측 견적서 버전(닫힌 것도
+    """GET /projects/{id}/docs: 시장견적서 · 예상 · 확정 공정표 버전, 받은 실측 견적서 버전(닫힌 것도
     기록으로), 확정한 버전, 추가 금액 기록. 각 줄에 여는 화면 · 파일 주소."""
     p = await project_service.get_for(s, user, project_id)
     latest_std = await quote_service.ensure_standard(s, p)
@@ -3428,7 +3436,7 @@ async def docs_for(s: AsyncSession, user: User, project_id: uuid.UUID, today: da
             StandardDocOut(
                 trade=x.trade,
                 version=x.version,
-                total=quote_service.standard_basis(x, p),  # 표준견적서 화면 · 개요와 같은 금액
+                total=quote_service.standard_basis(x, p),  # 시장견적서 화면 · 개요와 같은 금액
                 computed_at=x.created_at,
                 latest=latest_std.get(x.trade) is not None and latest_std[x.trade].id == x.id,
                 link=f"{base}/standard?trade={x.trade}",

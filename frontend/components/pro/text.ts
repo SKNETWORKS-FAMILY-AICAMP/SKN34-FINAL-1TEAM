@@ -46,7 +46,7 @@ export const PRICE_UNIT: Record<string, string> = {
   meal: "1품당",
   truck: "1대당",
 };
-/** 목공 단가표 줄 단위(#290: 표준견적서 시장 단가 품목과 같은 줄 · 같은 단위) */
+/** 목공 단가표 줄 단위(#290: 시장견적서 시장 단가 품목과 같은 줄 · 같은 단위) */
 export const MOK_PRICE_UNIT: Record<string, string> = {
   molding: "몰딩 1개당",
   skirting: "걸레받이 1개당",

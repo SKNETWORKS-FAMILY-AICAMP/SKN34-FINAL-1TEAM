@@ -1,4 +1,4 @@
-// 서류 모음 표 (시안 WDocs): 표준견적서 → 예상 공정표 → 실측 견적서(업체마다) → 확정 공정표.
+// 서류 모음 표 (시안 WDocs): 시장견적서 → 예상 공정표 → 실측 견적서(업체마다) → 확정 공정표.
 // 추가 금액은 확정 견적서 줄 아래 따로 한 줄씩 둔다. 금액 · 날짜는 API 값을 형식만 바꾸고 더하지 않는다.
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -19,7 +19,7 @@ function Dash() {
   return <><span aria-hidden="true">—</span><span className="mj-sr">금액 없음</span></>;
 }
 
-/** 지난 판 접어 두기 (what: 표준견적서 · 공정표 · 견적서) */
+/** 지난 판 접어 두기 (what: 시장견적서 · 공정표 · 견적서) */
 function Past({ n, what, children }: { n: number; what: string; children: ReactNode }) {
   return (
     <details className={s.past}>
@@ -72,11 +72,12 @@ function extraRows(g: ExtraGroup) {
   ));
 }
 
-export function DocsTable({ docs, trades, deals }: { docs: ApiDocs; trades: string[]; deals: ApiDeal[] }) {
+/** onStd · onPlan을 주면 페이지를 옮기지 않고 창으로 열어요(재재 화면 서류 창, 12/3 성민 피드백) */
+export function DocsTable({ docs, trades, deals, onStd, onPlan }: { docs: ApiDocs; trades: string[]; deals: ApiDeal[]; onStd?: () => void; onPlan?: () => void }) {
   const rows: ReactNode[] = [];
   let count = 0;
 
-  // 표준견적서: 최신 판 한 줄(공정 합계), 지난 판은 접어 둔다
+  // 시장견적서: 최신 판 한 줄(공정 합계), 지난 판은 접어 둔다
   const std = docs.standard.filter((x) => x.latest);
   if (std.length) {
     const old = docs.standard.filter((x) => !x.latest);
@@ -85,10 +86,10 @@ export function DocsTable({ docs, trades, deals }: { docs: ApiDocs; trades: stri
     rows.push(
       <tr key="standard">
         <th scope="row">
-          <Link className={s.doc} href={std[0].link}>표준견적서</Link>
+          {onStd ? <button type="button" className={s.doc} onClick={onStd}>시장견적서</button> : <Link className={s.doc} href={std[0].link}>시장견적서</Link>}
           <span className={s.sub}>{std.map((x) => tradeLabel(x.trade)).join(" · ")}</span>
           {old.length ? (
-            <Past n={old.length} what="표준견적서">
+            <Past n={old.length} what="시장견적서">
               {old.map((x) => <li key={`${x.trade}-${x.version}`}>{tradeLabel(x.trade)} · {day(x.computed_at)} · {won(x.total)}</li>)}
             </Past>
           ) : null}
@@ -109,7 +110,7 @@ export function DocsTable({ docs, trades, deals }: { docs: ApiDocs; trades: stri
     rows.push(
       <tr key={kind}>
         <th scope="row">
-          <Link className={s.doc} href={cur.link}>{PLAN_NAME[kind]}</Link>
+          {onPlan ? <button type="button" className={s.doc} onClick={onPlan}>{PLAN_NAME[kind]}</button> : <Link className={s.doc} href={cur.link}>{PLAN_NAME[kind]}</Link>}
           {sub ? <span className={s.sub}>{sub}</span> : null}
           {old.length ? (
             <Past n={old.length} what="공정표">

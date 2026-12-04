@@ -6,7 +6,7 @@ import { checkDraft, projectName, stepName, toHomeInfo, type HomeInfo } from "./
 
 export type GuestStandard = Schemas["GuestStandardOut"];
 
-/** 로그인 없이 표준견적서 계산(POST /guest/standard). 서버가 저장하지 않아요 */
+/** 로그인 없이 시장견적서 계산(POST /guest/standard). 서버가 저장하지 않아요 */
 export async function calcGuest(info: HomeInfo, mock: boolean): Promise<GuestStandard> {
   if (mock) return (await import("@/lib/mock/v3a/standard")).mockGuestStandard(info);
   return call<GuestStandard>("POST", "/guest/standard", info);

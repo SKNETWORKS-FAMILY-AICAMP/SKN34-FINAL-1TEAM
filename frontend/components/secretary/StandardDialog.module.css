@@ -1,4 +1,4 @@
-/* 표준견적서 창: 웹 680px 가운데 큰 창 · 폰은 거의 전체 */
+/* 시장견적서 창: 웹 680px 가운데 큰 창 · 폰은 거의 전체 */
 .dlg {
   width: min(680px, calc(100% - 2 * var(--mj-gutter)));
   max-width: none; max-height: calc(100dvh - 32px);

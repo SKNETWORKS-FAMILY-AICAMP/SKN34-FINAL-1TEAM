@@ -1,6 +1,6 @@
 // 한 공사 기록(C63 · I2) 줄 말. visit_events · deal_events 코드를 짧은 명사꼴로(W13 · CF-51). 금액 · 날짜는 API 값 모양만 바꿔요.
 import type { ApiLogItem } from "@/lib/api/schedule";
-import { dateSeoul, dateShort, halfDayText, HALF_LABEL, listStamp, rangeText, wonDelta, won } from "@/lib/format";
+import { dateSeoul, dateShort, halfDayText, listStamp, rangeText, wonDelta, won } from "@/lib/format";
 
 export type LogLine = { key: string; at: string; time: string; who: string; text: string };
 
@@ -21,7 +21,7 @@ function textOf(x: ApiLogItem, all: ApiLogItem[]): string {
     case "booked":
     case "proposal_picked": return slot(x) ? `${v} ${slot(x)} 확정` : `${v} 실측 확정`;
     case "hold_released": return `${v} 잡아 둔 반나절 풀림`;
-    case "proposed": return `다른 날 제안${x.day ? tail(`${md(x.day)}${x.half ? ` ${HALF_LABEL[x.half]}` : ""}`) : ""}${x.day_to ? tail(md(x.day_to)) : ""}`;
+    case "proposed": return `다른 날 제안${x.day ? tail(md(x.day)) : ""}${x.day_to ? tail(md(x.day_to)) : ""}`;
     case "repick": return `${v} 업체 기간에서 다시 고름`;
     case "change_requested": return `${v} 일정 바꾸기 요청${tail(slot(x))}`;
     case "change_accepted": return `${v} 일정 바뀜${tail(slot(x))}`;

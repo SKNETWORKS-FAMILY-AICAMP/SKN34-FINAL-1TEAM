@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ trade: st
   return { title: TITLE[(await params).trade] ?? "단가" };
 }
 
-// 도배 단가(D02 d_price, 1201~1208) · 목공 단가(#290, 표준견적서 시장 단가 품목 줄)는 PriceForm. 마루 · 타일은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
+// 도배 단가(D02 d_price, 1201~1208) · 목공 단가(#290, 시장견적서 시장 단가 품목 줄)는 PriceForm. 마루 · 타일은 기존 단가 묶음(SetPriceForm). 승인된 업체만.
 export default async function VendorPricesPage({ params }: { params: Promise<{ trade: string }> }) {
   const { trade } = await params;
   if (trade !== "dobae" && trade !== "mokgong" && trade !== "floor" && trade !== "tile") notFound();

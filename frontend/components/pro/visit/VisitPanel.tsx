@@ -15,7 +15,6 @@ import { useSchedName, writeName } from "./schedName";
 import s from "./VisitPanel.module.css";
 
 type Half = "am" | "pm";
-const HALF = { am: "오전", pm: "오후" } as const;
 const slotKey = (d: string, h: string) => `${d}|${h}`;
 
 export function VisitPanel({ visitId, area, initial = null, now, inChat = false, onDone, onClose }: {
@@ -88,13 +87,13 @@ export function VisitPanel({ visitId, area, initial = null, now, inChat = false,
   function propose() {
     if (!reason) return setErr("이유를 골라 주세요.");
     if (reason === "other" && !note.trim()) return setErr("이유를 한 줄로 적어 주세요.");
-    if (!picked.length) return setErr("반나절을 1개 이상 골라 주세요.");
+    if (!picked.length) return setErr("날짜를 1개 이상 골라 주세요.");
     const slots = picked.map((k) => { const [d, h] = k.split("|"); return { day: d, half: h }; });
     void post("propose", { reason_code: reason, note: reason === "other" ? note.trim() : null, slots });
   }
 
   const rows: [string, string | null][] = [
-    ["실측", b ? `${dateShort(b.day)} ${HALF[b.half as Half] ?? ""}${hold ? " · 잡아 둠" : ""}${due ? ` · ${due}` : ""}` : "—"],
+    ["실측", b ? `${dateShort(b.day)}${hold ? " · 잡아 둠" : ""}${due ? ` · ${due}` : ""}` : "—"],
     ["집", info?.area_label ?? (area || null)],
     ["조건", info ? info.home_text ?? info.home ?? null : null],
     ["가견적", info?.estimate_total != null ? `${won(info.estimate_total)}${info.grade ? ` · ${gradeLabel(info.grade)}` : ""}` : null],
@@ -133,9 +132,9 @@ export function VisitPanel({ visitId, area, initial = null, now, inChat = false,
             {reason === "other" ? <input className={s.input} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} aria-label="그 밖 이유" /> : null}
           </fieldset>
           <fieldset className={s.set}>
-            <legend>제안할 반나절 · 3개까지</legend>
+            <legend>제안할 날짜 · 3개까지 · 시각은 채팅으로</legend>
             <div className={s.chips}>
-              {options.length ? options.map((o) => {
+              {options.length ? options.filter((o, i) => options.findIndex((x) => x.day === o.day) === i).map((o) => {
                 const k = slotKey(o.day, o.half);
                 const on = picked.includes(k);
                 return (
@@ -144,7 +143,7 @@ export function VisitPanel({ visitId, area, initial = null, now, inChat = false,
                     {halfDayText(o.day, o.half as Half)}
                   </button>
                 );
-              }) : <span className={s.muted}>고를 수 있는 반나절이 없어요.</span>}
+              }) : <span className={s.muted}>고를 수 있는 날이 없어요.</span>}
             </div>
           </fieldset>
         </div>
@@ -153,7 +152,8 @@ export function VisitPanel({ visitId, area, initial = null, now, inChat = false,
       {loadErr ? <p className={s.err}>내용을 불러오지 못했어요. <button type="button" className={s.link} onClick={load}>다시</button></p> : null}
       {err ? <p className={s.err} role="alert">{err}</p> : null}
 
-      <div className={inChat ? `${s.acts} ${s.acts2}` : s.acts}>
+      {/* 채팅 옆 칸: 수락 · 제안은 고객 날짜를 잡아 둔 요청(picked)에서만 보여요(12/4: 확정 뒤에도 꺼진 단추가 남던 것) */}
+      {inChat && mode === "view" && !hold ? null : <div className={inChat ? `${s.acts} ${s.acts2}` : s.acts}>
         {mode === "view" ? (
           <>
             {inChat ? null : <button type="button" className={s.btn} disabled={!thread} onClick={() => thread && router.push(`/chat/${enc(thread)}`)}>채팅 열기</button>}
@@ -166,7 +166,7 @@ export function VisitPanel({ visitId, area, initial = null, now, inChat = false,
             <button type="button" className={`${s.btn} ${s.pri} ${inChat ? "" : s.span2}`} disabled={busy} onClick={propose}>{busy ? "보내는 중" : picked.length ? `${picked.length}개 제안 보내기` : "제안 보내기"}</button>
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

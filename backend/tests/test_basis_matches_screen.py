@@ -1,4 +1,4 @@
-"""가견적 · 견적서 '표준견적서보다 몇 %'의 기준 = 화면이 보여 주는 그 공정 표준견적서(#252 리뷰).
+"""가견적 · 견적서 '시장견적서보다 몇 %'의 기준 = 화면이 보여 주는 그 공정 시장견적서(#252 리뷰).
 도배가 있으면 화면 · 기준 모두 시장 단가예요. 부분 공사도 고른 공간 몫으로 센 시장 단가(2026-11-30).
 목공만 하는 공사도 시장 단가예요(2026-12-01)."""
 
@@ -31,7 +31,7 @@ def test_screen_market_rule(trades, dobae, mok, want):
 
 
 def screen_standard(api, pid: str, trade: str) -> int:
-    """화면이 고르는 그 공정 표준견적서 금액(frontend boardLink.stdSource · lib/api/quote.ts와 같은 규칙):
+    """화면이 고르는 그 공정 시장견적서 금액(frontend boardLink.stdSource · lib/api/quote.ts와 같은 규칙):
     공정이 둘이면 공정별 시장 단가가 모든 공정에 있을 때만 그 값, 하나면 시장 단가 견적이 있으면 그 값, 아니면 공공 기준"""
     st = api.get(f"/projects/{pid}/standard").json()
     public = {t["trade"]: t["total"] for t in st["trades"]}

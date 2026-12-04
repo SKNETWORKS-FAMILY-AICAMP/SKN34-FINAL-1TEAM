@@ -1,4 +1,4 @@
-"""v2 표준견적서: v10 v3Inputs · buildQuote를 옮긴 것. 정밀 공정마다 시장 범위(band)와 공공 → 시장 차이(gap)를 붙인다.
+"""v2 시장견적서: v10 v3Inputs · buildQuote를 옮긴 것. 정밀 공정마다 시장 범위(band)와 공공 → 시장 차이(gap)를 붙인다.
 
 정밀 공정(목공 · 도배)은 precise_mokgong · precise_dobae, 시장 기준은 market_band, 참고 공정은 v2_ref_trade가 계산한다.
 결과는 v10 객체와 같은 키의 dict. 오늘 날짜는 인자로 받는다(견적 번호 · 날짜).

@@ -156,7 +156,7 @@ export async function askClaude(q: string, { label, images, withPhotos }: { labe
   if (ctl.signal.aborted) return; // '처음부터'로 끊긴 질문은 새 대화에 아무것도 붙이지 않는다
   if (out?.gate === "out") {
     quick([
-      ["표준견적서 받기", () => stepFn("quote")()],
+      ["시장견적서 받기", () => stepFn("quote")()],
       ["무엇을 물어볼 수 있어요?", () => askClaude("믿집 상담에서 무엇을 물어볼 수 있어요?")],
     ]);
     return;

@@ -504,7 +504,7 @@ class PriceLineOut(BaseModel):
 
 
 class EstimateLineOut(BaseModel):
-    key: str = Field(description="표준견적서 줄 키")
+    key: str = Field(description="시장견적서 줄 키")
     price_key: str = Field(description="업체 단가 키 (도배지는 paper_basic · paper_economy)")
     name: str
     unit: str
@@ -517,7 +517,7 @@ class EstimateLineOut(BaseModel):
 
 
 class EstimateOut(BaseModel):
-    """가견적 (믿집 계산): 업체 단가 × 표준견적서 수량. 금액은 원, 부가세는 따로."""
+    """가견적 (믿집 계산): 업체 단가 × 시장견적서 수량. 금액은 원, 부가세는 따로."""
 
     lines: list[EstimateLineOut]
     supply: int
@@ -663,8 +663,8 @@ class EstimateV3LineOut(BaseModel):
     included_in: str | None
     in_standard: bool = Field(
         default=True,
-        description="표준견적서에 같은 일이 있는 줄. False(퍼티 · 식대 · 운송비)는 비교 %에서 빼고"
-        " '표준견적서에 없는 줄'로 따로 보여요",
+        description="시장견적서에 같은 일이 있는 줄. False(퍼티 · 식대 · 운송비)는 비교 %에서 빼고"
+        " '시장견적서에 없는 줄'로 따로 보여요",
     )
 
 
@@ -680,7 +680,7 @@ class EstimateV3Out(BaseModel):
     supply: int
     vat: int
     total: int = Field(description="고객이 낼 금액 (부가세 포함)")
-    vs_standard_pct: Decimal | None = Field(description="표준견적서 대비 % (표준에 없는 줄은 뺀다)")
+    vs_standard_pct: Decimal | None = Field(description="시장견적서 대비 % (표준에 없는 줄은 뺀다)")
     paper_ok: bool = Field(
         default=True,
         description="고른 벽지 줄이 '빼기'가 아니에요. False면 '이 벽지는 안 해요' (담기 409 paper_unsupported)",

@@ -496,7 +496,25 @@ async def _reply_quote(s, vendor: User, visit_id, today: date) -> None:
     await _quote(s, vendor, visit_id, today)
 
 
-async def _reply_dates(s, vendor: User, deal_id, today: date) -> None:
+async def _pending_end_before(s, deal_id) -> date | None:
+    """같은 공사에서 앞 공정이 낸(수락 전) 공사 날짜의 마지막 날. 없으면 None"""
+    me = await s.get(Deal, deal_id)
+    order = schedule_service.ORDER
+    q = (
+        select(DateProposal.end_date, Deal.trade)
+        .join(Deal, Deal.id == DateProposal.deal_id)
+        .where(Deal.project_id == me.project_id, Deal.id != me.id, DateProposal.status == "pending")
+    )
+    ends = [
+        e
+        for e, t in (await s.execute(q)).all()
+        if t in order and me.trade in order and order.index(t) < order.index(me.trade)
+    ]
+    return max(ends, default=None)
+
+
+async def reply_dates(s, vendor: User, deal_id, today: date) -> bool:
+    """업체가 공사 날짜를 낸다(처음 · 고객이 다른 날 요청 · 바꾸기 요청). 낼 것이 없으면 False (시연 조종도 쓴다)"""
     job = await schedule_service.job_for(s, vendor, deal_id, today)
     weekend = () if job.weekend_work else WEEKEND
     tomorrow = today + timedelta(days=1)
@@ -508,6 +526,9 @@ async def _reply_dates(s, vendor: User, deal_id, today: date) -> None:
         ).fit
         if fit.conflicts and fit.start_from and fit.start_from > start:  # 앞 공정이 끝난 뒤로
             start, end = _span(fit.start_from, job.need.days, weekend)
+        last = await _pending_end_before(s, deal_id)
+        if last and last >= start:  # 앞 공정이 낸(수락 전) 날짜 뒤로: 고객이 한 번에 수락할 수 있게
+            start, end = _span(last + timedelta(days=1), job.need.days, weekend)
         data = DatesIn(start=start, end=end, crew=crew, method="app")
     elif job.dates_state == "requested" and job.request and job.proposal:
         start, end = _span(min(job.request.wish_dates), job.proposal.workdays, weekend)
@@ -525,8 +546,9 @@ async def _reply_dates(s, vendor: User, deal_id, today: date) -> None:
             request_id=job.request.id,
         )
     else:
-        return
+        return False
     await schedule_service.propose_dates(s, vendor, deal_id, data, today)
+    return True
 
 
 async def _todo(s, vendor_ids: list) -> list[tuple]:
@@ -558,7 +580,7 @@ async def _todo(s, vendor_ids: list) -> list[tuple]:
     return out + [("dates", i, vid, r) for i, vid, r in (await s.execute(deals)).all()]
 
 
-REPLY = {"quote": _reply_quote, "dates": _reply_dates}
+REPLY = {"quote": _reply_quote, "dates": reply_dates}
 
 
 async def auto_reply(today: date, skip: set) -> int:

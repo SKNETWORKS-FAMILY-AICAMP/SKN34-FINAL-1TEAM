@@ -22,7 +22,7 @@ export function Home() {
             <a className="btn" href="#chat" onClick={() => goChat("budget")}>예산만 볼게요</a>
           </div>
           <ol className="flow-mini" aria-label="진행 순서">
-            {["궁금한 것 고르기", "질문 세 개", "금액 범위", "표준견적서 · 공정표"].map((t, k) => (
+            {["궁금한 것 고르기", "질문 세 개", "금액 범위", "시장견적서 · 공정표"].map((t, k) => (
               <li key={t}>
                 <span>{k + 1}</span>
                 {t}

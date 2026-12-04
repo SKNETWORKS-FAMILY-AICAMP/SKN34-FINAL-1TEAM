@@ -45,7 +45,7 @@ class Choice(BaseModel):
 class Card(BaseModel):
     """문장 밖으로 보내는 화면 조각. 숫자는 넣지 않고 화면이 API 값으로 채운다."""
 
-    # standard_quote: 예상 비용. 화면이 표준견적서(calc) 금액으로 채운다
+    # standard_quote: 예상 비용. 화면이 시장견적서(calc) 금액으로 채운다
     kind: Literal["choices", "next_step", "caution", "standard_quote"]
     title: str
     options: list[Choice] = []

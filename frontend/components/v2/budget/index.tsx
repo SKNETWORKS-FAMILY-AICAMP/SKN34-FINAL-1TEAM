@@ -1,5 +1,5 @@
 "use client";
-// 첫 질문(무엇이 궁금해서 왔는지) · 빠른 예산 · 빠른 예산 → 표준견적서.
+// 첫 질문(무엇이 궁금해서 왔는지) · 빠른 예산 · 빠른 예산 → 시장견적서.
 // 목적이 곧 수준 신호다: 순서부터 = 처음, 예산 · 업체 = 알아보는 중, 받은 견적 = 견적 받아 봄.
 import { CATS, SILKS } from "../data";
 import { bot, clearQuick, F, me, quick, register } from "../engine";
@@ -64,7 +64,7 @@ export async function budgetStep() {
   );
 }
 
-/** 빠른 예산 답을 표준견적서 입력으로 옮긴다. 다시 묻지 않고 바로 견적서로 간다 */
+/** 빠른 예산 답을 시장견적서 입력으로 옮긴다. 다시 묻지 않고 바로 견적서로 간다 */
 export async function toQuote(a: QuickAns, planId: string | null) {
   S.quick = a;
   S.grade = a.grade ?? "basic";
@@ -92,7 +92,7 @@ export async function toQuote(a: QuickAns, planId: string | null) {
   S.guideSeen = true;
   S.far = Math.max(S.far, 6);
   touch();
-  me("이 조건으로 표준견적서 만들어 주세요");
+  me("이 조건으로 시장견적서 만들어 주세요");
   await F.quoteStep();
 }
 

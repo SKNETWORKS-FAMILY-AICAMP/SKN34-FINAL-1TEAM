@@ -9,6 +9,7 @@ x-api-env: &api-env
   LLM_LIVE: ${LLM_LIVE:-false}
   # 시연 업체 자동 응답 (worker만 쓴다)
   DEMO_AUTO: ${DEMO_AUTO:-false}
+  DEMO_CONTROL: ${DEMO_CONTROL:-false}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
   OPENAI_AGENT_MODEL: ${OPENAI_AGENT_MODEL:-gpt-6.1-terra}

@@ -155,12 +155,12 @@ export function listStamp(isoTime: string): string {
   return `${m}.${d} ${timeSeoul(isoTime)}`;
 }
 
-/** 반나절 이름. 실측은 반나절만 보이고 시각은 채팅으로 정해요 */
+/** 반나절 이름(서버 값 am · pm). 12/4부터 화면에는 날짜만 보이고 시각은 업체와 채팅으로 맞춰요 */
 export const HALF_LABEL = { am: "오전", pm: "오후" } as const;
 export type Half = keyof typeof HALF_LABEL;
-/** "12.15(화) 오전" · 긴 꼴은 "12월 15일(화) 오전" */
-export function halfDayText(iso: string, half: Half, long = false): string {
-  return `${long ? dateLong(iso) : dateShort(iso)} ${HALF_LABEL[half]}`;
+/** 실측 날 글 "12.15(화)" · 긴 꼴은 "12월 15일(화)". 반나절은 보이지 않아요(12/4) */
+export function halfDayText(iso: string, _half: Half, long = false): string {
+  return long ? dateLong(iso) : dateShort(iso);
 }
 
 const RELATIVE = ["오늘", "내일", "모레"];

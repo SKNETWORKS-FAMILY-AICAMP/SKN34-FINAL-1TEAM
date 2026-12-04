@@ -72,7 +72,6 @@ export function RequestFlow({ v, board, now, openDecline, week = null, job = nul
     job ? (job.job.work_done_on ? `${dateShort(job.job.work_done_on)} 끝남` : job.job.start_date ? `${dateShort(job.job.start_date)}부터` : job.job.proposal?.days?.length ? `${dateShort(job.job.proposal.days[0])}부터 · 수락 기다림` : "공사 날짜 올릴 차례") : null,
   ];
   // 단계마다 펼쳐 볼 줄(서버 값 그대로)
-  const YN: Record<string, string> = { yes: "돼요", no: "안 돼요", unknown: "몰라요" };
   const H = (d: string, h: string) => halfDayText(d, h as "am" | "pm");
   const detail: [string, string][][] = [
     [
@@ -91,15 +90,10 @@ export function RequestFlow({ v, board, now, openDecline, week = null, job = nul
     [
       ...(b ? [["고객이 고른 날", `${H(b.day, b.half)}${v.status === "picked" ? " · 잡아 둠" : ""}`] as [string, string]] : []),
       ...(b?.hold_until && v.status === "picked" ? [["수락 기한", `${dateShort(b.hold_until)} ${timeSeoul(b.hold_until)}`] as [string, string]] : []),
-      ...(v.proposal ? [["제안한 반나절", v.proposal.slots.map((x) => H(x.day, x.half)).join(", ")] as [string, string]] : []),
+      ...(v.proposal ? [["제안한 날", v.proposal.slots.map((x) => H(x.day, x.half)).join(", ")] as [string, string]] : []),
       ...(v.change ? [["일정 바꾸기 요청", `${H(v.change.from_day, v.change.from_half)} → ${H(v.change.to_day, v.change.to_half)}`] as [string, string]] : []),
     ],
-    [
-      ...(b && cur >= 3 ? [["실측", H(b.day, b.half)] as [string, string]] : []),
-      ...(v.site?.parking ? [["주차", YN[v.site.parking] ?? v.site.parking] as [string, string]] : []),
-      ...(v.site?.elevator ? [["엘리베이터", YN[v.site.elevator] ?? v.site.elevator] as [string, string]] : []),
-      ...(v.site?.entry_note ? [["출입", v.site.entry_note] as [string, string]] : []),
-    ],
+    b && cur >= 3 ? [["실측", H(b.day, b.half)]] : [],
     (board?.sent ?? []).map((q, i, all) => [
       `${all.length - i}번째 견적서${q.sent_at ? ` · ${dateShort(q.sent_at)}` : ""}`,
       [q.total != null ? won(q.total) : "—", q.days ? `공사 ${q.days}일` : null, q.valid_until ? `${dateShort(q.valid_until)}까지 유효` : null].filter(Boolean).join(" · "),
@@ -189,7 +183,7 @@ function Panel({ v, board, now, today, openDecline, week, job }: { v: VendorVisi
     case "proposed":
       return (
         <Wait step={3} stage="고객 날짜 고름" title="고객이 제안한 날을 고르는 중" rows={[
-          ["제안한 반나절", v.proposal ? v.proposal.slots.map((x) => halfDayText(x.day, x.half as "am" | "pm")).join(", ") : "—"],
+          ["제안한 날", v.proposal ? v.proposal.slots.map((x) => halfDayText(x.day, x.half as "am" | "pm")).join(", ") : "—"],
           ["고객이 고르는 기한", v.proposal ? dueText(v.proposal.due_at, { now }) : "—"],
         ]} />
       );

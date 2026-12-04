@@ -115,9 +115,9 @@ class Project(Base):
     end_date: Mapped[date | None] = mapped_column(Date)
     occupied: Mapped[bool] = mapped_column(Boolean)
     budget: Mapped[str | None] = mapped_column(String(10))
-    # 요청 번호(MJ-2611-0142). 표준견적서 번호 · 실측 요청 문구에 쓴다
+    # 요청 번호(MJ-2611-0142). 시장견적서 번호 · 실측 요청 문구에 쓴다
     code: Mapped[str] = mapped_column(String(16), unique=True)
-    # 집 정보를 고칠 때마다 1씩 오른다. 표준견적서 · 공정표가 만든 때의 값을 남긴다
+    # 집 정보를 고칠 때마다 1씩 오른다. 시장견적서 · 공정표가 만든 때의 값을 남긴다
     rev: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
     # 첫 실측 요청 때 찍는다. 그 뒤로는 집 정보를 고치지 않는다
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

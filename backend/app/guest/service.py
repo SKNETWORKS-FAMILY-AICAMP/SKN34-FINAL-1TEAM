@@ -1,6 +1,6 @@
-"""로그인 전 표준견적서 계산 (dev-03, C57 · J1).
+"""로그인 전 시장견적서 계산 (dev-03, C57 · J1).
 
-DB에 쓰지 않고 입력을 로그에 남기지 않는다. 숫자는 가입 뒤 표준견적서와 같은 계산 엔진(calc.dobae.standard_v3 ·
+DB에 쓰지 않고 입력을 로그에 남기지 않는다. 숫자는 가입 뒤 시장견적서와 같은 계산 엔진(calc.dobae.standard_v3 ·
 calc.mokgong.quote · calc.floor.quote)이 만든다(화면이 보낸 금액은 믿지 않음). 목공 할 곳 · 바닥재를 골랐으면
 가입 뒤처럼 그 공정도 센다(방문은 부분이면 고른 방 수, 전체면 평형으로 어림한 방 + 욕실 수. quote.service.calc_trades와 같음).
 지역 · 동 · 희망일 검사는 공사 만들기와 같은 project.schemas.check_home.
@@ -43,7 +43,7 @@ def _lines(lines: tuple[Line, ...] | list[Line]) -> list[GuestLineOut]:
 
 
 async def standard(data: HomeInfoIn, today: date) -> GuestStandardOut:
-    """POST /guest/standard: 기본 정보 → 표준견적서 v3(줄 · 합계 · 예상 일수 · 품 · 예산 안/밖 · 가정).
+    """POST /guest/standard: 기본 정보 → 시장견적서 v3(줄 · 합계 · 예상 일수 · 품 · 예산 안/밖 · 가정).
     지역 밖 · 지난 희망일은 422 invalid(fields)."""
     check_home(data, today)
     # 12/1: 도배를 안 고른 손님 계산은 도배 줄 없이 고른 공정만 세요(lines는 비고 parts · sum이 전부)
@@ -141,7 +141,7 @@ def _floor_share(data: HomeInfoIn) -> Decimal | None:
 
 def _others(data: HomeInfoIn, pyeong: Decimal) -> list:
     """도배 밖 공정 계산(목공 → 마루, 타일은 standard가 사이에 넣는다). 방문 개수 · 공간 몫은
-    가입 뒤 표준견적서(quote.service.mok_doors_share)와 같은 규칙"""
+    가입 뒤 시장견적서(quote.service.mok_doors_share)와 같은 규칙"""
     others: list = []
     if data.mokgong:
         items = tuple(data.mokgong)
@@ -175,7 +175,7 @@ def _others(data: HomeInfoIn, pyeong: Decimal) -> list:
 
 
 def _without_dobae(data: HomeInfoIn) -> GuestStandardOut:
-    """도배 없이 고른 공정만 계산한 손님 표준견적서. 합계 · 일수 · 품은 공정 값을 계산 엔진 함수로 더해요"""
+    """도배 없이 고른 공정만 계산한 손님 시장견적서. 합계 · 일수 · 품은 공정 값을 계산 엔진 함수로 더해요"""
     pyeong = house_pyeong(None, data.area_m2, data.area_basis, HOUSE_2026H2)
     others = _others(data, pyeong)
     xs = [x for _, x in others]

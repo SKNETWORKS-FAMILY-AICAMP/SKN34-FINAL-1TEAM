@@ -186,7 +186,7 @@ export function QuickCard({ init, onQuote, onAsk }: { init: QuickAns; onQuote: (
   );
 }
 
-/** 자재 고르기 화면의 벽지 카드(사진 · 이름 · 평당 값 · 자세히)로 실크벽지 두 종류를 고른다. 고른 것은 표준견적서 벽지 자재가 된다 */
+/** 자재 고르기 화면의 벽지 카드(사진 · 이름 · 평당 값 · 자세히)로 실크벽지 두 종류를 고른다. 고른 것은 시장견적서 벽지 자재가 된다 */
 function SilkTiles({ value, onPick }: { value: SilkKey | null | undefined; onPick: (k: SilkKey | null) => void }) {
   useV2(); // 자재 자료(data.json)를 다 읽으면 사진 · 값을 채운다
   return (
@@ -308,9 +308,9 @@ function Result({ out, a, busy, set, onQuote, onAsk }: { out: QuickOut; a: Quick
           ))}
         </div>
       ) : null}
-      {a.ceiling === false ? <p className="muted">표준견적서는 아직 천장을 빼지 못해 천장 포함으로 계산돼요.</p> : null}
+      {a.ceiling === false ? <p className="muted">시장견적서는 아직 천장을 빼지 못해 천장 포함으로 계산돼요.</p> : null}
       <div className="row">
-        <button type="button" className="btn btn-pri" onClick={onQuote}>이 조건으로 표준견적서 만들기</button>
+        <button type="button" className="btn btn-pri" onClick={onQuote}>이 조건으로 시장견적서 만들기</button>
         <button type="button" className="btn" onClick={() => onAsk("이 범위에서 금액이 갈리는 건 뭐예요?")}>금액이 왜 갈려요?</button>
       </div>
     </section>

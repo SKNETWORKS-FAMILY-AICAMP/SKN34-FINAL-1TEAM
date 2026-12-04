@@ -1,0 +1,12 @@
+/* 실측 시각 고르기 작은 창(12/4). 색 · 글자는 토큰만 */
+.pop { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-card); background: var(--mj-surface); box-shadow: var(--mj-group-edge), 0 8px 24px rgb(0 0 0 / 0.12); }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: var(--mj-type-label); color: var(--mj-text); }
+.x { min-width: 40px; min-height: 40px; margin: -8px -8px -8px 0; border: 0; background: transparent; font: inherit; font-size: var(--mj-type-title-s); color: var(--mj-text-sub); cursor: pointer; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.t { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; padding: 2px; border: 1px solid var(--mj-line); border-radius: var(--mj-radius-field); background: var(--mj-surface); font: inherit; font-size: var(--mj-type-label); color: var(--mj-text); cursor: pointer; }
+.t:hover:not(:disabled) { border-color: var(--mj-primary); }
+.t small { font-size: var(--mj-type-caption); color: var(--mj-text-mute); }
+.t:disabled { background: var(--mj-surface-sub); color: var(--mj-text-disabled); cursor: default; }
+.on { border-color: var(--mj-primary); background: var(--mj-primary); color: var(--mj-text-inverse); font-weight: var(--mj-weight-semibold); }
+.note { margin: 0; font-size: var(--mj-type-caption); color: var(--mj-text-sub); line-height: var(--mj-lh-body); }
+.clear { align-self: flex-start; min-height: 40px; padding: 0; border: 0; background: transparent; font: inherit; font-size: var(--mj-type-label); color: var(--mj-danger); cursor: pointer; }

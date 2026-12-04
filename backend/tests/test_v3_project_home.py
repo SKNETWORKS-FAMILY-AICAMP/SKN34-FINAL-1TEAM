@@ -1,6 +1,6 @@
 """POST · PATCH /projects v3 몸통(HomeInfoIn, contract 3.2 · api.md 3장): 지금 화면 몸통(ProjectCreate)도 그대로,
 422 fields.loc도 그대로. Idempotency-Key로 손님 답을 한 번만 옮기고(같은 키 200, 처리 중 409 in_progress),
-첫 실측 요청 뒤 고치기는 409 locked. v3 표준견적서 칸(범위 · 공간 · 면 · 판 · 예산)."""
+첫 실측 요청 뒤 고치기는 409 locked. v3 시장견적서 칸(범위 · 공간 · 면 · 판 · 예산)."""
 
 import asyncio
 import threading
@@ -86,7 +86,7 @@ def test_v3_body_creates_a_member_project_with_home(api):
 
 
 def test_standard_days_are_the_guest_days(api):
-    """저장한 공사의 표준견적서와 손님 계산(POST /guest/standard)이 같은 계산 엔진 일수를 보인다."""
+    """저장한 공사의 시장견적서와 손님 계산(POST /guest/standard)이 같은 계산 엔진 일수를 보인다."""
     signup(api)
     cases = (
         (HOME, "2.0"),
@@ -216,7 +216,7 @@ def test_v2_body_still_works_and_422_loc_is_the_same(api):
 
 
 def test_district_only_body_makes_a_v3_project_anywhere(api):
-    # 시 · 군 · 구까지만 넣어도(동 없음) v3 공사가 되고, 서비스 지역 밖이어도 표준견적서가 나와요
+    # 시 · 군 · 구까지만 넣어도(동 없음) v3 공사가 되고, 서비스 지역 밖이어도 시장견적서가 나와요
     signup(api)
     home = {k: v for k, v in HOME.items() if k != "emd"}
     r = create(api, {**home, "sgg": "강남구"})

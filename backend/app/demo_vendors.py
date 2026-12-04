@@ -14,7 +14,7 @@
   견적서 낼 금액은 그 공사(면적 · 짐 · 벽지 · 할 곳 · 자재) 그대로 업체 단가로 센 고객 가견적과 같은 계산(_job_total),
   공급가 · 부가세는 계산 엔진(calc.common.from_entered), 공사 날은 calc.schedule.workdays다.
 - 실측 달력(calendar full · half): 앞으로 6주 반나절에 확정한 실측 칸(visit_holds)을 넣는다. 견적서 기한은 비운다.
-- 샘플 고객: 기본 정보만(c06은 서대문구 도배 · 목공 · 마루로 업체가 바로 보이는 시연 고객). 공사 · 표준견적서는 20일 전 시각이다(담기 없음 알림 기간 밖).
+- 샘플 고객: 기본 정보만(c06은 서대문구 도배 · 목공 · 마루로 업체가 바로 보이는 시연 고객). 공사 · 시장견적서는 20일 전 시각이다(담기 없음 알림 기간 밖).
 다시 돌리면: 있는 계정은 빠진 단계만 채우고, 지난 공사 · 달력은 모자란 만큼만 더한다(같은 날 다시 돌리면 그대로).
 """
 
@@ -397,7 +397,7 @@ async def _profile(s, v: dict, user: User, admin: User, now: datetime) -> bool:
             with _at(at + timedelta(minutes=30)):
                 await vendor_service.confirm_prices_v3(s, user, "dobae", data)
             changed = True
-    if v.get("mokgong_v3_prices"):  # 목공 v3(#291): 표준견적서 시장 단가 품목 줄
+    if v.get("mokgong_v3_prices"):  # 목공 v3(#291): 시장견적서 시장 단가 품목 줄
         sets = await vendor_repo.price_sets(s, [user.id], "mokgong", ("confirmed",))
         if not any(x.rows_ver == vendor_service.MOK_V3 for x in sets):
             lines = [_v3_line(x) for x in v["mokgong_v3_prices"]]
@@ -518,8 +518,8 @@ def _job_total(
     v: dict, trade: str, area: Decimal, occupied: bool, grade: str | None, items: list[str]
 ) -> int:
     """지난 공사 견적서 낼 금액(부가세 포함): 그 공사(면적 · 짐 · 벽지 · 할 곳 · 자재) 그대로 고객 가견적과 같은 계산.
-    도배는 v3 단가 x 표준견적서 수량, 목공 v3는 v3 단가 x 시장 단가 견적 수량(vendor.service.estimates_v3_for,
-    공간 정보가 없으면 방문은 평형으로 어림한 방 + 욕실), 옛 단가 목공 · 마루 · 타일은 그 공사 표준견적서 줄
+    도배는 v3 단가 x 시장견적서 수량, 목공 v3는 v3 단가 x 시장 단가 견적 수량(vendor.service.estimates_v3_for,
+    공간 정보가 없으면 방문은 평형으로 어림한 방 + 욕실), 옛 단가 목공 · 마루 · 타일은 그 공사 시장견적서 줄
     x 업체 단가(quote.service.calc_trades + visit.service 가견적, 옛 단가 목공 방문은 1개)"""
     tax = v["tax_kind"]
     if trade == "mokgong" and v.get("mokgong_v3_prices"):

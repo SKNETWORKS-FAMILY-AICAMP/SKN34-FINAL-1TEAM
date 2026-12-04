@@ -1,4 +1,4 @@
-"""표준견적서 · 예상 공정표의 최초 생성과 집 정보 변경 후 동시 조회 회귀 검사."""
+"""시장견적서 · 예상 공정표의 최초 생성과 집 정보 변경 후 동시 조회 회귀 검사."""
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor

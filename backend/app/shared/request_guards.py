@@ -36,7 +36,7 @@ LIMITS: dict[str, int] = {
     "/ai/turns": 16 * KB,  # AI 칸 질문(글 + 보던 화면). 사진은 받지 않는다
     "/auth/vendor-signup": 11 * MB,
     "/files": 21 * MB,
-    "/guest/standard": 4 * KB,  # 로그인 없는 표준견적서 계산 (api.md 1장)
+    "/guest/standard": 4 * KB,  # 로그인 없는 시장견적서 계산 (api.md 1장)
     "/threads/{id}/messages": 8 * KB,  # 채팅 글 1,000자(\u 이스케이프여도 6KB) + 칸. 사진은 /files
     "/v2/ask": 2 * MB,  # AI 상담: 사진 2장(base64)까지
 }

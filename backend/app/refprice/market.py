@@ -81,7 +81,7 @@ PUBLIC_EQ_MOKGONG = replace(
     base_m=5_837,
     door_set=365_942,
     door_leaf=191_170,
-    doors_count=(2, 3, 4),  # 표준견적서는 방 문만 센다
+    doors_count=(2, 3, 4),  # 시장견적서는 방 문만 센다
     base_only_min=0,
     removal_lump=0,
     overhead=D(0),
@@ -116,7 +116,7 @@ GAP_MOKGONG = (
     ("molding_m", "몰딩 m당 값", "시장 평몰딩은 시공 + 자재 m당 1만~1.6만 원이에요."),
     ("door_set", "방문 한 짝 값", "문틀 포함 시장가는 30만~46만 원(가운데 40만 원)이에요."),
     ("door_leaf", "문짝만 값", "문짝만은 17만~25만 원이에요."),
-    ("doors_count", "방문 개수", "표준견적서는 방 문만 세고, 시장 견적은 욕실 문까지 세요."),
+    ("doors_count", "방문 개수", "시장견적서는 방 문만 세고, 시장 견적은 욕실 문까지 세요."),
     (
         "base_only_min",
         "걸레받이만 할 때 최소 금액",

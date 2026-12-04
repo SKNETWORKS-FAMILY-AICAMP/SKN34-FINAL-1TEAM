@@ -1,5 +1,5 @@
 "use client";
-// 도배 단가(D02 d_price 웹 표 · 폰은 같은 줄을 카드로, research F01) · 목공 단가(#290, 표준견적서 시장 단가 품목 줄). 줄마다 받는 법(단가 · 다른 줄에 포함 · 빼기)을 골라요.
+// 도배 단가(D02 d_price 웹 표 · 폰은 같은 줄을 카드로, research F01) · 목공 단가(#290, 시장견적서 시장 단가 품목 줄). 줄마다 받는 법(단가 · 다른 줄에 포함 · 빼기)을 골라요.
 // L01: 줄마다 무엇 1단위당인지 분명히 쓰고(PRICE_UNIT), 기준 단가와 10배쯤 다르면 경고해요(저장은 한 번 더 물어요). 빈 단가는 저장을 막아요.
 // '공급 69.4㎡ 집이면' 금액 · 아래 가견적 합계는 계산 엔진 값이에요: 저장한 값 그대로일 때만 보이고, 바꾼 줄은 '수량 × 단가' 식만 보여요(화면은 곱하지 않아요).
 // 저장 → POST /vendor/prices/{dobae|mokgong}/confirm {base_version, lines}(멱등 키). 본 판이 아니면 409(다른 곳에서 먼저 저장).
@@ -117,7 +117,7 @@ export function PriceForm({ trade = "dobae", prices, taxKind, homeLabel }: { tra
           crumbs={[{ label: "업체 정보", href: "/vendor/profile" }, { label: title }]}
           desc={simplified ? "받을 금액 그대로 원 단위로 넣어요 · 간이과세라 부가세를 따로 붙이지 않아요" : "부가세 빼고 원 단위로 넣어요 · 고객에게는 집마다 업체 단가 × 믿집 수량으로 보여요"}
         />
-        {prices.needs_setup ? <Notice tone="info">{mok ? "목공 단가표가 표준견적서와 같은 줄로 바뀌었어요. 하지 않는 일은 '빼기'로 두고, 줄마다 받는 법과 단가를 넣고 확인해 주세요." : "단가표가 새 줄(1201~1208)로 바뀌었어요. 줄마다 받는 법과 단가를 넣고 확인해 주세요."}</Notice> : null}
+        {prices.needs_setup ? <Notice tone="info">{mok ? "목공 단가표가 시장견적서와 같은 줄로 바뀌었어요. 하지 않는 일은 '빼기'로 두고, 줄마다 받는 법과 단가를 넣고 확인해 주세요." : "단가표가 새 줄(1201~1208)로 바뀌었어요. 줄마다 받는 법과 단가를 넣고 확인해 주세요."}</Notice> : null}
         <div className={s.box}>
           <div className={s.head} aria-hidden="true"><span>코드 · 줄</span><span>받는 법</span><span>단가(원)</span><span className={s.r}>{homeLabel}이면</span></div>
           <ul className={s.rows} aria-label={`${title} 줄`}>

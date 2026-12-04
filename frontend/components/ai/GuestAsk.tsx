@@ -9,8 +9,10 @@ import { errorText } from "@/lib/backend/client";
 import { getAiFaq, type AiFaq } from "@/lib/api/chat";
 import s from "./ai.module.css";
 
-export function GuestAsk({ signupHref = "/signup", onJoin }: {
+export function GuestAsk({ signupHref = "/signup", onJoin, joinLabel = "가입 · 로그인" }: {
   signupHref?: string;
+  /** 아래 단추 글(12/4 로그인 전 시장견적서: '로그인하고 대화 이어가기') */
+  joinLabel?: string;
   /** 가입 카드를 같은 화면에서 열 때(답 옮기기, dev-03). 있으면 링크 대신 이걸 불러요 */
   onJoin?: () => void;
 }) {
@@ -21,7 +23,8 @@ export function GuestAsk({ signupHref = "/signup", onJoin }: {
   useEffect(() => {
     let live = true;
     getAiFaq()
-      .then((x) => live && setFaq(x.slice(0, 3)))
+      // 첫 질문 답은 펼쳐 둬요(12/4: 빈 칸 대신 바로 읽을 거리)
+      .then((x) => { if (live) { setFaq(x.slice(0, 3)); setOpen((o) => o ?? x[0] ?? null); } })
       .catch((e) => live && setError(errorText(e)));
     return () => {
       live = false;
@@ -29,8 +32,8 @@ export function GuestAsk({ signupHref = "/signup", onJoin }: {
   }, []);
 
   const foot = onJoin
-    ? <Button size="lg" block onClick={onJoin}>가입 · 로그인</Button>
-    : <Button size="lg" block href={signupHref}>가입 · 로그인</Button>;
+    ? <Button size="lg" block onClick={onJoin}>{joinLabel}</Button>
+    : <Button size="lg" block href={signupHref}>{joinLabel}</Button>;
   return (
     <AsidePanel title="AI 채팅" listLabel="자주 묻는 질문" foot={foot}>
       <div className={s.msgs}>

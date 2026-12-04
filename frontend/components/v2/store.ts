@@ -60,7 +60,7 @@ export type State = {
   mok10?: MokSt;
   goal: Goal | null;
   level: Level | null;
-  /** 고객이 고른 도배 유형. 표준견적서 도배 금액에 그대로 쓴다 */
+  /** 고객이 고른 도배 유형. 시장견적서 도배 금액에 그대로 쓴다 */
   grade: "economy" | "basic" | null;
   quick: QuickAns | null;
 };

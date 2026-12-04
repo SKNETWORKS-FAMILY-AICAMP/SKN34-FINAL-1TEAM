@@ -1,6 +1,6 @@
 // /projects/{id}/assistant — 재재 비서 화면(시연 영상 11~48장면): 왼쪽 대화(지금 단계 카드) · 오른쪽 내 도배 플랜.
-// 읽기: overview · quotes(비교) · schedule · visits · vendors · visits/draft · 표준견적서(창). 쓰기는 오른쪽 보드 단추가 기존 API를 불러요(ProjectFlow 머리 주석).
-// ?open=standard(인테리어 받기에서 만든 바로 뒤)면 표준견적서 창을 열고 시작해요.
+// 읽기: overview · quotes(비교) · schedule · visits · vendors · visits/draft · 시장견적서(창). 쓰기는 오른쪽 보드 단추가 기존 API를 불러요(ProjectFlow 머리 주석).
+// ?open=standard(인테리어 받기에서 만든 바로 뒤)면 시장견적서 창을 열고 시작해요.
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/site/AppHeader";
 import { LiveRefresh } from "@/components/schedule/LiveRefresh";
@@ -29,7 +29,7 @@ export default async function SecretaryPage({ params, searchParams }: { params: 
     safe(getProjectShell(p.id)), safe(getMyMarketQuote(p.id)), safe(listProjectVendors(p.id, "mokgong")), safe(getVisitDraft(p.id, "mokgong")), // 목공을 고르지 않은 공사는 null
     // 재재 화면 창(기본 정보 고치기 · 공정표)에 쓰는 값
     getRegions().catch(() => []), safe(getPlanView(p.id)), getChecks(p.id).catch(() => []),
-    safe(getMyMarketQuotes(p.id)), // 공정 탭: 공정마다 따로 계산한 표준견적서와 합계
+    safe(getMyMarketQuotes(p.id)), // 공정 탭: 공정마다 따로 계산한 시장견적서와 합계
     safe(getCompare(p.id, "mokgong")), // 목공 실측 견적서 비교(#206). 목공을 고르지 않은 공사는 null
     safe(listProjectVendors(p.id, "floor")), safe(getVisitDraft(p.id, "floor")), // 마루를 고르지 않은 공사는 null
     safe(listProjectVendors(p.id, "tile")), safe(getVisitDraft(p.id, "tile")), // 타일을 고르지 않은 공사는 null
@@ -41,9 +41,9 @@ export default async function SecretaryPage({ params, searchParams }: { params: 
   const schedule = sched === "failed" ? null : sched;
   // 오늘은 옛 화면처럼 visitToday(시연 모드면 시나리오 날짜, 아니면 서울 오늘)
   const today = await visitToday();
-  // 표준견적서 창: 내 공사 표준견적서 화면과 같은 값(모든 공정 시장 단가, 부분 공사는 고른 공간 몫)
+  // 시장견적서 창: 내 공사 시장견적서 화면과 같은 값(모든 공정 시장 단가, 부분 공사는 고른 공간 몫)
   const view = shell ? await safe(getStandardView(shell)) : null;
-  // 표준견적서는 업체 견적서 시장 단가(#207). 공정이 둘 이상이면 공정별 시장 단가(parts)예요. 시장 단가가 오지 않을 때만 기존 표준견적서
+  // 시장견적서는 업체 견적서 시장 단가(#207). 공정이 둘 이상이면 공정별 시장 단가(parts)예요. 시장 단가가 오지 않을 때만 기존 시장견적서
   const std = view ? { view, market: shell?.mock ? null : market, parts: shell?.mock ? null : parts } : null;
   return (
     <>
