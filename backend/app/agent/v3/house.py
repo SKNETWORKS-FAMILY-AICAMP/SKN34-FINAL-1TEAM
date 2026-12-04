@@ -139,6 +139,8 @@ def _vendor(
     ln: StandardLineFact | None,
     floor: bool = False,
     lines: list[StandardLineFact] | tuple = (),
+    *,
+    dobae_details: bool = False,
 ) -> tuple[str, ...]:
     """업체에 그대로 보낼 정중한 부탁 2줄(고객이 먼저 줄 것 하나 · 마지막은 견적서에 적어 달라).
 
@@ -146,17 +148,27 @@ def _vendor(
     """
     if ln is not None:
         name = ln.name
-        if ln.qty is not None:
-            first = (
-                f"이 집 견적서에는 {josa(name, '이', '가')} {_ro(_qty(ln))} 잡혀 있는 걸로 알고 있어요. "
-                "사진을 보내 드리면 필요한 작업 범위를 확인해 주실 수 있을까요?"
-            )
-        else:
-            first = (
-                f"{josa(name, '은', '는')} 실측 뒤에 정해진다고 들었어요. "
-                "실측 날 집을 보시고 대략적인 범위를 알려 주실 수 있을까요?"
-            )
-        return (first, f"정해진 작업 범위와 금액을 {name} 줄에 나눠 견적서에 적어 주세요.")
+        if not dobae_details:
+            if ln.qty is not None:
+                first = (
+                    f"이 집 견적서에는 {josa(name, '이', '가')} {_ro(_qty(ln))} 잡혀 있는 걸로 알고 있어요. "
+                    "사진을 보내 드리면 필요한 작업 범위를 확인해 주실 수 있을까요?"
+                )
+            else:
+                first = (
+                    f"{josa(name, '은', '는')} 실측 뒤에 정해진다고 들었어요. "
+                    "실측 날 집을 보시고 대략적인 범위를 알려 주실 수 있을까요?"
+                )
+            return (first, f"정해진 작업 범위와 금액을 {name} 줄에 나눠 견적서에 적어 주세요.")
+        qty = f" 수량은 {_qty(ln)}로 표시되어 있어요." if ln.qty is not None else ""
+        first = (
+            f"이 집 표준견적서의 {name} 항목은 ‘{STATE_NOTE[ln.state]}’로 표시되어 있어요."
+            f"{qty} 업체 견적에도 같은 작업 범위가 적용되는지 확인해 주세요."
+        )
+        return (
+            first,
+            f"실제로 진행할 작업 범위와 추가 금액이 있으면 {name} 항목과 구분해 견적서에 적어 주세요.",
+        )
     work = (FLOOR_WORK if floor else WORK).search(q)
     bad = (FLOOR_PROBLEM if floor else PROBLEM).search(q)
     names = FLOOR_PROBLEM_NAME if floor else PROBLEM_NAME
@@ -175,7 +187,7 @@ def _vendor(
     if work and not (floor and PERIOD.search(q)):  # 바닥 기간 질문에 작업 부탁 줄은 딴말이에요
         w = work.group(1)
         if (chosen := _line_named(w, list(lines))) is not None:
-            return _vendor(q, chosen, floor)
+            return _vendor(q, chosen, floor, dobae_details=dobae_details)
         return (
             f"우리 집에 {josa(w, '이', '가')} 필요한지 알고 싶어요. {photo}을 보내 드리면 확인해 주실 수 있을까요?",
             f"필요하면 작업 범위와 금액을 견적서에 {w} 줄로 나눠 적어 주세요.",
@@ -189,10 +201,14 @@ def shape(
     trade: str | None = None,
     *,
     vendor_request: tuple[str, ...] | None = None,
+    price_requested: bool | None = None,
 ) -> AgentAnswer:
     """마지막 검사를 마친 답에 이 집 답 모양을 입힌다. 해당하지 않으면 답을 그대로 돌려준다."""
     trades = set(task.trades) | ({trade} if trade else set())
     floor = (trade or (task.trades[0] if task.trades else "")) == "floor"
+    # 도배의 개선 정책을 다른 공종이나 복합 상담에 적용하지 않는다.
+    dobae_details = trades == {"dobae"}
+    dobae_llm = dobae_details and task.ctx.mode == "llm"
     has_house_rules = bool(trades & set(ON_TRADES)) or floor or task.route == "quote_explanation"
     if task.route not in ON_ROUTES or not (has_house_rules or vendor_request):
         return ans
@@ -208,17 +224,34 @@ def shape(
         and not shows_quote_total
         and task.facts
         and task.facts.standard
-        and (task.route == "quote_explanation" or MONEY.search(task.text))
+        and (
+            task.route == "quote_explanation"
+            or ((not dobae_llm or price_requested is not False) and MONEY.search(task.text))
+        )
     ):
         # 공종 이름(도배 · 목공)만으로는 줄을 고르지 않아요('도배 얼마예요?'에 벽 도배 줄 하나만 붙지 않게)
-        ln = match_line(TRADE_WORD.sub(" ", task.text), task.facts.standard.lines)
+        if dobae_llm:
+            ln = next(
+                (
+                    line
+                    for line in task.facts.standard.lines
+                    if any(box.ref == f"standard.lines.{line.key}" for box in ans.calc)
+                ),
+                None,
+            )
+        else:
+            ln = match_line(TRADE_WORD.sub(" ", task.text), task.facts.standard.lines)
     # 칸 답 턴('네' · '거실')은 되물은 원래 질문과 합쳐 부탁 줄을 고른다
     question = f"{task.asked} {task.text}" if task.slot else task.text
     if vendor_request is not None and ln is None:
         vendor = vendor_request
     else:
         lines = task.facts.standard.lines if task.facts and task.facts.standard else ()
-        vendor = _vendor(question, ln, floor, lines) if has_house_rules else ()
+        vendor = (
+            _vendor(question, ln, floor, lines, dobae_details=dobae_details)
+            if has_house_rules
+            else ()
+        )
     card = _card(ln) if ln is not None else None
     if not vendor and card is None:
         return ans
@@ -230,8 +263,10 @@ def shape(
         said = said[1:]
     if not said:
         return ans
-    lead = said[0].text
-    remaining = said[1:]
+    # 도배 LLM 평가의 문장별 근거는 본문에 보존하고 기존 요약 응답 계약은 유지한다.
+    keep_cites = dobae_llm and bool(said[0].cites)
+    lead = "" if keep_cites else said[0].text
+    remaining = said if keep_cites else said[1:]
     sections = rest
     if remaining or first.caution or first.tip or first.sources:
         sections = [first.model_copy(update={"sentences": remaining}), *rest]

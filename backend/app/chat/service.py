@@ -181,6 +181,87 @@ def _public(ans) -> AiAnswer:
     )
 
 
+def _observe_turn(res, facts, waiting) -> None:
+    """실제 최종 답의 로컬 평가 정보만 기록한다(재전송 답은 관측하지 않는다)."""
+    from app.agent.v3.trades import BY_CODE
+    from app.knowledge import search_diagnostics
+
+    observed = search_diagnostics.active.get()
+    if observed is None:
+        return
+    ans = res.answer
+    trace = ans.trace
+    refs = list(
+        dict.fromkeys(
+            ref
+            for sec in ans.sections
+            for sentence in [*sec.sentences, sec.tip, sec.caution]
+            if sentence is not None
+            for ref in sentence.cites
+        )
+    )
+
+    def candidate(hit, retained):
+        return {
+            "ref": hit.ref,
+            "title": hit.title,
+            "section": hit.section,
+            "score": round(hit.score, 2),
+            "retained": hit.ref in retained,
+            "used": hit.ref in refs,
+        }
+
+    shape = (observed.decisions.get("shape") or [{}])[-1]
+    dispatch = (observed.decisions.get("dispatch") or [{}])[-1]
+    observed.analysis = {
+        "route": trace.route,
+        "route_source": res.source,
+        "confidence": res.confidence,
+        "trades": [BY_CODE[code].ko for code in trace.trades],
+        "handlers": [
+            BY_CODE[code].ko if code in BY_CODE else route
+            for part_name in trace.parts
+            for route, _, code in [part_name.partition(":")]
+        ]
+        or ([BY_CODE[trace.trades[0]].ko] if trace.route == "trade" and trace.trades else []),
+        "sources": list(dict.fromkeys(sec.source for sec in ans.sections)),
+        "cards": trace.cards,
+        "refs": refs,
+        "searches": [
+            {
+                "query": search.query,
+                "enough": search.enough,
+                "trades": list(search.trades),
+                "trade_labels": [
+                    BY_CODE[code].ko if code in BY_CODE else code for code in search.trades
+                ],
+                "elapsed_ms": search.elapsed_ms,
+                "actual_k": search.actual_k,
+                "retained": sorted(search.retained),
+                "candidates": [
+                    {**candidate(hit, search.retained), "excluded": hit.ref not in search.retained}
+                    for hit in search.hits
+                ],
+                "top10": [candidate(hit, search.retained) for hit in search.top10]
+                if search.actual_k is not None
+                else None,
+            }
+            for search in observed.searches
+        ],
+        "quote_available": bool(facts and facts.standard is not None),
+        "quote_used": any(box.ref.startswith("standard.") for box in ans.calc)
+        or any(card.kind == "house" for card in ans.cards),
+        "schedule_available": bool(facts and facts.plan is not None),
+        "schedule_used": any(box.ref.startswith("plan.") for box in ans.calc),
+        "waiting_before": waiting.get("slot") if waiting else None,
+        "waiting_used": dispatch.get("waiting_used"),
+        "waiting_after": res.waiting.get("slot") if res.waiting else None,
+        "decisions": observed.decisions,
+        "shape_sentence_cites_before": shape.get("before"),
+        "shape_sentence_cites_after": shape.get("after"),
+    }
+
+
 async def ai_turn(user, body: AiTurnIn, today: date) -> AiTurnOut:
     """POST /ai/turns. 남의 대화 · 남의 프로젝트 · 다른 공사의 대화는 404, 답을 만드는 중이면 409."""
     from app.config import settings
@@ -264,6 +345,7 @@ async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
         load_vectors=load_vectors if vector_versions and ix.items else None, history=history,
         memo=memo,
     )  # fmt: skip
+    _observe_turn(res, facts, waiting)
     ans = res.answer
     chat_id, new_rev = body.chat_id, None
     if not ans.failed:

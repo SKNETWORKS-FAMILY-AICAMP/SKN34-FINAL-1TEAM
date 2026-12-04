@@ -7,11 +7,12 @@ DB · HTTP를 모른다: 프로젝트 사실(ProjectFacts)과 지식(KB)은 chat
 """
 
 import asyncio
+import json
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 
-from app.agent import llm
+from app.agent import llm, usage_diagnostics
 from app.agent.schemas import FAILED_TEXT, Turn
 from app.agent.v3 import (
     agent_loop,
@@ -44,6 +45,7 @@ from app.agent.v3.schemas import (
 from app.agent.v3.specialists import registered
 from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
+from app.knowledge import search_diagnostics
 
 TURN_SECONDS = 45  # 한 턴 마감(chat.service 잠금은 두 배)
 # 범위 밖 답에서 되받을 낱말 꼴(위에서 처음 맞는 것만). 고객 글은 그대로 옮기지 않는다
@@ -275,7 +277,12 @@ def _ask_tasks(asks: tuple[context.Ask, ...], task: Task, *, own: bool = False) 
 
 
 async def _interpret_before_split(
-    trades: list[TradeCode], question: str, *, context: str = ""
+    trades: list[TradeCode],
+    question: str,
+    *,
+    context: str = "",
+    kb: KB,
+    facts: ProjectFacts | None = None,
 ) -> dict[TradeCode, object | None]:
     results: dict[TradeCode, object | None] = {}
     for code in dict.fromkeys(trades):
@@ -283,12 +290,49 @@ async def _interpret_before_split(
         if specialist is None or specialist.interpret_question is None:
             continue
         try:
-            results[code] = await specialist.interpret_question(question, context=context)
-        except llm.LLMError:
+            prepared = _question_context(code, kb, question, context, facts)
+            with usage_diagnostics.stage("trade_interpretation"):
+                results[code] = await specialist.interpret_question(question, context=prepared)
+        except llm.LLMError as error:
+            search_diagnostics.record_decision(
+                "interpretation_failure",
+                {
+                    "trade": code,
+                    "phase": "before_split",
+                    "reason": usage_diagnostics.failure_reason(error),
+                },
+            )
             results[code] = None
         if len(results) == orchestrator.MAX_PARTS:
             break
     return results
+
+
+def _question_context(
+    code: TradeCode, kb: KB, question: str, previous: str, facts: ProjectFacts | None
+) -> str:
+    specialist = registered().get(code)
+    previous = check.mask(previous)
+    if specialist is None or specialist.question_context is None:
+        return previous
+    prepared = specialist.question_context(kb, question, previous)
+    if code == "dobae" and facts and facts.standard:
+        payload = json.loads(prepared)
+        payload["standard_quote_lines"] = [
+            {"key": line.key, "name": line.name} for line in facts.standard.lines
+        ]
+        prepared = json.dumps(payload, ensure_ascii=False)
+    return prepared
+
+
+def _previous_pair(history: list[Turn]) -> str:
+    """도배 해석에 최근 고객 발화와 앱 답을 구분해 전달한다."""
+    for i in range(len(history) - 1, -1, -1):
+        if history[i].role == "user":
+            question = check.mask(history[i].text)[:TEXT_MAX]
+            answer = next((t.text for t in history[i + 1 :] if t.role == "assistant"), "")
+            return f"이전 고객 질문: {question}\n이전 상담 답변: {check.mask(answer)[:TEXT_MAX]}"
+    return ""
 
 
 async def _interpret(
@@ -298,8 +342,11 @@ async def _interpret(
     button: Button | None,
     *,
     before_split: dict[TradeCode, object | None],
+    customer: str,
+    history: list[Turn],
+    load_vectors: VectorLookup | None,
 ) -> KB:
-    results: dict[tuple[str, str], object | None] = {}
+    results: dict[tuple[str, str], object | None] = dict(kb.interpretations)
     for task in tasks:
         if task.route != "trade" or not task.trades:
             continue
@@ -310,6 +357,14 @@ async def _interpret(
             continue
         if code in before_split:
             results[code, task.search_text] = before_split[code]
+            if (code, masked) in kb.vector_rids:
+                kb = replace(
+                    kb,
+                    vector_rids={
+                        **kb.vector_rids,
+                        (code, task.search_text): kb.vector_rids[code, masked],
+                    },
+                )
             continue
         specialist = registered().get(code)
         if specialist is None or specialist.interpret_question is None:
@@ -327,6 +382,13 @@ async def _interpret(
                 continue
         question = masked if task.slot else task.text
         context = task.asked if task.slot else masked if masked != question else ""
+        if code == "dobae":
+            # 문맥 해석이 고친 글은 담당 검색에 쓰되 고객 원문을 사실 검증에 사용한다.
+            question = (
+                customer if task.slot or len(tasks) == 1 or task.text not in customer else task.text
+            )
+            prior = task.asked if task.slot else _previous_pair(history)
+            context = prior
         if task.brief:  # 고객 사정 메모도 공종 해석의 앞 맥락으로
             context = "\n".join([context, "고객 사정: " + " · ".join(task.brief)]).strip()
         if task.slot in ("dobae.mold", "dobae.water_mark"):
@@ -335,27 +397,36 @@ async def _interpret(
         if not question:
             continue
         try:
-            result = await specialist.interpret_question(question, context=check.mask(context))
-        except llm.LLMError:
+            if specialist.question_context is not None and load_vectors is not None:
+                kb = await _prepare_vectors([(code, question)], kb, load_vectors)
+                if (code, question) in kb.vector_rids:
+                    kb = replace(
+                        kb,
+                        vector_rids={
+                            **kb.vector_rids,
+                            (code, task.search_text): kb.vector_rids[code, question],
+                        },
+                    )
+            prepared = _question_context(code, kb, question, context, task.facts)
+            with usage_diagnostics.stage("trade_interpretation"):
+                result = await specialist.interpret_question(question, context=prepared)
+        except llm.LLMError as error:
+            search_diagnostics.record_decision(
+                "interpretation_failure",
+                {"trade": code, "phase": "task", "reason": usage_diagnostics.failure_reason(error)},
+            )
             result = None
         results[code, task.search_text] = result
     return replace(kb, interpretations=results) if results else kb
 
 
-async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB:
+async def _prepare_vectors(keys: list[tuple[TradeCode, str]], kb: KB, lookup: VectorLookup) -> KB:
     vectors = dict(kb.vector_rids)
     cached: dict[str, tuple[str, ...]] = {}
-    for task in tasks:
-        if task.route != "trade" or not task.trades:
-            continue
-        code = task.trades[0]
+    for code, question in keys:
         specialist = registered().get(code)
-        if specialist is None or specialist.vector_query is None:
+        if (code, question) in vectors or specialist is None or specialist.vector_query is None:
             continue
-        pick = next_card(kb, task.slot, task.value) if task.slot and task.value else None
-        if pick and (pick.card is not None or pick.again):
-            continue
-        question = task.search_text
         query = specialist.vector_query(question)
         if query and question:
             query = check.mask(query).strip()[:TEXT_MAX]
@@ -364,6 +435,18 @@ async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB
             if query:
                 vectors[code, question] = cached[query]
     return replace(kb, vector_rids=vectors) if vectors else kb
+
+
+async def _prepare_search(tasks: list[Task], kb: KB, lookup: VectorLookup) -> KB:
+    keys: list[tuple[TradeCode, str]] = []
+    for task in tasks:
+        if task.route != "trade" or not task.trades:
+            continue
+        pick = next_card(kb, task.slot, task.value) if task.slot and task.value else None
+        if pick and (pick.card is not None or pick.again):
+            continue
+        keys.append((task.trades[0], task.search_text))
+    return await _prepare_vectors(keys, kb, lookup)
 
 
 def _safety(warn: list[str], g: GateResult, ctx: TurnContext, brief: tuple[str, ...]) -> TurnResult:
@@ -410,7 +493,7 @@ async def run_turn(
     else:
         g = gate_mod.gate(
             masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,
-            ignore=ignored,
+            ignore=ignored, mode=ctx.mode,
         )  # fmt: skip
         if len(masked) <= SOCIAL_MAX and button is None and g.source != "waiting":
             rules = (
@@ -421,6 +504,17 @@ async def run_turn(
                 else ()
             )
             social = next((k for k, rx in rules if rx.search(masked)), "")
+    search_diagnostics.record_decision(
+        "gate",
+        {
+            "route": g.route,
+            "source": g.source,
+            "candidate_codes": [candidate.model_dump(mode="json") for candidate in g.candidates],
+            "trade_codes": list(g.trades),
+            "policy": list(g.policy),
+            "context_used": read is not None,
+        },
+    )
     # 지금 위험한 일을 겪는 말이면 몸을 지키는 정해 둔 글만(담당 · LLM 글과 섞지 않아요).
     # 지금 겪는 일인지는 문맥 해석이 정하고, 해석을 못 했을 때만 낱말로 봐요
     warn = hazard.texts(read.danger) if read is not None else hazard.notices(customer)
@@ -438,7 +532,23 @@ async def run_turn(
             and not (g.source == "waiting" and waiting and waiting.get("slot"))
         ):
             # 문맥 해석이 이미 담당을 정했으면 공종 해석이 길을 다시 정하지 않는다
-            before_split = await _interpret_before_split(g.trades, masked)
+            if load_vectors is not None:
+                kb = await _prepare_vectors(
+                    [
+                        (code, masked)
+                        for code in g.trades
+                        if (sp := registered().get(code)) and sp.question_context
+                    ],
+                    kb,
+                    load_vectors,
+                )
+            before_split = await _interpret_before_split(
+                g.trades,
+                masked,
+                context=_previous_pair(history or []),
+                kb=kb,
+                facts=facts,
+            )
             requested: set[TradeCode] = set()
             contextual: set[TradeCode] = set()
             for interpretation in before_split.values():
@@ -455,6 +565,7 @@ async def run_turn(
             g = g.model_copy(update={"route": route, "trades": remaining})
         elif (
             g.route == "guide"
+            and read is None
             and waiting is not None
             and waiting.get("trade") == "dobae"
             and waiting.get("slot") == "dobae.mold"
@@ -463,13 +574,52 @@ async def run_turn(
                 slot.question for slot in BY_CODE["dobae"].slots if slot.key == "dobae.mold"
             )
             previous = f"{waiting.get('q', '')}\n확인 중인 질문: {slot_question}"
+            if load_vectors is not None:
+                kb = await _prepare_vectors([("dobae", masked)], kb, load_vectors)
             before_split = await _interpret_before_split(
-                ["dobae"], masked, context=check.mask(previous)
+                ["dobae"],
+                masked,
+                context=previous,
+                kb=kb,
+                facts=facts,
             )
             if getattr(before_split.get("dobae"), "inspection_location", False):
                 g = g.model_copy(
                     update={"route": "trade", "trades": ["dobae"], "source": "waiting"}
                 )
+    followup_guidance = ""
+    if waiting and waiting.get("trade") == "dobae" and not social:
+        waiting_slot = next(
+            (s for s in BY_CODE["dobae"].slots if s.key == waiting.get("slot")), None
+        )
+        if waiting_slot and waiting_slot.followup_routes:
+            routes = dict(waiting_slot.followup_routes)
+            target = None
+            if button and button.slot == waiting_slot.key and button.trade == "dobae":
+                target = routes.get(button.value or "")
+            elif button is None and g.source == "waiting":
+                # 선택지와 달리 자유 입력의 재질은 고객 원문 근거로 확인한다.
+                if ctx.mode == "llm" and "dobae" not in before_split:
+                    prior = f"{waiting.get('q', '')}\n확인 중인 질문: {waiting_slot.question}"
+                    if load_vectors is not None:
+                        kb = await _prepare_vectors([("dobae", customer)], kb, load_vectors)
+                    before_split.update(
+                        await _interpret_before_split(
+                            ["dobae"],
+                            customer,
+                            context=prior,
+                            kb=kb,
+                            facts=facts,
+                        )
+                    )
+                candidate = getattr(before_split.get("dobae"), "followup_trade", None)
+                if candidate in routes.values():
+                    target = candidate
+            if target in BY_CODE:
+                followup_guidance = waiting_slot.followup_guidance
+                g = g.model_copy(update={"route": "trade", "trades": [target]})
+                waiting = None
+                masked = button.value if button and button.value else masked
     slot = value = None
     asked = ""
     if waiting and waiting.get("slot") and (g.source == "waiting" or (button and button.slot)):
@@ -525,9 +675,29 @@ async def run_turn(
             task = replace(task, route="trade")
             tasks = [task]
     if ctx.mode == "llm":
-        kb = await _interpret(tasks, kb, masked, button, before_split=before_split)
+        kb = await _interpret(
+            tasks,
+            kb,
+            masked,
+            button,
+            before_split=before_split,
+            customer=customer,
+            history=history or [],
+            load_vectors=load_vectors,
+        )
         if load_vectors is not None:
             kb = await _prepare_search(tasks, kb, load_vectors)
+    search_diagnostics.record_decision(
+        "dispatch",
+        {
+            "route": g.route,
+            "contextual_codes": sorted(excluded_trades),
+            "candidate_codes": list(g.trades),
+            "task_routes": [t.route for t in tasks],
+            "task_trade_codes": [list(t.trades) for t in tasks],
+            "waiting_used": slot is not None or bool(followup_guidance),
+        },
+    )
     names: list[str] = []
     looped: list[str] = []
     failed_parts = 0
@@ -597,6 +767,12 @@ async def run_turn(
         if looped:
             prompts = [agent_loop.VERSION, agent_verify.VERSION, *prompts]
             leak = "\n".join([*(agent_loop.system(c) for c in dict.fromkeys(looped)), leak])
+    if followup_guidance and not part.sections and part.unknown:
+        part.unknown.clear()
+        part.add(
+            templates.section([followup_guidance], route="trade", trade=g.trades[0]),
+            followup_guidance,
+        )
     ans = AgentAnswer(
         sections=part.sections, calc=part.calc, cards=part.cards, ask=part.ask,
         unknown=part.unknown, suggest=part.suggest[:3],
@@ -609,7 +785,14 @@ async def run_turn(
     )  # fmt: skip
     ans = check.final(ans, prompt=leak or None)
     interpretation = kb.interpretations.get((part.trade, task.search_text)) if part.trade else None
-    vendor_request = getattr(interpretation, "vendor_request", None)
+    shape_citations = (
+        [list(sentence.cites) for section in ans.sections for sentence in section.sentences]
+        if search_diagnostics.active.get() is not None
+        else None
+    )
+    vendor_request = part.vendor_request
+    if vendor_request is None:
+        vendor_request = getattr(interpretation, "vendor_request", None)
     if (
         vendor_request is None
         and ctx.mode == "llm"
@@ -620,8 +803,24 @@ async def run_turn(
     ):
         vendor_request = ()
     ans = house.shape(
-        ans, task, part.trade, vendor_request=vendor_request
+        ans,
+        task,
+        part.trade,
+        vendor_request=vendor_request,
+        price_requested=getattr(interpretation, "price_requested", None),
     )  # 결론 한 줄 · 이 집 견적서 카드 · 업체에 요청할 말
+    if shape_citations is not None:
+        search_diagnostics.record_decision(
+            "shape",
+            {
+                "before": shape_citations,
+                "after": [
+                    list(sentence.cites)
+                    for section in ans.sections
+                    for sentence in section.sentences
+                ],
+            },
+        )
     new_wait = None
     if ans.ask is not None:
         question_context = masked

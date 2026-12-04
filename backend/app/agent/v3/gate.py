@@ -13,7 +13,17 @@ from itertools import pairwise
 
 from app.agent import intent as clf
 from app.agent.v3 import policy, trades
-from app.agent.v3.schemas import Button, Choice, GateResult, ProjectFacts, Route, TradeCode, View
+from app.agent.v3.schemas import (
+    Button,
+    Choice,
+    GateResult,
+    Mode,
+    ProjectFacts,
+    Route,
+    TradeCode,
+    View,
+)
+from app.agent.v3.specialists.dobae.spec import FREE_TILE_WALLPAPER
 
 THRESHOLD = 0.7  # settings.intent_confidence_threshold와 같은 값(E1 기준값 곡선으로 다시 봄)
 LABEL_ROUTE: dict[str, Route] = {
@@ -170,6 +180,7 @@ def gate(
     button: Button | None = None,
     has_project: bool = False,
     ignore: list[str] | None = None,
+    mode: Mode | None = None,
 ) -> GateResult:
     """text는 가린 뒤의 고객 글. ignore: 업체 이름처럼 공종 낱말로 읽으면 안 되는 말(예: '마루와벽')."""
     plain = _strip(text or "", ignore or [])
@@ -180,6 +191,15 @@ def gate(
         return GateResult(
             route=button.route, trades=tr, policy=flags, confidence=1.0, source="button"
         )
+    if mode == "free" and found[:1] == ["tile"] and "dobae" in found:
+        tile = trades.BY_CODE["tile"].pattern.search(plain)
+        if (
+            tile
+            and FREE_TILE_WALLPAPER.match(plain, tile.start())
+            and trades.mention_spans(plain, found)[0][0] == tile.start()
+        ):
+            found.remove("dobae")
+            found.insert(0, "dobae")
 
     probs = clf.probs(plain)
     label, conf = max(probs.items(), key=lambda p: p[1]) if probs else (None, 0.0)

@@ -20,6 +20,17 @@ def _known_trade(code: str) -> str:
 
 
 TradeCode = Annotated[str, AfterValidator(_known_trade)]
+
+
+class OrderPair(BaseModel):
+    """공종 순서 쌍과 현재 고객 원문의 근거."""
+
+    model_config = ConfigDict(extra="forbid")
+    before: TradeCode
+    after: TradeCode
+    quote: str
+
+
 Route = Literal[
     "guide", "trade", "quote_explanation", "schedule", "multi", "out_of_scope", "ask_back"
 ]

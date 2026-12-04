@@ -34,11 +34,12 @@ type Handlers = { onToken?: (text: string, section: number | null) => void; onCa
 /** POST /ai/turns. 오류(401 · 404 · 409 · 422 · 429)는 스트림을 열기 전에 ApiError로 와요. */
 export async function askAi(body: AiTurnIn, on: Handlers = {}): Promise<AiTurnOut> {
   let res: Response;
+  const headers: Record<string, string> = { "content-type": "application/json", accept: "text/event-stream" };
   try {
     res = await fetch("/api/ai/turns", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "content-type": "application/json", accept: "text/event-stream" },
+      headers,
       body: JSON.stringify(body),
     });
   } catch {
