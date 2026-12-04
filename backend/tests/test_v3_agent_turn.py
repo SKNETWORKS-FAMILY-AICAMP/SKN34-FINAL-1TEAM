@@ -818,6 +818,7 @@ def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(
     from types import SimpleNamespace
 
     from app.agent.v3.answer import Part
+    from app.agent.v3.specialists import Specialist
     from app.agent.v3.trades import BY_CODE
 
     waiting = {"route": "trade", "trade": "dobae", "slot": "dobae.mold", "q": "벽지가 들떠요"}
@@ -840,8 +841,7 @@ def test_live_waiting_slot_keeps_context_when_followup_mentions_multiple_trades(
         return run
 
     specialists = {
-        code: SimpleNamespace(interpret_question=interpreter(code), run_llm=None, takes=None)
-        for code in ("dobae", "mokgong")
+        code: Specialist(interpret_question=interpreter(code)) for code in ("dobae", "mokgong")
     }
     monkeypatch.setattr(gate_mod.clf, "probs", lambda _: {"trade": 0.99})
     monkeypatch.setattr("app.agent.v3.turn.settings.agent_context", False)
