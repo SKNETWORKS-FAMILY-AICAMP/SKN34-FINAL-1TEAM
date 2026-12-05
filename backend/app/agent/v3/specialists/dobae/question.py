@@ -414,6 +414,8 @@ def conditions_for(kb: KB, question: str) -> Conditions:
 
 
 def read_conditions(question: str) -> Conditions:
+    # 줄바꿈은 절 경계이므로 유지하고 연속 공백만 한 칸으로 접는다.
+    question = re.sub(r"[^\S\n]{2,}", " ", question)
     lifting = False
     water_mark = mold = None
     other_moisture = False

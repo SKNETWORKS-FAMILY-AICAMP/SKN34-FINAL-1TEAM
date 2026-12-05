@@ -1228,9 +1228,16 @@ def test_water_mark_followup_uses_its_question_slot(monkeypatch, use_button, mod
         assert second.answer.vendor
 
 
-def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypatch):
+@pytest.mark.parametrize("spaces", [0, 17])
+def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypatch, spaces):
     previous = "벽지가 들떴고 곰팡이가 보여요."
-    correction = "다시 보니 곰팡이는 없어요."
+    correction = "다시 보니 곰팡이는" + " " * spaces + "없어요."
+
+    from app.agent.v3.specialists.dobae.question import read_conditions, water_mark_choice
+
+    corrected = f"{previous}\n{correction}"
+    assert read_conditions(corrected).mold is False
+    assert water_mark_choice(corrected, "없어요").mold is False
 
     async def structured(role, schema, messages):
         return schema.model_validate(
@@ -1253,8 +1260,17 @@ def test_water_mark_followup_keeps_prior_lifting_after_mold_correction(monkeypat
     assert second.answer.ask is None
     assert "벽지가 들뜬 부분" in second.answer.plain()
     assert "곰팡이가 보이는 부분" not in second.answer.plain()
+    assert "곰팡이가 보이는 부분" not in " ".join(second.answer.vendor)
     assert "물자국이 생긴 부분" not in second.answer.plain()
     assert second.answer.vendor
+
+
+def test_long_spaces_keep_wall_and_ceiling_scope():
+    from app.agent.v3.specialists.dobae.question import read_conditions
+
+    conditions = read_conditions("한쪽 벽" + " " * 17 + "만, 천장" + " " * 17 + "안 해요")
+    assert conditions.one_wall is True
+    assert conditions.ceiling_excluded is True
 
 
 @pytest.mark.parametrize(
