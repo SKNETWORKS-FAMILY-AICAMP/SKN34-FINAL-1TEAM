@@ -6,7 +6,7 @@
 
 ## 0. 현행 리뷰 기준 (2026-12-06)
 
-- 코드 대조 기준: 팀 `dev` `079c50c8`. 이 절은 Codex 자동 보안 리뷰용 현재 기준이며 [SECURITY.md](../../SECURITY.md)의 정책과 함께 읽어요.
+- 코드 대조 기준: 팀 `dev` `074cbb8`(#317·#321 병합 후). 이 절은 Codex 자동 보안 리뷰용 현재 기준이며 [SECURITY.md](../../SECURITY.md)의 정책과 함께 읽어요.
 - 아래 초기 점검(4장), STRIDE의 '지금'(5장), 통제 목록의 상태(6장), ADR과 검증 기록에는 11-18~19 설계 시점의 사실·제안이 섞여 있어요. 이 절과 이후 실제 코드·설정이 상태 판단에 우선해요. 정책·위협·시험 목적은 유지하되 과거 미구현 항목을 현재 PR의 결함으로 반복 지적하지 않아요.
 - 대조 범위는 소스·설정·테스트 존재 여부예요. AWS 실제 배포, 운영 응답, 법무 결정 및 테스트 재실행은 이번 문서 갱신에서 확인하지 않았어요. 제안이나 미확인 항목을 완료로 표시하지 않아요.
 
@@ -24,6 +24,8 @@
 | IN-05 · IN-06 | 실측 예약은 업체·날짜·반나절·seat 기준 활성 고유 제약, 요청별 활성 예약 고유 제약과 고객 동일 반나절 중복 검사로 보호해요. 업체 반나절 정원은 1~3칸(기본 2) | `backend/app/visit/models.py`, `visit/flow.py`, `vendor/models.py` |
 | LM-04~06 | v3 AI 입력·출력 가림 및 검증 경로에 전화·동호수·이메일·주민번호·은행명 주변 계좌 패턴, 근거 숫자·기간·인용 및 일부 지시문 조각 검사가 있어요 | `backend/app/agent/v3/check.py`, `context.py`, `turn.py`, `llm_mode.py`, `agent_verify.py` · 모든 호출 경로·가림 우회·실제 모델 결과의 완전한 차단은 미검증 |
 | LM-08 | AI 질문 사용자 시간당 60회(local 제외). v2/v3 질문 한도 호출은 현재 기본 fail-open을 써요. 전체 하루 예산·사용자 토큰 상한은 완료 근거 미확인 | `backend/app/chat/service.py`, `v2/ask.py`, `shared/ratelimit.py` · 초기 설계의 닫힘 목표와 구분 |
+| AI 로컬 진단 | `/ai/turns`의 검색·모델 사용량 진단은 local 환경에서 고객이 프로젝트와 `x-local-ai-analysis: 1`을 보낸 경우에만 응답에 붙어요. 비용 관찰이며 호출 예산 제한은 아니에요 | `backend/app/chat/router.py`, `agent/usage_diagnostics.py` · 실제 모델 결과·운영 응답 미확인 |
+| 시연 조종 | `/admin/demo`는 기본 꺼짐(`DEMO_CONTROL=false`), production에서 404, 켜진 환경에서도 관리자만 사용해요 | `backend/app/democtl/router.py`, `service.py`, `backend/tests/test_democtl.py` · 실제 배포 설정 미확인 |
 | SC-01~03 | PR CI에 CodeQL·Dependency Review·pip-audit·pnpm audit·Bandit·Semgrep 구성, 기능 CI는 `LLM_LIVE=false` | `.github/workflows/security.yml`, `.github/workflows/ci.yml` · 최근 검사 결과는 해당 PR 실행을 확인 |
 
 ### 0.2 변경 시 함께 확인할 신뢰 경계
