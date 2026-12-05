@@ -1,7 +1,7 @@
 # 믿집 v3 작업 문서
 
-- 기준 지시문: [00-prompt.md](00-prompt.md) — 모든 역할이 먼저 읽어요.
-- 작업 폴더: `C:\Workspace\SKN34\wt-v3`, 브랜치 `feat-v3`(팀 dev `1a3e656`에서 시작). 커밋 · 푸시는 사용자가 말할 때만 해요.
+- 현재 개발·QA·리뷰 기준: [AGENTS.md](../../AGENTS.md), 보안 리뷰: [SECURITY.md](../../SECURITY.md). 초기 설계의 배경은 [00-prompt.md](00-prompt.md)를 참고해요.
+- 당시 작업 폴더: `C:\Workspace\SKN34\wt-v3`, 브랜치 `feat-v3`(팀 dev `1a3e656`에서 시작). 커밋 · 푸시는 사용자가 말할 때만 해요.
 
 ## 자료 위치
 

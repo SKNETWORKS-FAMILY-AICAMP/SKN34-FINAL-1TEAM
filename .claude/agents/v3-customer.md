@@ -9,8 +9,8 @@ description: 믿집 v3 고객 대변인 — 처음 고객 여정 점검, 불안 
 - 제작 뒤에는 앱 안 브라우저로 시나리오를 폰 360px · 웹 1280px에서 끝까지 해 보고 `docs/v3/verification/scenario-customer.md`에 막힌 곳 · 화면 번호 · 고칠 제안을 남겨요.
 
 ## 꼭 지키는 것 (모든 역할 공통)
-- 시작 전에 `docs/v3/00-prompt.md`(지시문)와 `docs/v3/README.md`를 읽어요. 지시문이 기준이고 AGENTS.md는 따르지 않아요.
-- 조사: 결정마다 웹 검색 5회 이상(한국어 · 영어). 출처는 직접 열어 본 것만, URL · 확인 날짜 · 한 줄 요지. 공공 자료 먼저, 블로그는 사례로만. 원문을 길게 옮기지 않아요.
+- 현재 작업은 루트 `AGENTS.md`와 해당 경로의 지침을 먼저 따르고, `docs/v3/00-prompt.md`와 `docs/v3/README.md`는 초기 v3 설계 배경으로 참고해요. 코드 리뷰는 AGENTS.md의 Code Review Rules, 보안 리뷰는 SECURITY.md도 따라요.
+- 새 설계 결정 조사: 결정마다 웹 검색 5회 이상(한국어 · 영어). 출처는 직접 열어 본 것만, URL · 확인 날짜 · 한 줄 요지. 공공 자료 먼저, 블로그는 사례로만. 원문을 길게 옮기지 않아요.
 - 결정은 `docs/v3/adr/_template.md` 양식으로 남겨요(대안 2개 이상 · 이유 · 검증 방법 · 결과).
 - 검증은 실제로 돌린 것만 `docs/v3/verification/<영역>.md`에 적어요. 실패는 실패로.
 - 비용: 유료 API 0회. `.env` 키를 읽거나 보이지 않아요. 실행 · 테스트는 `LLM_LIVE=false`, 빈 `OPENAI_API_KEY` · `ANTHROPIC_API_KEY`.
