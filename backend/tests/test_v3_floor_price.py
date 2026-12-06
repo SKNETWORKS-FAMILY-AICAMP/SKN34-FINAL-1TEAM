@@ -399,7 +399,7 @@ _KQ = quote_service.floor_quotes(Decimal("84.9"), "exclusive")[0][2]
 KANG_EST = market_facts(replace(_KQ, trades=[replace(_KQ.trades[0], name="마루")]))
 OWN = FACTS.model_copy(update={"trades": ["dobae", "floor"], "standard": KANG_EST})
 OWN_REFS = [*(f"standard.lines.{ln.key}" for ln in KANG_EST.lines), "standard.trades.floor"]
-OWN_HEAD = f"우리 집 시장견적서의 마루 합계는 {price.won(KANG_EST.total)}이에요(부가세 포함)."
+OWN_HEAD = f"우리 집(전용 84.9㎡) 기준 우리 집 시장견적서의 마루 합계는 {price.won(KANG_EST.total)}이에요(부가세 포함)."
 
 
 def _first(a):
@@ -484,9 +484,9 @@ def test_llm_answer_from_the_estimate_lines_does_not_add_market_boxes(tool, said
     t = _task("우리 집 강마루 얼마예요?", facts=OWN)
     part = asyncio.run(floor_agent.run_llm(t, repo_kb(), trade_agent.run(t, repo_kb())))
     assert [c.ref for c in part.calc] == OWN_REFS
-    # 에이전트가 마루 합계를 말하지 않았으면 첫 줄로 붙여요(말했으면 되풀이하지 않아요)
-    head = [] if price.won(KANG_EST.total).removesuffix("원").strip() in said else [OWN_HEAD]
-    assert [x.text for x in part.sections[0].sentences] == [*head, said]
+    # 금액 문장은 계산 답으로 고정하고 생성문은 사용하지 않는다.
+    assert part.sections[0].sentences[0].text == OWN_HEAD
+    assert all(s.source != "llm" for s in part.sections)
 
 
 class Script:
@@ -598,7 +598,7 @@ PLAN = PlanFacts(
 @pytest.mark.parametrize("q", ["강마루 얼마예요?", "바닥 공사는 며칠 걸려요?"])
 def test_tool_passes_the_floor_block_of_the_plan(q):
     body, _ = _tool(q, facts=FACTS.model_copy(update={"plan": PLAN}))
-    assert body["plan"] == [{"start": "2026-12-07", "end": "2026-12-09"}]
+    assert body["plan"] == [{"start": "2026-12-07", "end": "2026-12-09", "days": None}]
     body, _ = _tool(q)
     assert body["plan"] == agent_desk.NO_CALC
 
@@ -673,7 +673,7 @@ def test_amount_line_is_added_only_when_the_llm_did_not_say_it(said, count, monk
     free = trade_agent.run(t, repo_kb())
     before = [x.text for s in free.sections for x in s.sentences]
     part = asyncio.run(floor_agent.run_llm(t, repo_kb(), free))
-    assert len(part.sections[0].sentences) == count
+    assert [x.text for s in part.sections for x in s.sentences] == before
     first = part.sections[0].sentences[0].text
     assert total in first or WON in first
     # 루프에 넘긴 것은 사본이라, 실패하면 쓰는 규칙 답은 그대로예요

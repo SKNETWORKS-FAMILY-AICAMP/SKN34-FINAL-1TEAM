@@ -42,7 +42,7 @@ from app.agent.v3.trades import BY_CODE
 from app.knowledge import bm25
 
 log = logging.getLogger(__name__)
-VERSION = "trade_agent_v6"
+VERSION = "trade_agent_v7"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 MAX_TOOL_ROUNDS = 4
 MAX_CALLS = 6
@@ -211,6 +211,10 @@ def ground(
     removed: list[str] = []  # 빠진 문장(평가 기록용, 답 · 로그에는 남기지 않음)
     asked = scope(question) if scope else None
     for x in sec.sentences:
+        if check.action_claim(x.text):
+            dropped.append("AI가 한 일처럼 말함")
+            removed.append(x.text)
+            continue
         fixed = scope(x.text, True) if scope else None
         if fixed and fixed == asked:
             if all(o.text != fixed for o in out):
@@ -341,6 +345,11 @@ def build(
         if removed is not None:
             removed += gone
     if kept is None:
+        if any(check.action_claim(x.text) for x in sents):
+            part = Part(route="trade", trade=code)
+            part.sections = [templates.section([check.ACTION_LIMIT], route="trade", trade=code)]
+            part.dropped = dropped
+            return part, dropped
         return None, dropped
     # 고지를 되풀이한 문장은 빼요(고지는 코드 글 그대로 붙여요). 첫 문장이 그랬으면 고지가 답이라 앞에 둬요.
     # 근거와 안 맞는 문장이 아니라서 다시 쓰게 하지 않아요(removed에 넣지 않음)

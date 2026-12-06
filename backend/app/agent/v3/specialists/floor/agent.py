@@ -76,8 +76,6 @@ async def loop(task: Task, kb: KB, free: Part) -> Result:
 
 async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
     from app.agent.v3 import trade_agent
-    from app.agent.v3.agent_desk import picked
-    from app.agent.v3.schemas import Sentence
     from app.agent.v3.specialists import registered
     from app.agent.v3.specialists.floor import desk, price
 
@@ -86,22 +84,27 @@ async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
     if desk.tile_only(task) and tile is not None and tile.run_llm is not None:
         task = replace(task, trades=["tile", *(t for t in task.trades if t != "tile")])
         return await tile.run_llm(task, kb, trade_agent.run(task, kb))
-    got = price.answer(task, picked(task, "floor")) if price.asked_price(task) else price.Answer()
-    part = (await loop(task, kb, without(free, got.head))).part
-    if part is not None and part.ask is None:
-        # 에이전트가 계산 도구를 안 불러도 금액 상자 · 첫 줄 금액 · 종류 되묻기는 빠지지 않아요
-        # 이 집 견적서 줄로 답하면 그 줄 상자만 붙여요
-        refs = set(got.refs)
-        if not (mine := [c for c in part.calc if c.ref.startswith("floor.") or c.ref in refs]):
-            mine = [c for c in free.calc if c.ref.startswith("floor.") or c.ref in refs]
-            part.calc = [*mine, *part.calc]
-        if free.ask is not None and free.ask.slot == "floor.kind" and not mine:
-            part.ask = free.ask
-        first = part.sections[0]
-        said = [x.text for x in first.sentences]
-        if got.head and not price.said(task, got, said):
-            first.sentences.insert(0, Sentence(text=got.head))
-    return part
+    if price.asked_price(task) or "period" in task.policy:
+        from app.agent.v3 import gate, orchestrator
+        from app.agent.v3.policy import policy_of
+
+        # 계산 질문은 고정하고, 기존 분배기가 나눈 별도 기술 물음만 루프에 맡긴다.
+        technical = []
+        pieces = gate.parts_of(task.text)
+        if len(pieces) > 1:
+            for text in pieces:
+                sub = replace(task, text=text, asked="", policy=policy_of(text))
+                if price.asked_price(sub) or "period" in sub.policy:
+                    continue
+                base = trade_agent.run(sub, kb)
+                technical.append((await loop(sub, kb, base)).part or base)
+        fixed = [s for s in free.sections if s.source in ("template", "calc")]
+        if technical:
+            return orchestrator.merge(
+                [replace(free, sections=fixed), *technical], kb, asked=task.text
+            )
+        return free
+    return (await loop(task, kb, free)).part
 
 
 def without(part: Part, text: str) -> Part:

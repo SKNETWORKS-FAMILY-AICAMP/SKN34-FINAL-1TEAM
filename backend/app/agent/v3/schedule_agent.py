@@ -99,7 +99,11 @@ def _plan(part: Part, task: Task) -> list[str]:
     f = task.facts
     if f is None or f.plan is None:
         part.cards.append(UiCard(kind="next_step", choices=list(templates.NO_PROJECT_NEXT)))
-        return [templates.PLAN_NONE]
+        return [
+            templates.PERIOD_NO_PROJECT
+            if period_only(task.text, task.ctx, task.facts)
+            else templates.PLAN_NONE
+        ]
     # 공종을 물었으면 그 공종 날짜와 칸을 먼저 보인다
     asked = [c for c in task.trades if c in BY_CODE and c != "common"]
     out = [x for c in asked for x in plan_lines(f, c, days=True)]
@@ -123,6 +127,8 @@ def _plan(part: Part, task: Task) -> list[str]:
 def run(task: Task, kb: KB) -> Part:
     part = Part(route="schedule")
     visit = bool(VISIT_Q.search(task.text)) or task.ctx.view in VISIT_VIEWS
+    if period_only(task.text, task.ctx, task.facts) is not None:
+        visit = False
     lines = _draft(part, task) if visit else _plan(part, task)
     filled = " ".join(c.note for c in part.calc) + " " + " ".join(lines)
     part.add(
@@ -140,3 +146,27 @@ def run(task: Task, kb: KB) -> Part:
     if how == "unknown":
         part.unknown = []
     return part
+
+
+def period_only(text, ctx, facts) -> Task | None:
+    """명확한 공사 일수 물음만 빠르게 읽고, 기술 · 날짜 · 복합 물음은 원래 경로에 둔다."""
+    from app.agent.v3.specialists.floor.agent import WAIT
+    from app.agent.v3.trades import trades_in
+
+    if WAIT.search(text) or CHANGE_Q.search(text) or VISIT_Q.search(text):
+        return None
+    if not re.search(r"기간|며칠|몇\s*일|얼마나\s*걸", text):
+        return None
+    # 알려진 물음 표현과 공종을 제외하고 별도 요청이 남으면 분배를 보존한다.
+    trades = list(trades_in(re.sub(r"며칠|몇\s*일", "", text)))
+    rest = text
+    for code in trades:
+        rest = BY_CODE[code].pattern.sub("", rest)
+    rest = re.sub(
+        r"우리\s*집|전체|까는\s*데|깔면|하는\s*데|작업|공사|시공|기간|일하는\s*날|며칠|몇\s*일|얼마나|정도|걸리|걸려|걸릴|걸|예상|알려\s*주|알려|하나요|인가요|이에요|예요|어요|나요|해요|세요|돼요|돼|하루|은|는|이|가|을|를|요|[\s?!.]",
+        "",
+        rest,
+    )
+    if rest:
+        return None
+    return Task(text=text, route="schedule", trades=trades, policy=["period"], ctx=ctx, facts=facts)

@@ -42,6 +42,10 @@ async def _one(task: Task, kb: KB) -> tuple[Part, bool]:
     except Exception as e:  # noqa: BLE001 - 한 조각이 깨져도 나머지 조각은 답해요
         log.warning("조각 담당 오류: %s", type(e).__name__)
         return Part(route=task.route), False
+    from app.agent.v3.schedule_agent import period_only
+
+    if period_only(task.text, task.ctx, task.facts) is not None:
+        return orchestrator.AGENTS["schedule"](task, kb), False
     sp = _loop_of(task)
     if sp is None:
         return free, False

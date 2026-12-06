@@ -33,49 +33,90 @@ type Handlers = { onToken?: (text: string, section: number | null) => void; onCa
 
 /** POST /ai/turns. 오류(401 · 404 · 409 · 422 · 429)는 스트림을 열기 전에 ApiError로 와요. */
 export async function askAi(body: AiTurnIn, on: Handlers = {}): Promise<AiTurnOut> {
-  let res: Response;
-  const headers: Record<string, string> = { "content-type": "application/json", accept: "text/event-stream" };
-  try {
-    res = await fetch("/api/ai/turns", {
-      method: "POST",
-      credentials: "same-origin",
-      headers,
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError(0, "network", "서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.");
-  }
-  if (!res.ok || !res.body) {
-    const data = await res.json().catch(() => null);
-    const e = data?.error;
-    throw new ApiError(res.status, e?.code ?? "unknown", e?.message ?? "답을 받지 못했어요. 다시 물어봐 주세요.", e?.fields);
-  }
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  let done: AiTurnOut | null = null;
-  for (;;) {
-    const { value, done: end } = await reader.read();
-    buf += dec.decode(value ?? new Uint8Array(), { stream: !end });
-    let cut = buf.indexOf("\n\n");
-    while (cut >= 0) {
-      const block = buf.slice(0, cut);
-      buf = buf.slice(cut + 2);
-      const name = /^event: (.*)$/m.exec(block)?.[1];
-      const raw = /^data: (.*)$/m.exec(block)?.[1];
-      if (name && raw) {
-        const data = JSON.parse(raw);
-        if (name === "token") on.onToken?.(data.text, data.section);
-        else if (name === "card") on.onCard?.(data as AiCard);
-        else if (name === "done") done = data as AiTurnOut;
-        else if (name === "error") throw new ApiError(500, data.code ?? "unknown", data.message ?? "답을 만들지 못했어요.");
+  const controller = new AbortController();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ApiError(0, "timeout", "응답 시간이 지났어요. 대화에서 저장 결과를 확인해 주세요."));
+    }, 40_000);
+  });
+  async function receive(): Promise<AiTurnOut> {
+    let res: Response;
+    const headers: Record<string, string> = { "content-type": "application/json", accept: "text/event-stream" };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        res = await fetch("/api/ai/turns", {
+          method: "POST",
+          credentials: "same-origin",
+          headers,
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+      } catch {
+        throw new ApiError(0, "network", "서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.");
       }
-      cut = buf.indexOf("\n\n");
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => null);
+        const e = data?.error;
+        if (res.status === 409 && e?.code === "in_progress" && attempt < 2) {
+          await new Promise<void>((resolve) => {
+            const finish = () => { clearTimeout(delay); controller.signal.removeEventListener("abort", finish); resolve(); };
+            const delay = setTimeout(finish, 500);
+            controller.signal.addEventListener("abort", finish, { once: true });
+            if (controller.signal.aborted) finish();
+          });
+          if (controller.signal.aborted) throw new ApiError(0, "timeout", "응답 시간이 지났어요.");
+          continue;
+        }
+        throw new ApiError(res.status, e?.code ?? "unknown", e?.message ?? "답을 받지 못했어요. 다시 물어봐 주세요.", e?.fields);
+      }
+      break;
     }
-    if (end) break;
+    if (controller.signal.aborted) {
+      void res.body.cancel().catch(() => {});
+      throw new ApiError(0, "timeout", "응답 시간이 지났어요.");
+    }
+    reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    let done: AiTurnOut | null = null;
+    for (;;) {
+      const { value, done: end } = await reader.read();
+      controller.signal.throwIfAborted();
+      buf += dec.decode(value ?? new Uint8Array(), { stream: !end });
+      let cut = buf.indexOf("\n\n");
+      while (cut >= 0) {
+        const block = buf.slice(0, cut);
+        buf = buf.slice(cut + 2);
+        const name = /^event: (.*)$/m.exec(block)?.[1];
+        const raw = /^data: (.*)$/m.exec(block)?.[1];
+        if (name && raw) {
+          const data = JSON.parse(raw);
+          if (name === "token") on.onToken?.(data.text, data.section);
+          else if (name === "card") on.onCard?.(data as AiCard);
+          else if (name === "done") done = data as AiTurnOut;
+          else if (name === "error") throw new ApiError(500, data.code ?? "unknown", data.message ?? "답을 만들지 못했어요.");
+        }
+        cut = buf.indexOf("\n\n");
+      }
+      if (end) break;
+    }
+    if (!done) throw new ApiError(500, "unknown", "답을 끝까지 받지 못했어요. 다시 물어봐 주세요.");
+    return done;
   }
-  if (!done) throw new ApiError(500, "unknown", "답을 끝까지 받지 못했어요. 다시 물어봐 주세요.");
-  return done;
+  try {
+    return await Promise.race([receive(), timeout]);
+  } finally {
+    clearTimeout(timer!);
+    controller.abort();
+    if (reader) {
+      const current = reader;
+      // 진행 중 read 정리가 끝나도 화면 대기 해제를 늦추지 않는다.
+      void current.cancel().catch(() => {}).finally(() => current.releaseLock());
+    }
+  }
 }
 
 export const getAiFaq = () => call<AiFaq[]>("GET", "/ai/faq");

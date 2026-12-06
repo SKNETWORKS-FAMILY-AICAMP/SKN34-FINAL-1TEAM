@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import logging
 from collections.abc import Callable
@@ -285,12 +284,14 @@ def _public_part(output) -> Part:
 
 
 async def _run_assigned(request) -> Part:
+    import asyncio
+
     from app.agent.v3.specialists.mokgong.engine.subordinate import (
         consult_assigned_wood,
         prepare_assigned_wood,
     )
 
-    runtime = _build_runtime()
+    runtime = await asyncio.to_thread(_build_runtime)
     prepared = await prepare_assigned_wood(
         request,
         model=runtime.model,
@@ -343,41 +344,25 @@ def _common_answer_approved(part: Part, kb: KB, question: str) -> bool:
 
 
 def run(task: Task, kb: KB, run_common: Callable[[Task, KB], Part]) -> Part:
-    """Use reviewed common answers first; fall back to the pinned local corpus."""
-    if not task.trades or task.trades[0] != "mokgong":
-        return run_common(task, kb)
-    if {"price", "period"}.intersection(task.policy):
-        return run_common(task, kb)
+    """공통 카드 · 계산 답을 먼저 만들고, 네트워크 실행은 run_llm이 맡는다."""
+    return run_common(task, kb)
 
+
+async def run_llm(task: Task, kb: KB, free: Part) -> Part | None:
+    """승인 카드 · 계산 답을 우선하고 네트워크 작업에 부모 취소를 전달한다."""
     from app.config import settings
 
     if task.ctx.mode != "llm" or not settings.llm_live:
-        return run_common(task, kb)
-
+        return free
+    if {"price", "period"}.intersection(task.policy):
+        return free
     try:
         request = _request_for_task(task)
+        if _common_answer_approved(free, kb, request.assigned_question):
+            return free
+        return await _run_assigned(request)
     except Exception as exc:  # noqa: BLE001
         if "assigned_question_not_wood_scope" in str(exc):
-            return run_common(task, kb)
-        logger.warning("목공 요청 구간 구성 실패: %s", type(exc).__name__)
-        return Part(route="trade", trade="mokgong", unknown=["설명을 만들지 못했어요"])
-
-    common = run_common(task, kb)
-    if _common_answer_approved(common, kb, request.assigned_question):
-        return common
-
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        pass
-    else:
-        raise RuntimeError(
-            "mokgong live run must be called outside the event loop; "
-            "offload the synchronous trade call with asyncio.to_thread"
-        )
-
-    try:
-        return asyncio.run(_run_assigned(request))
-    except Exception as exc:  # noqa: BLE001
+            return free
         logger.warning("목공 하위 상담 실패: %s", type(exc).__name__)
         return Part(route="trade", trade="mokgong", unknown=["설명을 만들지 못했어요"])

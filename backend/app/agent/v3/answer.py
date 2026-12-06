@@ -505,7 +505,9 @@ def plan_lines(facts: ProjectFacts | None, code: str, *, days: bool = False) -> 
     ko = templates.josa(blocks[0].ko.split(" (")[0], "은", "는")
     out = [templates.PLAN_TRADE.format(ko_eun=ko, plan=plan, when=when)]
     if days and len(blocks) == 1 and blocks[0].days:
-        out.append(templates.PLAN_TRADE_DAYS.format(days=blocks[0].days))
+        out[0] = f"{ko} 일하는 날로 {blocks[0].days}일이에요. " + out[0]
+    elif days:
+        out.insert(0, f"{ko} 공정표에서 작업 일수를 확인하지 못했어요.")
     return out
 
 

@@ -466,3 +466,35 @@ def test_turn_read_by_context_is_saved_without_a_confidence(api, monkeypatch):
     )[0]
     assert (row["intent_label"], row["intent_source"]) == ("orchestrator", "context")
     assert row["intent_confidence"] is None
+
+
+def test_demo_timeout_saves_no_turn_memo_wait_or_replay_and_releases_lock(api, monkeypatch):
+    from app.agent.v3 import turn as turn_mod
+    from app.agent.v3.schemas import AgentAnswer
+
+    use(api, signup(api))
+    cid = done(ask(api))["chat_id"]
+    before = query("select rev, waiting, memo from chats where id = $1", uuid.UUID(cid))[0]
+    seen = []
+
+    async def failed(*a, **k):
+        seen.append(True)
+        return turn_mod.TurnResult(
+            AgentAnswer(unknown=["설명을 만들지 못했어요"], failed=True),
+            {"route": "trade", "slot": "floor.kind"},
+            None,
+            None,
+            "rule",
+            ("저장 금지",),
+        )
+
+    with monkeypatch.context() as m:
+        m.setattr(turn_mod, "run_turn", failed)
+        for _ in range(2):
+            result = done(ask(api, chat_id=cid, key="demo-failed-key"))
+            assert result["answer"]["failed"] and result["rev"] is None
+    assert len(seen) == 2  # 실패를 replay에 고정하지 않는다.
+    after = query("select rev, waiting, memo from chats where id = $1", uuid.UUID(cid))[0]
+    assert after == before
+    assert query("select count(*) as n from chat_messages")[0]["n"] == 2
+    assert done(ask(api, chat_id=cid, key="demo-failed-key"))["rev"] == 3

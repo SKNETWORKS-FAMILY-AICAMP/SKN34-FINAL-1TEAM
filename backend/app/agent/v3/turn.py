@@ -47,7 +47,7 @@ from app.agent.v3.trades import BY_CODE, trades_in
 from app.config import settings
 from app.knowledge import search_diagnostics
 
-TURN_SECONDS = 45  # 한 턴 마감(chat.service 잠금은 두 배)
+TURN_SECONDS = 25  # 해석 · 검색 · 생성 · 검사에 같은 절대 마감을 적용한다
 # 범위 밖 답에서 되받을 낱말 꼴(위에서 처음 맞는 것만). 고객 글은 그대로 옮기지 않는다
 OFF_KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("pay", re.compile(r"(할부|결제|입금|송금|계좌)")),
@@ -474,11 +474,74 @@ async def run_turn(
     memo: tuple[str, ...] = (),
 ) -> TurnResult:
     until = asyncio.get_running_loop().time() + TURN_SECONDS
+    token = agent_loop.UNTIL.set(until)
+    try:
+        async with asyncio.timeout_at(until):
+            result = await _run_turn(
+                text,
+                ctx,
+                kb=kb,
+                facts=facts,
+                waiting=waiting,
+                button=button,
+                load_vectors=load_vectors,
+                history=history,
+                memo=memo,
+            )
+            if asyncio.get_running_loop().time() >= until:
+                raise TimeoutError
+            return result
+    except TimeoutError:
+        return TurnResult(
+            AgentAnswer(unknown=[FAILED_TEXT], failed=True, trace=Trace(mode=ctx.mode)),
+            None,
+            None,
+            None,
+            "rule",
+            memo,
+        )
+    finally:
+        agent_loop.UNTIL.reset(token)
+
+
+async def _run_turn(
+    text: str,
+    ctx: TurnContext,
+    *,
+    kb: KB,
+    facts: ProjectFacts | None = None,
+    waiting: dict | None = None,
+    button: Button | None = None,
+    load_vectors: VectorLookup | None = None,
+    history: list[Turn] | None = None,
+    memo: tuple[str, ...] = (),
+) -> TurnResult:
+    until = agent_loop.UNTIL.get()
     masked = check.mask(text or "").strip()[:TEXT_MAX]
     customer = masked  # 문맥 해석이 풀어 쓰기 전의 고객 말
     ignored = gate_mod.ignore_words(facts)
     has_project = facts is not None
     w_route = waiting.get("route") if waiting else None
+    from app.agent.v3.schedule_agent import period_only
+
+    period_task = period_only(masked, ctx, facts) if button is None and not waiting else None
+    if (
+        period_task is not None
+        and (period_task.trades or re.search(r"전체|공사|시공", masked))
+        and not hazard.notices(customer)
+    ):
+        part = orchestrator.AGENTS["schedule"](period_task, kb)
+        ans = check.final(
+            AgentAnswer(
+                sections=part.sections,
+                calc=part.calc,
+                cards=part.cards,
+                trace=Trace(
+                    route="schedule", trades=period_task.trades, policy=["period"], mode=ctx.mode
+                ),
+            )
+        )
+        return TurnResult(ans, None, None, None, "rule", memo)
     read = None  # 문맥 해석. 못 하면 관문이 정한다
     if settings.agent_context and ctx.mode == "llm" and button is None and masked:
         read = await context.read(
@@ -770,11 +833,7 @@ async def run_turn(
             prompts = [agent_loop.VERSION, agent_verify.VERSION]
             leak = agent_loop.system(new.trade or task.trades[0])  # 바닥이 타일로 넘겼을 수 있어요
     elif ctx.mode == "llm" and not social and g.route in ("guide", "trade", "multi"):
-        try:
-            async with asyncio.timeout_at(until):
-                part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
-        except TimeoutError:
-            routes = []  # 마감이 지나면 다시 쓰지 않은 답 그대로
+        part, routes = await _llm(part, kb, masked, multi=g.route == "multi")
         for (code, _), result in kb.interpretations.items():
             if result is None:
                 line = f"{FAILED_TEXT}."
@@ -831,6 +890,7 @@ async def run_turn(
         vendor_request=vendor_request,
         price_requested=getattr(interpretation, "price_requested", None),
     )  # 결론 한 줄 · 이 집 견적서 카드 · 업체에 요청할 말
+    ans = check.final(ans, prompt=leak or None)
     if shape_citations is not None:
         search_diagnostics.record_decision(
             "shape",

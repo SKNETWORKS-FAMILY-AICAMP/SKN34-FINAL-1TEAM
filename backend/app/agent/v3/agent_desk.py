@@ -222,7 +222,19 @@ def project_facts(args: dict, task: Task, kb: KB, st: State) -> Out:
 def floor_estimate(args: dict, task: Task, kb: KB, st: State) -> Out:
     f = task.facts
     blocks = [b for b in (f.plan.blocks if f and f.plan else []) if b.trade == st.desk.code]
-    plan = [{"start": b.start.isoformat(), "end": b.end.isoformat()} for b in blocks] or NO_CALC
+    plan = [
+        {"start": b.start.isoformat(), "end": b.end.isoformat(), "days": b.days} for b in blocks
+    ] or NO_CALC
+    from app.agent.v3.policy import policy_of
+    from app.agent.v3.specialists.floor import price
+
+    wants_price = (
+        price.asked_price(task)
+        if st.desk.code == "floor"
+        else "price" in policy_of(task.search_text)
+    )
+    if not wants_price:
+        return Out(_json({"plan": plan, "quotes": NO_CALC, "ask_first": None, "say": []}))
     if st.desk.estimate is not None:
         got = st.desk.estimate(task, picked(task, st.desk.code))
         if got is not None:
