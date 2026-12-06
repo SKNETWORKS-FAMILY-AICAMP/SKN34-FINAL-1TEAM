@@ -40,7 +40,13 @@ restore_previous() {
   cp .env.previous-release .env.release
   if [[ -s compose.previous.yaml ]]; then cp compose.previous.yaml compose.deploy.yaml; fi
   if [[ -s Caddyfile.previous ]]; then cp Caddyfile.previous Caddyfile; fi
-  compose up -d --wait --wait-timeout 180 redis api worker web caddy
+  # 첫 전환 전 버전으로 되돌릴 때는 EC2에 남긴 목공 마운트도 유지한다.
+  if [[ -s mokgong.override.yaml ]] && ! grep -q MOKGONG_ASSET_DIR compose.deploy.yaml; then
+    docker compose --env-file "$ROOT/.env.release" -f "$ROOT/compose.deploy.yaml" \
+      -f "$ROOT/mokgong.override.yaml" up -d --wait --wait-timeout 180 redis api worker web caddy
+  else
+    compose up -d --wait --wait-timeout 180 redis api worker web caddy
+  fi
   smoke
   echo "Restored previous container images (DB schema migrations are not reversed)"
 }
@@ -64,6 +70,16 @@ S3_BUCKET="$(cfout FileBucketName)"
 API_REPO="$(cfout ApiRepositoryUri)"
 WEB_REPO="$(cfout WebRepositoryUri)"
 [[ -n "$DB_HOST" && -n "$DB_SECRET" && -n "$S3_BUCKET" && -n "$API_REPO" && -n "$WEB_REPO" ]]
+
+MOKGONG_ASSET_DIR="$ROOT/private/mokgong/d16e8045f4b2d2ae0874a9aba55922c3a4a1ae5afadb35be9a36a245574bccfa"
+for file in backend/app/agent/v3/specialists/mokgong/engine/data/16_mokgong_verified_rag.csv \
+  backend/app/agent/v3/specialists/mokgong/engine/data/mokgong.jsonl \
+  backend/app/agent/v3/specialists/mokgong/source_policy.json \
+  backend/app/agent/v3/specialists/mokgong/citation_manifest.json \
+  evaluation/v3/trades/mokgong/v2_dev/embeddings_001.json \
+  data/v3/knowledge/chunks.jsonl; do
+  [[ -r "$MOKGONG_ASSET_DIR/$file" ]] || { echo "Missing mokgong asset: $file"; exit 1; }
+done
 
 # 공식 main에서 CI가 통과한 커밋의 배포 파일만 가져온다.
 for f in compose.deploy.yaml Caddyfile runtime_env.py; do
@@ -100,14 +116,15 @@ trap on_error ERR
 mv .env.runtime.new .env.runtime
 mv compose.deploy.yaml.new compose.deploy.yaml
 mv Caddyfile.new Caddyfile
-printf 'API_IMAGE=%s\nWEB_IMAGE=%s\nDEPLOY_HOSTNAME=%s\n' \
-  "$API_REPO:$SHA" "$WEB_REPO:$SHA" "$HOST" > .env.release
+printf 'API_IMAGE=%s\nWEB_IMAGE=%s\nDEPLOY_HOSTNAME=%s\nMOKGONG_ASSET_DIR=%s\n' \
+  "$API_REPO:$SHA" "$WEB_REPO:$SHA" "$HOST" "$MOKGONG_ASSET_DIR" > .env.release
 
 compose config --quiet
 compose pull api worker web redis caddy
 # 변경을 적용하기 전에 DB 스키마부터 올린다. 실패하면 기존 앱은 유지한다.
 compose run --rm migrate
 compose up -d --wait --wait-timeout 180 redis api worker web caddy
+compose exec -T api python -c 'from app.agent.v3.specialists.mokgong.agent import _approved_knowledge; from app.config import settings; _approved_knowledge(settings.openai_embedding_model)'
 smoke
 printf '%s\n' "$SHA" > current-sha
 echo "Deployment succeeded at commit $SHA"

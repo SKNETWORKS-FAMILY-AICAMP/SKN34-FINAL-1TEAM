@@ -24,6 +24,13 @@ services:
     image: ${API_IMAGE:?API_IMAGE is required}
     restart: unless-stopped
     env_file: .env.runtime
+    volumes:
+      - "${MOKGONG_ASSET_DIR:?MOKGONG_ASSET_DIR is required}/backend:/backend:ro"
+      - "${MOKGONG_ASSET_DIR:?MOKGONG_ASSET_DIR is required}/data/processed:/data/processed:ro"
+      - "${MOKGONG_ASSET_DIR:?MOKGONG_ASSET_DIR is required}/data/consult:/data/consult:ro"
+      - "${MOKGONG_ASSET_DIR:?MOKGONG_ASSET_DIR is required}/data/v3/knowledge:/data/v3/knowledge:ro"
+      - "${MOKGONG_ASSET_DIR:?MOKGONG_ASSET_DIR is required}/evaluation:/evaluation:ro"
+      - "${MOKGONG_ASSET_DIR:?MOKGONG_ASSET_DIR is required}/backend/app/agent/v3/specialists/mokgong/source_policy.json:/app/app/agent/v3/specialists/mokgong/source_policy.json:ro"
     depends_on:
       redis:
         condition: service_healthy
