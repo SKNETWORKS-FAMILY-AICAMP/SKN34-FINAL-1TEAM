@@ -131,14 +131,30 @@ def test_actions_in_caution_and_tip_are_removed():
 )
 def test_one_deadline_cancels_every_stage_without_later_calls(stage, monkeypatch):
     stopped = []
+    started = []
+    deadline = None
 
     async def slow(*args, **kwargs):
+        started.append(stage)
         try:
+            if stage == "multi" and len(started) == 2:
+                # 두 담당이 시작된 뒤 같은 턴 마감을 만료시켜 준비 시간과 취소 검사를 분리한다.
+                deadline.reschedule(asyncio.get_running_loop().time())
             await asyncio.sleep(10)
         finally:
             stopped.append(stage)
 
     monkeypatch.setattr(turn, "TURN_SECONDS", 0.02)
+    if stage == "multi":
+        real_timeout_at = asyncio.timeout_at
+
+        def capture_deadline(until):
+            nonlocal deadline
+            deadline = real_timeout_at(until)
+            return deadline
+
+        monkeypatch.setattr(turn, "TURN_SECONDS", 5)
+        monkeypatch.setattr(asyncio, "timeout_at", capture_deadline)
     monkeypatch.setattr(settings, "agent_context", stage == "context")
     if stage == "context":
         monkeypatch.setattr(context, "read", slow)
@@ -183,6 +199,8 @@ def test_one_deadline_cancels_every_stage_without_later_calls(stage, monkeypatch
         assert not result.answer.sections
         await asyncio.sleep(0)
         assert stopped
+        if stage == "multi":
+            assert len(started) == len(stopped) == 2
 
     asyncio.run(scenario())
 
