@@ -609,17 +609,30 @@ async def auto_reply(today: date, skip: set) -> int:
     return done
 
 
-# 시연 계정 비밀번호: 로컬 개발 앱(localhost) · 테스트 전용 시험 값(사람의 진짜 비밀번호가 아니에요).
-# DEMO_PASSWORD 환경변수가 있으면 그 값을 써요. 화면 · 로그 · 문서에는 이 값을 다시 적지 않아요(위치만 적어요).
+# 시연 계정 비밀번호: 로컬 · 테스트 전용 시험 값. staging 적재는 DEMO_PASSWORD를 명시해야 한다.
+# 화면 · 로그 · 문서에는 값을 다시 적지 않아요(위치만 적어요).
 DEMO_PASSWORD = "mjv3-4xf9hsnrhv"
 DEMO_ENVS = ("local", "test")  # 시연 계정을 만들어도 되는 환경 (staging · production은 멈춤)
 
 
+def demo_seed_allowed() -> bool:
+    """staging은 명시적 일회성 적재에서만 허용하고 production은 막는다."""
+    return settings.app_env in DEMO_ENVS or (settings.app_env == "staging" and settings.demo_seed)
+
+
+def require_demo_seed() -> None:
+    """직접 함수 호출과 --undo에도 staging 비밀번호 조건을 똑같이 적용한다."""
+    if not demo_seed_allowed():
+        raise SystemExit("시연 데이터는 로컬·테스트 또는 DEMO_SEED=true인 staging에서만 만들어요.")
+    if settings.app_env == "staging" and not os.environ.get("DEMO_PASSWORD", "").strip():
+        raise SystemExit("staging 시연 데이터에는 DEMO_PASSWORD를 설정해 주세요.")
+
+
 def demo_password() -> str:
-    """DEMO_PASSWORD 환경변수 → 없으면 위 시험 값. 로컬 · 테스트가 아니면 멈춘다."""
-    if settings.app_env not in DEMO_ENVS:
-        raise SystemExit("시연 데이터는 로컬 개발(APP_ENV=local · test)에서만 만들어요.")
-    return os.environ.get("DEMO_PASSWORD") or DEMO_PASSWORD
+    """staging 적재에는 명시적 비밀번호가 필요하다. 로컬·테스트만 시험 값을 쓴다."""
+    require_demo_seed()
+    password = os.environ.get("DEMO_PASSWORD")
+    return password or DEMO_PASSWORD
 
 
 # ===================== v3 시연 데이터 (B6) =====================

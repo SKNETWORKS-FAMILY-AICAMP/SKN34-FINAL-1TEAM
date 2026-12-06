@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     demo_auto: bool = False
     # true면 관리자 시연 조종 화면(/admin/demo)이 업체 쪽 행동을 단추로 일으킨다. production에서는 켜도 닫힌다
     demo_control: bool = False
+    # staging의 일회성 목업 적재 명령에서만 켠다. 실행 중인 API·worker에는 넣지 않는다
+    demo_seed: bool = False
     # 에이전트 LLM. agent/llm.py만 읽는다
     openai_agent_model: str = "gpt-6.1-terra"
     openai_reasoning_effort: str = "low"

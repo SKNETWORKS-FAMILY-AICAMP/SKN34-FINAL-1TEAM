@@ -66,6 +66,14 @@ pnpm dev --hostname 127.0.0.1 --port 3100
 - `.env`의 `SEED_PASSWORD`를 설정하면 로컬 Compose의 migrate 단계가 시험 계정을 만든다. 계정 목록과 생성 규칙은 [seed.py](../backend/app/seed.py)를 따른다.
 - `/demo`는 로컬·시연 데이터용 흐름이다. [demo.py](../backend/app/demo.py)는 기본 `python -m app.demo` 실행으로 v3 단계별 시연 데이터를 만들고, 명시적인 `--v2` 옵션으로 기존 v2 시연 데이터를 만든다. [v3 시연 테스트](../backend/tests/test_v3_demo_build.py)와 [기존 시연 테스트](../backend/tests/test_demo.py)를 구분한다.
 - `DEMO_AUTO=true`는 기존 v2 시연의 업체 견적·날짜 자동 답변이며 production에서는 작동하지 않는다. 기본 v3 시연 데이터 생성과는 별개다. 실제 업체가 응답한 것처럼 검증 결과를 적지 않는다.
+- AWS staging의 서대문구 목업은 일회성 컨테이너에서만 `DEMO_SEED=true`와 `DEMO_PASSWORD`를 명시해 심는다. 실행 중인 API·worker의 `APP_ENV=staging`은 바꾸지 않는다. 비밀번호는 호스트 환경변수로 전달하고 명령이나 문서에 값을 적지 않는다. 첫 적재는 `--undo` 없이 실행하고, 기존 목업을 교체할 때만 `--undo` 뒤 다시 심는다. 단계별 시연 공사는 업체 적재 뒤 한 번만 만들며 재실행하면 공사가 추가된다.
+
+```bash
+cd /opt/mitjip
+docker compose --env-file .env.release -f compose.deploy.yaml run --rm --no-deps -e DEMO_SEED=true -e DEMO_PASSWORD api python -m app.demo_vendors
+docker compose --env-file .env.release -f compose.deploy.yaml run --rm --no-deps -e DEMO_SEED=true -e DEMO_PASSWORD api python -m app.demo_scenarios
+# 기존 목업을 교체할 때만: 같은 옵션으로 python -m app.demo_vendors --undo 후 다시 심기
+```
 
 ## AI와 데이터
 

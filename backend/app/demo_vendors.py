@@ -1,5 +1,5 @@
 """v4 목업 업체 심기. 명세는 demo_assets/mock_vendors.json: 서대문구 업체 12곳(도배 · 목공 · 마루 4곳씩: 비싸고 평점 높음 · 소통 빠름 · 싸고 평점 낮음 · 새 업체),
-업체마다 지난 공사 · 리뷰 · 실측 달력, 샘플 고객 6명(서대문구 시연 고객 c06 · 다른 구 5명). 로컬 개발 · 시험(APP_ENV local · test)에서만 돈다.
+업체마다 지난 공사 · 리뷰 · 실측 달력, 샘플 고객 6명(서대문구 시연 고객 c06 · 다른 구 5명). 로컬 · 시험 또는 DEMO_SEED=true인 staging의 일회성 명령에서만 돈다.
 
   돌리기:   uv run python -m app.demo_vendors          (DATABASE_URL · FILES_DIR은 그 DB를 쓰는 API와 같게)
   되돌리기: uv run python -m app.demo_vendors --undo   (v4m-*@mitjip.test 계정과 거기 딸린 행 · 파일만 지운다)
@@ -37,10 +37,8 @@ from app.auth.models import User
 from app.calc import deadline, dobae, estimate, floor, mokgong, tile
 from app.calc.common import from_entered
 from app.calc.schedule import workdays
-from app.config import settings
 from app.db import SessionLocal, engine
 from app.demo import (
-    DEMO_ENVS,
     PRICE_PDF,
     _at,
     _fill_now,
@@ -49,6 +47,7 @@ from app.demo import (
     _put,
     _upload,
     demo_password,
+    require_demo_seed,
 )
 from app.files import service as files_service
 from app.files.models import File
@@ -932,8 +931,7 @@ async def _customer(s, c: dict, password: str, now: datetime) -> bool:
 
 async def build(password: str, now: datetime | None = None, spec: dict | None = None) -> Counter:
     """명세대로 심는다(있는 것은 빠진 만큼만). 돌려주는 값: 이번에 만든 수(업체 · 공사 · 실측 칸 · 샘플 고객)"""
-    if settings.app_env not in DEMO_ENVS:  # staging · production에서는 만들지 않는다
-        raise SystemExit("목업 업체는 로컬 개발(APP_ENV=local · test)에서만 만들어요.")
+    require_demo_seed()
     spec = spec or load_spec()
     now = now or now_utc()
     today = now.astimezone(SEOUL).date()
@@ -970,8 +968,7 @@ async def undo() -> dict[str, int]:
     (다른 고객이 목업 업체와 한 요청 · 확정은 남고 업체 칸만 비어요: visits · deals.vendor_id SET NULL).
     지우는 순서: ON DELETE가 없는 FK(deals.quote_id · vendor_portfolio.file_id · vendors.license_file_id)를
     가리키는 쪽부터 지운다(한 문장의 연쇄 삭제에서는 확인 순서가 앞설 수 있다)."""
-    if settings.app_env not in DEMO_ENVS:
-        raise SystemExit("목업 업체는 로컬 개발(APP_ENV=local · test)에서만 지워요.")
+    require_demo_seed()
     await _fresh_redis()
     try:
         async with SessionLocal() as s:

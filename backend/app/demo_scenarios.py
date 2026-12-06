@@ -1,4 +1,4 @@
-"""시연 시나리오 데이터 (멘토 #23). 로컬 개발 · 테스트(APP_ENV=local · test)에서만 만든다.
+"""시연 시나리오 데이터 (멘토 #23). 로컬 · 테스트 또는 DEMO_SEED=true인 staging의 일회성 명령에서만 만든다.
 
 시연 고객(demo@mitjip.test) 한 명에게 시나리오 공사 3개와 /demo 단계 카드용 공사 3개를 만든다.
 업체는 app/demo_vendors.py가 만든 서대문구 업체(도배 · 목공 · 마루 각 4곳)를 쓴다. 먼저 돌려 둔다.
@@ -27,9 +27,8 @@ from decimal import Decimal
 from app.auth import repository as auth_repo
 from app.auth import service as auth_service
 from app.auth.models import User
-from app.config import settings
 from app.db import SessionLocal, engine
-from app.demo import CUSTOMER, DEMO_ENVS, demo_password
+from app.demo import CUSTOMER, demo_password, require_demo_seed
 from app.demo_vendors import vendor_mail
 from app.democtl import service as ctl
 from app.notify import service as notify_service
@@ -172,8 +171,7 @@ async def _scheduled(s, cust: User, pid: uuid.UUID, deals: list[uuid.UUID], now:
 
 
 async def build(password: str, now: datetime | None = None) -> list[Made]:
-    if settings.app_env not in DEMO_ENVS:  # staging · production에서는 만들지 않는다
-        raise SystemExit("시연 데이터는 로컬 개발(APP_ENV=local · test)에서만 만들어요.")
+    require_demo_seed()
     now = now or now_utc()
     today = _today(now)
     made: list[Made] = []
