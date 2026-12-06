@@ -109,10 +109,10 @@ def test_floor_estimate_copies_engine_lines_and_blocks_only():
             PlanBlockFact(trade="dobae", ko="도배", start=TODAY, end=TODAY),
         ]),
     )  # fmt: skip
-    _, body, st = _call("floor_estimate", {}, _task(facts=facts))
+    _, body, st = _call("floor_estimate", {}, _task("강마루 얼마예요?", facts=facts))
     assert [ln["ref"] for ln in body["lines"]] == ["standard.lines.floor_kang"]
     assert body["lines"][0]["amount"] == 3_000_000
-    assert body["plan"] == [{"start": "2026-11-26", "end": "2026-11-26"}]
+    assert body["plan"] == [{"start": "2026-11-26", "end": "2026-11-26", "days": None}]
     assert st.calc_refs == ["standard.lines.floor_kang"]
 
 
@@ -156,7 +156,7 @@ def test_floor_estimate_twice_keeps_one_calc_ref():
                              unit="평", unit_price=1, amount=1, trade="floor"),
         ]),
     )  # fmt: skip
-    task, st = _task(facts=facts), _state()
+    task, st = _task("강마루 얼마예요?", facts=facts), _state()
     _call("floor_estimate", {}, task, st)
     _call("floor_estimate", {}, task, st)
     assert st.calc_refs == ["standard.lines.floor_kang"]

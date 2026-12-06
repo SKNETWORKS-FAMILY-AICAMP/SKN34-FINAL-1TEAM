@@ -448,7 +448,10 @@ def test_deco_tile_in_the_estimate_shows_its_lines_instead_of_asking_a_vendor():
     st2 = st.model_copy(update={"trades": [total]})
     a = _ask("데코타일 얼마예요?", facts=FACTS.model_copy(update={"standard": st2}))
     assert [c.ref for c in a.calc] == ["standard.lines.floor-deco-0", "standard.trades.floor"]
-    assert _first(a) == "우리 집 시장견적서의 마루 합계는 77원이에요(부가세 포함)."
+    assert (
+        _first(a)
+        == "우리 집(전용 84.9㎡) 기준 우리 집 시장견적서의 마루 합계는 77원이에요(부가세 포함)."
+    )
     assert price.ESTIMATE_LINES.format(name="데코타일") in _words(a)
     # 견적서에 없는 강마루는 참고 금액이에요
     kang = _ask("강마루 얼마예요?", facts=FACTS.model_copy(update={"standard": st}))
@@ -522,28 +525,16 @@ def test_llm_answer_still_asks_the_kind_first(monkeypatch):
     assert not a.calc and a.ask is not None and a.ask.slot == "floor.kind"
 
 
-def test_kind_is_still_asked_when_a_handed_trade_shows_its_total(monkeypatch):
-    from app.agent.v3 import agent_desk as desk_mod
-    from app.agent.v3.schemas import CalcBox
-
-    real = desk_mod.handoff
-
-    def handed(args, task, kb, st):
-        out = real(args, task, kb, st)
-        st.handoff.calc = [CalcBox(label="표준견적서 합계", ref="standard.total", amount=1)]
-        return out
-
-    monkeypatch.setitem(desk_mod.RUN, "handoff", (handed, {"trade"}))
+def test_price_question_asks_kind_without_handoff_or_another_trade_total(monkeypatch):
     monkeypatch.setattr(llm, "structured", _down)
-    call = {
-        "text": "",
-        "tool_calls": [{"id": "c0", "name": "handoff", "arguments": {"trade": "dobae"}}],
-    }
-    say = _say("금액은 실측 뒤 견적서에서 확인해 보세요.")
-    monkeypatch.setattr(llm, "chat_tools", Script(call, say))
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("가격 질문은 생성 · 공종 넘기기 없이 계산 경로로 답한다")
+
+    monkeypatch.setattr(llm, "chat_tools", forbidden)
     a = _ask("바닥 비용 얼마나 들어요?", mode="llm")
     assert a.ask is not None and a.ask.slot == "floor.kind"
-    assert [c.ref for c in a.calc] == ["standard.total"]
+    assert not a.calc
 
 
 def test_llm_cannot_write_a_price_of_its_own(monkeypatch):
@@ -580,7 +571,7 @@ def test_notices_the_llm_left_out_are_added(monkeypatch):
     monkeypatch.setattr(
         llm, "chat_tools", Script(_say("업체에 폐기물 처리비가 견적에 들었는지 확인해 보세요."))
     )
-    words = _words(_ask("장판 철거 비용 얼마예요?", mode="llm"))
+    words = _ask("장판 철거 비용 얼마예요?", mode="llm").plain()
     assert "기존 바닥 걷어내기 금액은 집을 본 뒤 업체가 알려 줘요" in words
 
 

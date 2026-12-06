@@ -171,7 +171,7 @@ def _once(sections: list[Section]) -> tuple[list[Section], int]:
                 kept.append(
                     x if len(left) == len(parts) else x.model_copy(update={"text": " ".join(left)})
                 )
-        if kept or sec.caution or sec.tip:
+        if kept or sec.caution or sec.tip or sec.sources:
             out.append(sec.model_copy(update={"sentences": kept}))
     return out, gone
 
@@ -179,6 +179,7 @@ def _once(sections: list[Section]) -> tuple[list[Section], int]:
 def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
     """합친 답 전체를 한 번 더: 가림 · AI 행동 · 누출 · 되풀이 · 모양. 숫자는 묶음 검사에서 이미 봤다."""
     dropped = list(ans.trace.dropped)
+    lead = "" if action_claim(ans.lead) else mask(ans.lead)
     sections: list[Section] = []
     for sec in ans.sections:
         kept = []
@@ -203,7 +204,9 @@ def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
                 else:
                     extra[name] = value.model_copy(update={"text": mask(value.text)})
         cleaned = sec.model_copy(update={"sentences": kept, **extra})
-        if kept or cleaned.caution or cleaned.tip:
+        # 첫 문장을 lead로 옮긴 묶음의 출처는 보존한다. 차단한 문장의 출처만 남기지는 않는다.
+        moved_sources = lead and sec.sources and not sec.sentences
+        if kept or cleaned.caution or cleaned.tip or moved_sources:
             sections.append(cleaned)
     sections, gone = _once(sections)
     dropped += ["같은 말 되풀이"] * gone
@@ -213,7 +216,6 @@ def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
         or len(unknown) < len(ans.unknown)
         or bool(action_claim(ans.lead))
     )
-    lead = "" if action_claim(ans.lead) else mask(ans.lead)
     if removed_action and not (sections or lead):
         sections = [
             Section(
@@ -230,6 +232,7 @@ def final(ans: AgentAnswer, prompt: str | None = None) -> AgentAnswer:
             "trace": trace,
             "lead": lead,
             "suggest": [mask(t) for t in ans.suggest if not action_claim(t)],
-            "vendor": [mask(t) for t in ans.vendor if not action_claim(t)],
+            # 업체 요청란은 AI의 실행 약속이 아니라 고객이 업체에 보낼 문안이다.
+            "vendor": [mask(t) for t in ans.vendor],
         }
     )

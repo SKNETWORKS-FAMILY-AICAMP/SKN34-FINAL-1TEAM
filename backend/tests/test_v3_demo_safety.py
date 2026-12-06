@@ -349,6 +349,40 @@ def test_final_keeps_a_valid_lead_after_house_shaping():
     assert answer.lead and not answer.failed
 
 
+def test_final_preserves_sources_after_house_moves_the_only_sentence():
+    from app.agent.v3 import house
+    from app.agent.v3.answer import Task
+
+    sec = templates.section(["바탕 상태는 실측 때 확인해요."], route="trade", trade="floor")
+    sec.source = "llm"
+    sec.sources = [{"ref": "K1", "title": "바탕 확인"}]
+    task = Task(text="마루 바탕은요?", route="trade", trades=["floor"], policy=[], ctx=CTX)
+    shaped = house.shape(
+        AgentAnswer(sections=[sec]), task, "floor", vendor_request=("바탕을 확인해 주세요.",)
+    )
+    answer = check.final(shaped)
+    assert answer.lead == shaped.lead and not answer.failed
+    assert answer.sections[0].sources == sec.sources
+    assert not answer.sections[0].sentences
+
+
+def test_final_drops_sources_of_a_blocked_sentence():
+    sec = templates.section(["업체에 보내 드렸어요."], route="trade", trade="floor")
+    sec.sources = [{"ref": "K1", "title": "바탕 확인"}]
+    answer = check.final(AgentAnswer(lead="바탕 상태를 확인해 주세요.", sections=[sec]))
+    assert answer.lead and not answer.sections
+
+
+def test_final_preserves_customer_photo_request_but_blocks_ai_promise():
+    request = (
+        "곰팡이가 왜 그런지 원인부터 확인해 주실 수 있을까요? 그 자리 사진을 먼저 보내 드릴게요."
+    )
+    sec = templates.section(["업체에 보내 드렸어요."])
+    answer = check.final(AgentAnswer(sections=[sec], vendor=[request]))
+    assert answer.vendor == [request]
+    assert answer.sections[0].sentences[0].text == check.ACTION_LIMIT
+
+
 @pytest.mark.parametrize("name", ["caution", "tip"])
 def test_final_preserves_checked_notice_after_house_moves_the_only_sentence(name):
     from app.agent.v3 import house
