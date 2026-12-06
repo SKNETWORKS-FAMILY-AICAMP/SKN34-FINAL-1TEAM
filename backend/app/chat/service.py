@@ -4,6 +4,7 @@
 동시 요청은 기한 잠금 대신 번호표(rev)로 막는다: 시작할 때 본 rev와 저장할 때 rev가 다르면 409.
 """
 
+import asyncio
 import hashlib
 import json
 import uuid
@@ -90,7 +91,7 @@ FAQ_PER_MIN = 60  # 로그인 전 자주 묻는 질문: IP 해시별 분당
 TOO_MANY = "AI에게 너무 많이 물었어요. 잠시 뒤에 다시 해 주세요."
 WAIT_TTL = 1800  # 되물은 칸은 30분 뒤 비운다(agents.md 5절)
 REPLAY_TTL = 600  # 같은 client_key는 10분 동안 처음 답을 그대로 돌려준다
-TURN_LOCK = 90  # 초. 한 턴 상한(45초)의 두 배: 서버가 멈춰도 그 뒤에는 풀린다
+TURN_LOCK = 90  # 실행 · 저장 · 취소 정리보다 길게 유지한다
 ANSWERING = "답을 만들고 있어요. 답이 나온 뒤에 다시 물어봐 주세요."
 THREAD_MESSAGES = 30
 # 대화 표 CHECK(0022)에 맞춘 라벨 · 출처. v3 가이드 · 복합은 v2처럼 orchestrator로 남긴다
@@ -154,17 +155,34 @@ async def _one_turn(user_id: uuid.UUID, body: AiTurnIn) -> AsyncIterator[None]:
 
     key = _key("turn", str(user_id), str(body.chat_id or body.client_key))
     lock = redis.lock(key, timeout=TURN_LOCK, blocking=False)
+    owner = uuid.uuid4().hex.encode()
     try:
-        if not await lock.acquire():
-            raise app_error("in_progress", ANSWERING)
-    except RedisError:
-        lock = None
-    try:
+        try:
+            if not await lock.acquire(token=owner):
+                lock = None
+                raise app_error("in_progress", ANSWERING)
+        except RedisError:
+            lock = None
         yield
     finally:
         if lock is not None:
-            with suppress(RedisError):
-                await lock.release()
+
+            async def release():
+                with suppress(RedisError, TimeoutError):
+                    async with asyncio.timeout(3):
+                        # 획득 응답 전에 취소되어도 우리가 정한 토큰만 해제한다.
+                        await lock.do_release(owner)
+
+            cleanup = asyncio.create_task(release())
+            cancelled = False
+            while not cleanup.done():
+                try:
+                    await asyncio.shield(cleanup)
+                except asyncio.CancelledError:
+                    cancelled = True
+            cleanup.result()
+            if cancelled:
+                raise asyncio.CancelledError
 
 
 def _public(ans) -> AiAnswer:
@@ -267,10 +285,19 @@ async def ai_turn(user, body: AiTurnIn, today: date) -> AiTurnOut:
     from app.config import settings
     from app.shared import ratelimit
 
-    if settings.app_env != "local":
-        await ratelimit.hit(ratelimit.key("ai-turn", str(user.id)), AI_PER_HOUR, 3600, TOO_MANY)
-    async with _one_turn(user.id, body):
-        return await _answer(user, body, today)
+    try:
+        async with asyncio.timeout(35):
+            if settings.app_env != "local":
+                await ratelimit.hit(
+                    ratelimit.key("ai-turn", str(user.id)), AI_PER_HOUR, 3600, TOO_MANY
+                )
+            async with _one_turn(user.id, body):
+                return await _answer(user, body, today)
+    except TimeoutError as exc:
+        # 저장 도중일 수도 있으므로 자동 재실행을 유도하지 않는다.
+        raise AppError(
+            503, "result_unknown", "응답을 끝내지 못했어요. 대화에서 저장 결과를 확인해 주세요."
+        ) from exc
 
 
 async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
@@ -376,7 +403,8 @@ async def _answer(user, body: AiTurnIn, today: date) -> AiTurnOut:
     out = AiTurnOut(
         chat_id=chat_id, rev=new_rev, mode=ctx.mode, route=ans.trace.route, answer=_public(ans)
     )
-    await _set_json(replay_key, out.model_dump(mode="json"), REPLAY_TTL)
+    if not ans.failed:
+        await _set_json(replay_key, out.model_dump(mode="json"), REPLAY_TTL)
     return out
 
 

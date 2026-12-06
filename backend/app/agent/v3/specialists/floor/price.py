@@ -321,6 +321,8 @@ def _own(p: Pick, f: ProjectFacts | None, text: str) -> Answer | None:
     if t is None:
         return Answer(ESTIMATE.format(name=name), [ESTIMATE_VAT, *own, *too, CHECK], refs, own=True)
     head = ESTIMATE_TOTAL.format(trade=trade_name(t, short=True), total=won(t.total))
+    if area := _area(f):
+        head = f"우리 집({area}) 기준 {head}"
     lines = [ESTIMATE_LINES.format(name=name), *own, *too, CHECK]
     refs.append(f"standard.trades.{t.trade}")
     return Answer(head, lines, refs, told=(t.total,), own=True)

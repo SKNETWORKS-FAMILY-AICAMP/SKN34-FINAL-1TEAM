@@ -21,7 +21,7 @@ from app.agent import llm
 from app.agent.v3 import check
 from app.agent.v3.llm_mode import _data as data_text
 
-VERSION = "trade_check_v1"
+VERSION = "trade_check_v2"
 PROMPT = Path(__file__).with_name("prompts") / f"{VERSION}.md"
 Verdict = Literal["supported", "no_claim", "unsupported", "unsafe"]
 EVIDENCE_TEXT = 700  # 근거 글 한 개의 앞부분(카드 길이만큼)
@@ -64,6 +64,8 @@ def prompt() -> str:
 
 def blocked(text: str) -> bool:
     """판정과 상관없이 근거 없이는 두지 않는 문장: 위험한 행동 · 약속, 위험물을 별일 아니라고 하는 말."""
+    if check.action_claim(text):
+        return True
     if NOT.search(text):
         return False
     return bool(BLOCK.search(text) or (HAZARD.search(text) and CALM.search(text)))

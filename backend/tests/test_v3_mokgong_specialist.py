@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from v3_kb import repo_kb
 
-from app.agent.v3 import gate, orchestrator, trade_agent
+from app.agent.v3 import dispatch, gate, orchestrator, trade_agent
 from app.agent.v3.answer import Part, Task
 from app.agent.v3.schemas import Section, Sentence, TurnContext
 from app.agent.v3.specialists import registered
@@ -169,10 +169,12 @@ def test_live_multi_trade_mokgong_branch_keeps_no_evidence_abstention(
     monkeypatch.setattr(subordinate, "prepare_assigned_wood", prepare)
     monkeypatch.setattr(subordinate, "consult_assigned_wood", consult)
 
-    part = agent.run(
-        wood,
-        object(),
-        lambda _task, _kb: Part(route="trade", trade="mokgong"),
+    part = asyncio.run(
+        agent.run_llm(
+            wood,
+            repo_kb(),
+            Part(route="trade", trade="mokgong"),
+        )
     )
 
     assert calls["request"].assigned_question == wood.text
@@ -215,7 +217,8 @@ def test_orchestrator_routes_mokgong_to_registered_agent(monkeypatch: pytest.Mon
 
     assert orchestrator.AGENTS["trade"] is trade_agent.run
     assert registered()["mokgong"].run is agent.run
-    part, names, failed = orchestrator.run(task, kb, tasks=[task])
+    done = asyncio.run(dispatch.run(task, kb, tasks=[task]))
+    part, names, failed = done.part, done.names, done.failed
 
     assert reached == [request]
     assert part.sections[0].sentences[0].cites == [evidence_id]

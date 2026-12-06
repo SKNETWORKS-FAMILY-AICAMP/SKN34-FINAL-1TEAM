@@ -901,7 +901,7 @@ MULTI = FACTS.model_copy(
     [
         ("도배 비용 얼마예요?", "dobae", "우리 집 시장견적서의 도배 합계는 492만 8,000원이에요(부가세 포함)."),
         ("마루 합계 얼마예요?", "floor", "우리 집 시장견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
-        ("바닥 총액은?", "floor", "우리 집 시장견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
+        ("바닥 총액은?", "floor", "우리 집(공급 69.4㎡) 기준 우리 집 시장견적서의 마루 합계는 389만 4,000원이에요(부가세 포함)."),
     ],
 )  # fmt: skip
 def test_trade_price_in_a_multi_trade_estimate_shows_that_trade_total(q, code, head):
@@ -1005,7 +1005,9 @@ PLANNED = MULTI.model_copy(
 def test_trade_period_is_told_from_its_plan_block(q, code, head, days):
     a = turn(q, facts=PLANNED).answer
     said = words(a).split("\n")
-    assert head in said[:2] and f"일하는 날로 {days}일이에요." in said
+    assert any(head in line for line in said[:2]) and f"일하는 날로 {days}일이에요." in " ".join(
+        said
+    )
     box = next(c for c in a.calc if c.ref == f"plan.blocks.{code}")
     assert box.qty == days and box.note == head.split("에서 ")[1].split("에 해요")[0].replace(
         "~", " ~ "
@@ -1016,7 +1018,10 @@ def test_trade_period_is_told_from_its_plan_block(q, code, head, days):
 
 def test_whole_period_is_told_from_the_plan_range():
     a = turn("공사 기간이 얼마나 걸려요?", facts=PLANNED).answer
-    assert "공사는 예상 공정표에서 1.18(월)~1.31(일), 일하는 날로 9일이에요." in words(a)
+    assert (
+        "전체 공사 기간은 일하는 날로 9일이에요. 예상 공정표에서 1.18(월)~1.31(일)에 해요."
+        in words(a)
+    )
     assert any(c.ref == "plan.range" for c in a.calc)
 
 
@@ -1025,7 +1030,9 @@ def test_work_order_is_told_from_the_plan(q):
     a = turn(q, facts=PLANNED).answer
     said = words(a)
     assert "우리 집 예상 공정표는 마루 → 도배 순서로 잡혀 있어요." in said
-    assert "공사는 예상 공정표에서 1.18(월)~1.31(일), 일하는 날로 9일이에요." in said
+    assert (
+        "전체 공사 기간은 일하는 날로 9일이에요. 예상 공정표에서 1.18(월)~1.31(일)에 해요." in said
+    )
     blocks = [c.ref for c in a.calc if c.ref.startswith("plan.blocks.")]
     assert blocks == ["plan.blocks.floor", "plan.blocks.dobae"]
     assert all(s.source == "template" for s in a.sections) and not a.unknown
