@@ -24,9 +24,15 @@ class QuestionInterpreter(Protocol):
     def __call__(self, question: str, *, context: str = "") -> Awaitable[object]: ...
 
 
+class Retriever(Protocol):
+    def __call__(
+        self, kb: KB, question: str, *, exclude_kinds: frozenset[str] = frozenset()
+    ) -> Result: ...
+
+
 @dataclass(frozen=True)
 class Specialist:
-    retrieve: Callable[[KB, str], Result] | None = None
+    retrieve: Retriever | None = None
     prompt_path: Path | None = None
     run: Callable[[Task, KB, TradeRunner], Part] | None = None
     vector_query: Callable[[str], str | None] | None = None

@@ -74,6 +74,85 @@ def test_book_and_pumsem_sentences_are_never_quoted():
     assert extract.display_of("law") == "full" and extract.display_of("maker") == "short"
 
 
+def test_display_candidates_survive_book_and_pumsem_crowding():
+    from app.agent.v3 import answer
+    from app.knowledge import cards
+
+    question = "바닥 수평 작업은 어떻게 해요?"
+    text = "바닥 수평 작업은 어떻게 해요? 바닥 수평을 먼저 확인한다."
+    chunks = [
+        bm25.Chunk(f"K{i}", "book" if i % 2 else "pumsem", text, trades=("바닥재",))
+        for i in range(1, 37)
+    ]
+    chunks.append(bm25.Chunk("K99", "guide", text, trades=("바닥재",)))
+    ix = bm25.build(chunks, {kind: bm25.Doc(kind=kind) for kind in ("book", "pumsem", "guide")})
+    kb = answer.KB(ix=ix, cards=cards.build([]))
+
+    # 카드 검색은 기존 후보를 유지하지만 발췌는 검색 30개 제한 전부터 표시 허용 자료만 본다.
+    ordinary = answer.search(kb, question, "floor")
+    assert ordinary.enough and "K99" not in [hit.ref for hit in ordinary.hits]
+    direct = answer.search(kb, question, "floor", exclude_kinds=extract.NO_DISPLAY)
+    assert direct.enough and [hit.ref for hit in direct.hits] == ["K99"]
+    assert [h.ref for h in bm25.search(ix, question, exclude_kinds=extract.NO_DISPLAY).hits] == [
+        "K99"
+    ]
+    quotes = extract.pick(ix, question, [*ordinary.hits, *direct.hits])
+    assert quotes and quotes == extract.pick(ix, question, direct.hits)
+    assert [quote.ref for quote in quotes] == ["K99"]
+
+    part = answer.Part()
+    assert answer.knowledge(part, kb, question, trade="floor", route="trade") == "extract"
+    assert part.used_chunks == ["K99"]
+    for policy in ("price", "legal_case"):
+        part = answer.Part()
+        assert (
+            answer.knowledge(part, kb, question, trade="floor", route="trade", policy=[policy])
+            == "unknown"
+        )
+        assert not part.used_chunks and not part.sections
+
+
+def test_display_search_recovers_when_prohibited_top_hit_is_not_enough():
+    from app.agent.v3 import answer
+    from app.knowledge import cards
+
+    question = "바닥 수평 작업 준비 확인 방법"
+    ix = bm25.build(
+        [
+            bm25.Chunk("K1", "book", "수평을 맞춘다.", trades=("바닥재",)),
+            bm25.Chunk("K2", "guide", "바닥 수평 작업 준비 확인 방법을 설명한다."),
+        ],
+        {"book": bm25.Doc(kind="book"), "guide": bm25.Doc(kind="guide")},
+    )
+    kb = answer.KB(ix=ix, cards=cards.build([]))
+    ordinary = answer.search(kb, question, "floor")
+    assert ordinary.hits[0].ref == "K1" and not ordinary.enough
+    direct = answer.search(kb, question, "floor", exclude_kinds=extract.NO_DISPLAY)
+    assert direct.enough and [h.ref for h in direct.hits] == ["K2"]
+
+    part = answer.Part()
+    assert answer.knowledge(part, kb, question, trade="floor", route="trade") == "extract"
+    assert part.used_chunks == ["K2"]
+
+
+def test_display_search_keeps_original_question_source_policy():
+    question = "바닥 수평 작업"
+    chunks = [
+        bm25.Chunk(f"K{i}", kind, question)
+        for i, kind in enumerate(("book", "pumsem", "blog", "guide"), 1)
+    ]
+    ix = bm25.build(chunks, {c.doc: bm25.Doc(kind=c.doc) for c in chunks})
+    for policy_text in ("바닥 공사 비용", "바닥 공사 법적 기준"):
+        result = search3.search(
+            ix,
+            question,
+            tags=TAG_TO_CODE,
+            policy_text=policy_text,
+            exclude_kinds=extract.NO_DISPLAY,
+        )
+        assert [h.ref for h in result.hits] == ["K4"]
+
+
 def test_rule_text_comes_from_calc_order_and_cites_are_allowed():
     from app.agent.v3.check import CITE
     from app.agent.v3.trades import ORDER_CITES, ORDER_RULES, rules

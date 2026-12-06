@@ -1,9 +1,15 @@
 """바닥 공종 폴더(specialists/floor): 설정 · 검색 · 연결. DB · LLM 호출 없이 검증한다."""
 
+import asyncio
+import uuid
+from datetime import date
+
 from v3_kb import repo_kb
 
 from app.agent.v3 import answer, trades
+from app.agent.v3.schemas import TurnContext
 from app.agent.v3.specialists import registered
+from app.agent.v3.turn import run_turn
 
 
 def test_floor_folder_replaces_builtin_setting():
@@ -54,6 +60,20 @@ def test_floor_search_uses_floor_weight(monkeypatch):
     q = "데코타일 직접 붙여도 돼요?"
     answer.search(repo_kb(), q, "floor")
     assert calls == [(q, None, ["floor"])]  # 질문 그대로 · 바닥 공종 무게
+
+
+def test_guidebook_does_not_hide_self_leveling_evidence_or_revive_wrong_seam_answer():
+    kb = repo_kb()
+    ctx = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 12, 7))
+
+    leveled = asyncio.run(run_turn("셀프 레벨링은 어떤 작업인가요?", ctx, kb=kb)).answer
+    assert leveled.trace.chunks == ["K208"] and not leveled.unknown
+    assert any(s.source == "extract" for s in leveled.sections)
+    assert "자동수평몰탈" in leveled.plain()
+
+    seam = asyncio.run(run_turn("장판 이음매는 어떤 방법으로 마감해요?", ctx, kb=kb)).answer
+    assert seam.unknown and not seam.trace.chunks
+    assert not any(s.source == "extract" for s in seam.sections)
 
 
 def test_floor_source_data_has_own_refs_docs_and_trades():

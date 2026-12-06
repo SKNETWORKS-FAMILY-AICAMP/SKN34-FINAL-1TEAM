@@ -155,12 +155,18 @@ def _lookup_text(kb: KB, q: str, trade: TradeCode | None) -> str:
     return getattr(interpreted, "lookup_text", None) or q
 
 
-def search(kb: KB, q: str, trade: TradeCode | None) -> bm25.Result:
+def search(
+    kb: KB, q: str, trade: TradeCode | None, *, exclude_kinds: frozenset[str] = frozenset()
+) -> bm25.Result:
     specialist = registered().get(trade or "")
     if specialist is not None and specialist.retrieve is not None:
         observed = search_diagnostics.active.get()
         before = len(observed.searches) if observed is not None else 0
-        result = specialist.retrieve(kb, q)
+        result = (
+            specialist.retrieve(kb, q, exclude_kinds=exclude_kinds)
+            if exclude_kinds
+            else specialist.retrieve(kb, q)
+        )
         if observed is not None:
             if len(observed.searches) == before:
                 return search_diagnostics.record(q, result)
@@ -170,7 +176,13 @@ def search(kb: KB, q: str, trade: TradeCode | None) -> bm25.Result:
     want = [trade] if trade and trade != "common" else []
     query = _lookup_text(kb, q, trade)
     return search3.search(
-        kb.ix, query, trades=want, tags=kb.tags, k=8, policy_text=q if query != q else None
+        kb.ix,
+        query,
+        trades=want,
+        tags=kb.tags,
+        k=8,
+        policy_text=q if query != q else None,
+        exclude_kinds=exclude_kinds,
     )
 
 
@@ -245,8 +257,15 @@ def knowledge(
             m.card.keys[0] for m in matches[1:] if best.score - m.score < NEAR and m.score >= T_CARD
         )
         return "card"
-    if allow_extract and hits.enough and not (NO_EXTRACT & set(policy)):
-        quotes = extract.pick(kb.ix, lookup_text, hits.hits)
+    if allow_extract and not (NO_EXTRACT & set(policy)):
+        # 표시 금지 자료가 후보를 차지했다면 허용 자료만 다시 검색한다.
+        direct = hits
+        if any(
+            (item := kb.ix.by_ref.get(hit.ref)) is not None and item.doc.kind in extract.NO_DISPLAY
+            for hit in hits.hits
+        ):
+            direct = search(kb, q, trade, exclude_kinds=extract.NO_DISPLAY)
+        quotes = extract.pick(kb.ix, lookup_text, direct.hits) if direct.enough else []
         if quotes:
             part.used_chunks.extend(x.ref for x in quotes)
             lead = (

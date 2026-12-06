@@ -111,7 +111,9 @@ def is_tile_wallpaper_evidence(kb: KB, ref: str) -> bool:
 
 
 @usage_diagnostics.stage("dobae_search")
-def _search(kb: KB, question: str, conditions: Conditions) -> bm25.Result:
+def _search(
+    kb: KB, question: str, conditions: Conditions, *, exclude_kinds: frozenset[str] = frozenset()
+) -> bm25.Result:
     started = perf_counter() if search_diagnostics.active.get() is not None else None
     query = _search_query(conditions.lookup_text or question, conditions)
     scopes = search3.scopes(kb.ix, kb.tags)
@@ -132,6 +134,7 @@ def _search(kb: KB, question: str, conditions: Conditions) -> bm25.Result:
             k=10 if started is not None else 8,
             policy_text=question,
             dense=dense,
+            exclude_kinds=exclude_kinds,
         )
         # 실제 후보 8개는 유지하고 진단에만 같은 순위의 10위까지 남긴다.
         result = replace(found, hits=found.hits[:8])
@@ -158,6 +161,7 @@ def _search(kb: KB, question: str, conditions: Conditions) -> bm25.Result:
         tags=kb.tags,
         k=8,
         policy_text=question if query != question else None,
+        exclude_kinds=exclude_kinds,
     )
 
 
@@ -220,9 +224,9 @@ def reviewed_quotes(
     return by_scope, by_check
 
 
-def retrieve(kb: KB, question: str) -> bm25.Result:
+def retrieve(kb: KB, question: str, *, exclude_kinds: frozenset[str] = frozenset()) -> bm25.Result:
     conditions = conditions_for(kb, question)
-    result = _search(kb, question, conditions)
+    result = _search(kb, question, conditions, exclude_kinds=exclude_kinds)
     if conditions.evidence_reviewed:
         return bm25.Result([], False, result.policy)
     if ("dobae", question) in kb.interpretations and (

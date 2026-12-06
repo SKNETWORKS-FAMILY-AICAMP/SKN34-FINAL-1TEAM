@@ -251,6 +251,7 @@ def search(
     k: int = 6,
     policy_text: str | None = None,
     dense: list[str] | tuple[str, ...] = (),
+    exclude_kinds: frozenset[str] = frozenset(),
 ) -> Result:
     """검색어 여러 개(+ 동의어)를 BM25로 찾고, 의미 검색 순위(dense: DB 행 키 rid 목록)와 RRF로 합친다.
     법 · 안전 · 금액 질문은 블로그 · 후기를 뺀다"""
@@ -262,15 +263,21 @@ def search(
     if syn and syn not in qs_all:
         qs_all.append(syn)
     kinds, exclude = policy_of(policy_text or main)
+    exclude.update(exclude_kinds)
     tr = trade or trade_of(" ".join(qs_all))
     fused: dict[Item, float] = {}
     for qq in qs_all:
-        for r, x in enumerate(_bm25(ix, qq, tr)):
+        only = (lambda x: x.doc.kind not in exclude) if exclude_kinds else None
+        for r, x in enumerate(_bm25(ix, qq, tr, only=only)):
             if x.doc.kind in exclude:
                 continue
             fused[x] = fused.get(x, 0.0) + 1 / (CONF["rrf_k"] + r + 1)
     if CONF["dense_w"]:
-        near = [ix.by_rid[r] for r in dense if r in ix.by_rid][: CONF["dense_n"]]
+        near = [
+            ix.by_rid[r]
+            for r in dense
+            if r in ix.by_rid and (not exclude_kinds or ix.by_rid[r].doc.kind not in exclude)
+        ][: CONF["dense_n"]]
         for r, x in enumerate(x for x in near if x.doc.kind not in exclude):
             fused[x] = fused.get(x, 0.0) + CONF["dense_w"] / (CONF["rrf_k"] + r + 1)
     my_trades = [trade] if trade else trades_of(" ".join(qs_all))

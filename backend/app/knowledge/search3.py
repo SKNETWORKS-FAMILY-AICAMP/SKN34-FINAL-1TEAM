@@ -70,7 +70,8 @@ def search(
     sc = scopes(ix, tags)
     fused: dict[bm25.Item, float] = {}
     for qq in qs_all:
-        for r, x in enumerate(bm25._bm25(ix, qq, None)):
+        only = (lambda x: x.doc.kind not in exclude) if exclude_kinds else None
+        for r, x in enumerate(bm25._bm25(ix, qq, None, only=only)):
             if x.doc.kind in exclude:
                 continue
             fused[x] = fused.get(x, 0.0) + 1 / (bm25.CONF["rrf_k"] + r + 1)

@@ -16,8 +16,16 @@ ASKED_W = 0.7  # LLM 검색어(1)에 견준 고객 말 순위의 무게
 CARD_MIN = 0.3  # 카드 열쇠 질문과의 점수. 쓸지는 LLM이 고르므로 바로 답하는 기준(0.55)보다 낮아요
 
 
-def retrieve(kb: KB, question: str) -> Result:
-    return search3.search(kb.ix, question, trades=["floor"], tags=kb.tags, k=K, synonyms=False)
+def retrieve(kb: KB, question: str, *, exclude_kinds: frozenset[str] = frozenset()) -> Result:
+    return search3.search(
+        kb.ix,
+        question,
+        trades=["floor"],
+        tags=kb.tags,
+        k=K,
+        synonyms=False,
+        exclude_kinds=exclude_kinds,
+    )
 
 
 def search(kb: KB, query: str, asked: str) -> Result:

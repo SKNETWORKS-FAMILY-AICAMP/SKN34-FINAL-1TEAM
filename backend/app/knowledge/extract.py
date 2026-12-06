@@ -21,6 +21,7 @@ DISPLAY: dict[str, str] = {
     "book": "none",
     "pumsem": "none",  # 품셈(인력 · 장비 품) 표는 고객 답 문장으로 맞지 않아서 뽑지 않는다
 }  # fmt: skip
+NO_DISPLAY = frozenset(kind for kind, mode in DISPLAY.items() if mode == "none")
 MAX_LEN = {"full": 160, "short": 80}
 MIN_SCORE = 0.5  # 질문 낱말이 이 비율 이상 들어 있는 문장만. 개선 1회차: dev 판정(핵심 놓침)으로 0.3 → 0.5(b5.md)
 _SENT = re.compile(r"(?<=[.!?。])\s+|(?<=다)\.\s*|(?<=요)\.\s*|\n+|\s*[①-⑳]\s*")
@@ -71,12 +72,15 @@ def pick(
     if not qw:
         return []
     cand: list[Quote] = []
-    for rank, h in enumerate(hits[:6]):
+    visible = [
+        h
+        for h in hits
+        if (item := ix.by_ref.get(h.ref)) is not None and display_of(item.doc.kind) != "none"
+    ]
+    for rank, h in enumerate(visible[:6]):
         item = ix.by_ref.get(h.ref)
         kind = item.doc.kind if item else ""
         disp = display_of(kind)
-        if disp == "none":
-            continue
         best: tuple[float, str] | None = None
         for s in sentences(h.text):
             sw = _words(s)
