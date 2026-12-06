@@ -77,7 +77,7 @@ def test_public_output_marks_partial_and_suppresses_incomplete_applicability_fra
     public = subordinate._public_output(output)
 
     assert public.status == "partial"
-    assert "확인된 내용 외의 나머지 요청 사항은 근거가 부족해 확정할 수 없습니다." in public.answer
+    assert f"현재 정보로 확정할 수 없는 항목: {QUESTION}" in public.answer
     assert "요청하신 내용은 승인된 근거를 확인하지 못했습니다" not in public.answer
     assert "적용 범위:" not in public.answer
     assert "석고보드나 벽지로 덮기 전에" not in public.answer

@@ -6,6 +6,7 @@ import pytest
 from app.agent.v3.specialists.mokgong import agent, source_policy, topics
 from app.agent.v3.specialists.mokgong.engine import (
     evidence,
+    generation,
     question_plan,
     stateful_requirements,
     understanding,
@@ -24,7 +25,11 @@ from app.agent.v3.specialists.mokgong.engine.schemas import (
     GenerationDraft,
     VerificationReport,
 )
-from app.agent.v3.specialists.mokgong.engine.search_pipeline import R24Search
+from app.agent.v3.specialists.mokgong.engine.search_pipeline import (
+    R24Search,
+    _comparison_definition_hits,
+    _comparison_targets,
+)
 from app.knowledge import bm25
 
 
@@ -50,6 +55,67 @@ def _plan(question: str, context_conditions: list[str] | None = None):
     base = understanding.deterministic_plan(scoped)
     frame = question_plan.build_question_frame(request, scoped, base, None)
     return question_plan.project_r15_plan(frame)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "몰딩 상태가 좋은데 도배만 다시 하면 몰딩도 교체해야 하나요?",
+        "기존 몰딩이 멀쩡한데 도배만 다시 해요. 몰딩도 교체해야 하나요?",
+        "도배만 다시 할 때 기존 몰딩을 유지해도 되나요?",
+    ],
+)
+def test_molding_replacement_decision_is_choice_not_work_order(question):
+    subquestions = _plan(question).subquestions
+
+    assert len(subquestions) == 1
+    assert (subquestions[0].subject, subquestions[0].intent) == ("molding", "choose")
+
+
+def test_molding_wallpaper_sequence_stays_order_question():
+    subquestions = _plan("몰딩 교체하고 도배할 때 순서는 어떻게 되나요?").subquestions
+
+    assert len(subquestions) == 1
+    assert subquestions[0].intent == "order"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "문틀 교체와 몰딩 교체는 어떤 차이가 있나요? 각각 언제 필요한지 비교해 주세요.",
+        "문틀 교체와 몰딩 교체는 뭐가 다른가요? 각각 언제 바꾸나요?",
+    ],
+)
+def test_connected_comparison_keeps_difference_and_both_replacement_decisions(question):
+
+    plan = _plan(question)
+
+    assert {(sub.text, sub.intent) for sub in plan.subquestions} == {
+        (question.split("?", 1)[0] + "?", "meaning"),
+        ("문틀 교체", "choose"),
+        ("몰딩 교체", "choose"),
+    }
+    assert _comparison_targets(plan, plan.subquestions[0]) == ("문틀", "몰딩")
+
+
+def test_molding_definition_with_comma_is_recognized():
+    sentence = "몰딩은 천장과 벽, 벽과 바닥이 만나는 경계를 마감하는 자재예요."
+
+    assert _comparison_definition_hits(("문틀", "몰딩"), sentence) == {"몰딩"}
+
+
+def test_compared_parts_use_only_their_reviewed_definitions():
+    door = _reviewed_match("door", "문틀은 문짝이 닫히도록 받치는 프레임이에요.")
+    molding = _reviewed_match("molding", "몰딩은 천장과 벽, 벽과 바닥의 경계를 마감하는 자재예요.")
+
+    claim = generation.grounded_comparison_claim("q1", ("문틀", "몰딩"), [door, molding])
+
+    assert claim is not None
+    assert "문틀은" in claim.text and "몰딩은" in claim.text
+    assert claim.evidence_ids == [door.evidence.id, molding.evidence.id]
+    assert generation.grounded_comparison_claim("q1", ("문틀", "몰딩"), [door]) is None
+    casing = _reviewed_match("casing", "문선은 문틀 둘레를 덮는 몰딩이에요.")
+    assert generation.grounded_comparison_claim("q1", ("문틀", "문선"), [door, casing]) is None
 
 
 def _candidate(subjects: set[str], *, card_id: str = "", body: str = ""):

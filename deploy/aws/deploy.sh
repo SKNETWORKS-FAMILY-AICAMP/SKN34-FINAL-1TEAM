@@ -71,7 +71,7 @@ API_REPO="$(cfout ApiRepositoryUri)"
 WEB_REPO="$(cfout WebRepositoryUri)"
 [[ -n "$DB_HOST" && -n "$DB_SECRET" && -n "$S3_BUCKET" && -n "$API_REPO" && -n "$WEB_REPO" ]]
 
-MOKGONG_ASSET_DIR="$ROOT/private/mokgong/d16e8045f4b2d2ae0874a9aba55922c3a4a1ae5afadb35be9a36a245574bccfa"
+MOKGONG_ASSET_DIR="$ROOT/private/mokgong/70963f9370352e82b760b3cd62184e183cd9897166b4d4dcf4b08619003faf92"
 for file in backend/app/agent/v3/specialists/mokgong/engine/data/16_mokgong_verified_rag.csv \
   backend/app/agent/v3/specialists/mokgong/engine/data/mokgong.jsonl \
   backend/app/agent/v3/specialists/mokgong/source_policy.json \
@@ -121,6 +121,8 @@ printf 'API_IMAGE=%s\nWEB_IMAGE=%s\nDEPLOY_HOSTNAME=%s\nMOKGONG_ASSET_DIR=%s\n' 
 
 compose config --quiet
 compose pull api worker web redis caddy
+# 새 이미지와 새 읽기 전용 자료가 맞는지 기존 앱을 교체하기 전에 확인한다.
+compose run --rm --no-deps api python -c 'from app.agent.v3.specialists.mokgong.agent import _approved_knowledge; from app.config import settings; _approved_knowledge(settings.openai_embedding_model)'
 # 변경을 적용하기 전에 DB 스키마부터 올린다. 실패하면 기존 앱은 유지한다.
 compose run --rm migrate
 compose up -d --wait --wait-timeout 180 redis api worker web caddy

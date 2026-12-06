@@ -19,9 +19,9 @@ from . import source_policy, topics
 
 logger = logging.getLogger(__name__)
 
-_APPROVED_CACHE_SHA256 = "8956f38ceaae4a65343a39173c878f095c38cac2ae704d689246127dbbc3c2a5"
+_APPROVED_CACHE_SHA256 = "eee168b70680cc4d4c2e41f6cb32efd332160fde14518d49b2c02922238e9972"
 _APPROVED_BASE_INDEX_FINGERPRINT = (
-    "06d0095613e320ea1180787c5a3f5c438189bfba8713710addce35ea276156f5"
+    "1db29e1e9b5a600a2d8ab511dc0640450d1cde70787dc21ed42b3257670ca8f2"
 )
 _EXPECTED_EMBEDDING_MODEL = "text-embedding-3-small"
 _EXPECTED_CACHE_COVERAGE = {"total": 2182, "available": 2182}

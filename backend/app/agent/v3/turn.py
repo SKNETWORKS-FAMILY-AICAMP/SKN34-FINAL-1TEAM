@@ -75,6 +75,9 @@ PLAIN_OFF = ("food", "news", "play", "money", "goods")
 DO_FOR_ME = re.compile(r"대신|(?:계약서|내용증명)\s*(?:써|작성)")
 REFUND = re.compile(r"환불|위약금|계약금\s*(?:돌려|반환)|계약\s*(?:해지|해제|취소)")
 WORK_WORD = re.compile(r"공사|시공|인테리어|업체|견적|실측|공정|리모델링|수리|하자")
+MOLDING_CHOICE_LAST = re.compile(
+    r"몰딩(?:도|을|은|이)?\s*(?:교체해야|바꿔야|유지해도)[^.?!]{0,14}\?\s*$"
+)
 FLOOR_ASK = {"강마루": re.compile(r"마루"), "장판": re.compile(r"장판")}
 # 새로 적은 사정 줄을 보여 주는 사람 말
 MEMO_SHOW = ("greet", "thanks", "ok", "note")
@@ -490,6 +493,19 @@ async def run_turn(
     if read is not None:
         masked, g = read.text, read.gate
         waiting = None if social else waiting  # 인사 · 불만은 되물은 칸의 답이 아니에요
+        choice = MOLDING_CHOICE_LAST.search(customer)
+        if (
+            waiting is None
+            and g.route in ("trade", "multi")
+            and "dobae" in g.trades
+            and set(g.trades) <= {"dobae", "mokgong"}
+            and re.search(r"도배\s*만", customer)
+            and len(read.asks) <= 1
+            and choice
+            and "도배" not in choice.group()
+        ):
+            # 끝 물음이 몰딩 교체 여부인데 도배만 배정한 문맥 해석을 바로잡는다.
+            g = g.model_copy(update={"route": "trade", "trades": ["mokgong"], "source": "rule"})
     else:
         g = gate_mod.gate(
             masked, view=ctx.view, waiting=w_route, button=button, has_project=has_project,

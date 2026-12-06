@@ -10,11 +10,54 @@ import pytest
 from v3_kb import repo_kb
 
 from app.agent import llm
-from app.agent.v3 import answer, llm_mode, orchestrator
-from app.agent.v3.schemas import Section, Sentence, TurnContext
+from app.agent.v3 import answer, context, llm_mode, orchestrator
+from app.agent.v3.schemas import GateResult, Section, Sentence, TurnContext
 from app.agent.v3.specialists import Specialist, registered
 from app.agent.v3.specialists.dobae.question import QuestionOutput
 from app.agent.v3.turn import run_turn
+
+
+@pytest.mark.parametrize(
+    ("route", "trades"),
+    [("trade", ["dobae"]), ("multi", ["dobae", "mokgong"])],
+)
+def test_molding_replacement_question_uses_wood_when_context_only_selects_wallpaper(
+    monkeypatch, route, trades
+):
+    question = "몰딩 상태가 좋은데 도배만 다시 하면 몰딩도 교체해야 하나요?"
+    seen = []
+
+    async def read(*_args, **_kwargs):
+        return context.Read(question, GateResult(route=route, trades=trades, source="context"))
+
+    def run(task, _kb):
+        seen.append(task.trades[0])
+        code = task.trades[0]
+        return answer.Part(
+            route="trade",
+            trade=code,
+            sections=[
+                Section(
+                    source="extract",
+                    route="trade",
+                    trade=code,
+                    sentences=[Sentence(text="공종 상담입니다.")],
+                )
+            ],
+        )
+
+    async def no_rewrite(*_args, **_kwargs):
+        return None, []
+
+    monkeypatch.setattr(context, "read", read)
+    monkeypatch.setitem(orchestrator.AGENTS, "trade", run)
+    monkeypatch.setattr(llm_mode, "rewrite", no_rewrite)
+    ctx = TurnContext(user_id=uuid.UUID(int=0), today=date(2026, 12, 7), mode="llm")
+
+    result = asyncio.run(run_turn(question, ctx, kb=repo_kb()))
+
+    assert seen == ["mokgong"]
+    assert result.answer.trace.trades == ["mokgong"]
 
 
 def test_tile_surface_search_only_expands_dobae_query(monkeypatch):

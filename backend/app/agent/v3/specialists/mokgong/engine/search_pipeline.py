@@ -474,7 +474,7 @@ _STATEMENT = re.compile(
     r"(?:있어요|있습니다|이에요|예요|입니다|생겨요|생깁니다|보여요|보입니다|"
     r"젖어요|젖습니다|했어요|했습니다|됐어요|됐습니다)\s*[.。]?$"
 )
-_COMPARE = re.compile(r"비교|차이|장단점|대조")
+_COMPARE = re.compile(r"비교|차이|장단점|대조|다르|다른|달라")
 # 앞에서 작업 대상을 소개하고 다른 객체의 위치를 설명하는 연결형.
 _INTRO = re.compile(r"(?:으려는데|려는데|려고\s*하는데|하려고\s*하는데)")
 _METHOD_QUESTION = re.compile(
@@ -1016,6 +1016,18 @@ def _comparison_targets(plan, sub):
         for a in owner_atoms
         if a.kind == "request" and a.relation == "compares" and a.request_quote == sub.request_quote
     ]
+    if not roots and "각각" in plan.requested_scope:
+        # The relation parser keeps a second "each/when" sentence as a
+        # dependent facet. Its two literal work items are still alternatives.
+        pieces = [a for a in owner_atoms if a.kind == "facet" and a.relation == "part_of"]
+        if len(pieces) == 2:
+            labels = [re.match(r"(.+?)\s*교체", a.request_quote) for a in pieces]
+            if all(labels):
+                targets = tuple(match.group(1) for match in labels)
+                if len(set(targets)) == 2 and all(
+                    sub.request_quote.count(target) == 1 for target in targets
+                ):
+                    return targets
     if len(roots) != 1:
         return ()
     root = roots[0]
@@ -1044,7 +1056,7 @@ def _comparison_definition_hits(targets, body):
         pattern = (
             r"(?:^|[.!?。！？\n])\s*"
             + re.escape(target)
-            + r"\s*(?:은|는|이|가)\s*[^.!?。！？\n,]{2,180}?"
+            + r"\s*(?:은|는|이|가)\s*[^.!?。！？\n]{2,180}?"
             + r"(?:이에요|예요|입니다|이다|이고|이며|(?:역할|기능)\s*(?:을|를))"
         )
         if re.search(pattern, body):
@@ -1076,6 +1088,14 @@ def _quality(kb, plan, sub, match, views):
     # 사용한다. 다른 목적의 부수적인 일치어가 직접 요청을 앞서지 않는다.
     if sub.intent in record.intents and related:
         q += 0.10
+    if (
+        sub.intent == "choose"
+        and related
+        and "교체" in sub.text
+        and re.search(r"상태|범위", body)
+        and re.search(r"정해|유지|선택|교체", body)
+    ):
+        q += 0.16
     if (
         sub.intent != "price"
         and not _FINANCIAL_BODY.search(views[0].scope.sub.text)
@@ -1277,7 +1297,8 @@ def _lexical_lanes(kb, plan):
             queries.append(substrate_query)
         # Separate literal alternatives can share one taxonomy subject. Search
         # each without changing the approved owner, scope, or search-call cap.
-        queries.extend(f"{target} 정의 역할 기능" for target in _comparison_targets(plan, sub))
+        for target in _comparison_targets(plan, sub):
+            queries.extend((f"{target} 정의 역할 기능", f"{target} 교체 필요한 경우 조건"))
         # 대상 어휘는 실제 요청 절의 표준 별칭과 원문 라벨에서만 얻는다.
         primary = " ".join(retrieval_rules._labels(views[-1].scope.sub.text)[:3])
         if not primary and sub.subject in topics.BY_TOPIC:
@@ -1348,6 +1369,7 @@ async def retrieve(run, plan):
         first, unresolved = await run.search(query_plan(plan))
         ranked, issues = rank_candidates(run.kb, plan, [first], limit)
         run.trace.validation_issues.extend(issues)
+        first_ranked = ranked
         gaps = gap_targets(run.kb, plan, ranked, unresolved)
         if gaps and run.search_left and not run.trace.api_failed:
             run.mode = "bm25"
@@ -1357,6 +1379,46 @@ async def retrieve(run, plan):
             ranked, issues = rank_candidates(run.kb, plan, [first, second], limit)
             run.trace.validation_issues.extend(issues)
             run.trace.warnings.append("r24_lexical_gap_search")
+        if len(plan.subquestions) == 3 and plan.subquestions[0].intent == "meaning":
+            owner = plan.subquestions[0]
+            for target in _comparison_targets(plan, owner):
+                if any(
+                    owner.id in match.subquestion_ids
+                    and match.support == "direct"
+                    and target
+                    in _comparison_definition_hits(
+                        (target,), validation.evidence_text(match.evidence)
+                    )
+                    for match in ranked
+                ):
+                    continue
+                earlier = next(
+                    (
+                        match
+                        for match in first_ranked
+                        if owner.id in match.subquestion_ids
+                        and match.support == "direct"
+                        and target
+                        in _comparison_definition_hits(
+                            (target,), validation.evidence_text(match.evidence)
+                        )
+                    ),
+                    None,
+                )
+                if earlier is None:
+                    continue
+                card_id = run.kb.records[earlier.evidence.id].card_id
+                index = next(
+                    (
+                        index
+                        for index, match in enumerate(ranked)
+                        if owner.id in match.subquestion_ids
+                        and run.kb.records[match.evidence.id].card_id == card_id
+                    ),
+                    None,
+                )
+                if index is not None:
+                    ranked[index] = earlier
         return ranked
     finally:
         run.mode, run.options = old_mode, old_options

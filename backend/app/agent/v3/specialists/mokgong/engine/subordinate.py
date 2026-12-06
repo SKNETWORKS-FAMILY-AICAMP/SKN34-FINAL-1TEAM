@@ -310,7 +310,12 @@ def _public_output(output) -> WoodSubordinateOutput:
 
     partial_rows = [row for row in trace.requirement_coverage if row.get("status") == "partial"]
     if partial_rows:
-        lines.append("확인된 내용 외의 나머지 요청 사항은 근거가 부족해 확정할 수 없습니다.")
+        topics = [_safe(str(row["text"])) for row in partial_rows if row.get("text")]
+        lines.append(
+            "현재 정보로 확정할 수 없는 항목: " + ", ".join(topics[:3])
+            if topics
+            else "확인된 내용 외의 나머지 요청 사항은 근거가 부족해 확정할 수 없습니다."
+        )
 
     missing_rows = [
         row

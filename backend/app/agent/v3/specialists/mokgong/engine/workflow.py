@@ -155,6 +155,29 @@ async def consult(
         )
         if draft is not None:
             draft = generation.resolve_draft(draft, matches)
+            comparison = None
+            if (
+                len(plan.subquestions) == 3
+                and plan.subquestions[0].intent == "meaning"
+                and all(sub.intent == "choose" for sub in plan.subquestions[1:])
+            ):
+                owner = plan.subquestions[0].id
+                targets = search_pipeline._comparison_targets(plan, plan.subquestions[0])
+                if len(targets) == 2:
+                    comparison = generation.grounded_comparison_claim(owner, targets, matches)
+                    if comparison is not None:
+                        draft = draft.model_copy(
+                            update={
+                                "claims": [
+                                    comparison,
+                                    *(
+                                        claim
+                                        for claim in draft.claims
+                                        if claim.subquestion_id != owner
+                                    ),
+                                ]
+                            }
+                        )
             report = await run.call(
                 VerificationReport,
                 generation.verification_messages(scoped, plan, state, matches, draft),
@@ -171,6 +194,8 @@ async def consult(
                 )
                 claims = checked.claims
                 missing = set(checked.missing)
+                if comparison is not None and comparison in claims:
+                    missing.discard(comparison.subquestion_id)
                 trace.validation_issues.extend(checked.issues)
                 clarification = validation.clarification(
                     draft,

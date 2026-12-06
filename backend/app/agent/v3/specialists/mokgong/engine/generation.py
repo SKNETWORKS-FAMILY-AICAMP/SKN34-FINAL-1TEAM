@@ -8,13 +8,16 @@ from pathlib import Path
 
 from app.agent.v3 import check
 
+from .. import topics
 from .schemas import (
+    Claim,
     ConsultationState,
     ConsultInput,
     EvidenceMatch,
     GenerationDraft,
     QuestionPlan,
 )
+from .state import family
 
 _PROMPTS = Path(__file__).parent / "prompts"
 
@@ -84,6 +87,39 @@ def resolve_draft(draft: GenerationDraft, matches: list[EvidenceMatch]) -> Gener
                 for claim in draft.claims
             ]
         }
+    )
+
+
+def grounded_comparison_claim(
+    owner_id: str, targets: tuple[str, str], matches: list[EvidenceMatch]
+) -> Claim | None:
+    """Use two directly reviewed definitions for a cross-family comparison."""
+    first = {family(topic) for topic in topics.topics(targets[0])}
+    second = {family(topic) for topic in topics.topics(targets[1])}
+    if not first or not second or first & second:
+        return None
+    definitions = []
+    for target in targets:
+        found = next(
+            (
+                match
+                for match in matches
+                if owner_id in match.subquestion_ids
+                and match.support == "direct"
+                and match.evidence.reviewed_claim.startswith((f"{target}은 ", f"{target}는 "))
+            ),
+            None,
+        )
+        if found is None:
+            return None
+        sentence = found.evidence.reviewed_claim.split(". ", 1)[0].rstrip(". ") + "."
+        definitions.append((sentence, found.evidence.id))
+    return Claim(
+        subquestion_id=owner_id,
+        text=f"{definitions[0][0]} {definitions[1][0]} 두 교체는 대상 부재가 다릅니다.",
+        evidence_ids=[definitions[0][1], definitions[1][1]],
+        applicability="",
+        status="answered",
     )
 
 

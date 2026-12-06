@@ -29,6 +29,9 @@ _DEFINITION_REQUEST = re.compile(
     r"(?:어떤|무슨|무엇|뭐|뭘).{0,18}(?:역할|기능|뜻|의미|부분|부재|하는\s*일)|"
     r"(?:역할|기능|뜻|의미).{0,12}(?:뭐|무엇|어떤|무슨)"
 )
+_MOLDING_CHOICE_QUESTION = re.compile(
+    r"몰딩(?:도|을|은|이)?\s*(?:교체해야|바꿔야|유지해도)[^.?!]{0,14}\?\s*$"
+)
 _DEPENDENT_WORK = re.compile(
     r"(?:교체|설치|철거|보수|시공|변경|추가|수리|공사|작업|바꾸)"
     r"(?:고|하고|하려고|하려는데|하는데|한\s*뒤)\s*[,，]?$"
@@ -946,6 +949,54 @@ def build_question_frame(
     checked = stateful._validated(analysis)
     history = tuple(m.text for m in scope.history if m.role == "user")
     groups, bases = _fallback_groups(request, scoped, base, scope)
+    # "각각" refers back to the two alternatives in the preceding comparison.
+    # Keep their choice conditions under one evidence owner.
+    comparison_clauses = relations._request_clauses(request.question)
+    quote = request.question.strip()
+    if (
+        len(groups) > 1
+        and len(comparison_clauses) == 2
+        and tuple(scope.parts) == (quote,)
+        and not scope.cancelled
+        and not req._RESTRICTION.search(quote)
+        and not req._UNCERTAIN_CONDITION.search(quote)
+        and not (_intent_cues(quote) & req._POLICY_INTENTS)
+        and len(req._specific_families(comparison_clauses[0])) == 2
+        and re.search(r"차이|비교|다르|다른|달라", comparison_clauses[0])
+        and re.search(
+            r"각각.*(?:언제|경우|조건|때).*(?:비교|필요|바꾸|교체)",
+            comparison_clauses[1],
+        )
+    ):
+        baseline = [sub for items in groups.values() for sub in items]
+        terms = [re.match(r"(.+?\s*교체)", key) for key in list(groups)[:2]]
+        if all(terms):
+            first, second = (match.group(1) for match in terms)
+            if (
+                first != second
+                and quote.count(first) == quote.count(second) == 1
+                and len(req._specific_families(first)) == len(req._specific_families(second)) == 1
+            ):
+                root = baseline[0].model_copy(
+                    update={
+                        "text": comparison_clauses[0],
+                        "request_quote": comparison_clauses[0],
+                        "intent": "meaning",
+                    }
+                )
+                groups = {
+                    comparison_clauses[0]: [root],
+                    first: [
+                        baseline[0].model_copy(
+                            update={"text": first, "request_quote": first, "intent": "choose"}
+                        )
+                    ],
+                    second: [
+                        baseline[1].model_copy(
+                            update={"text": second, "request_quote": second, "intent": "choose"}
+                        )
+                    ],
+                }
     candidates = defaultdict(list)
     if checked is not None:
         for index, item in enumerate(checked.subquestions[: req._MAX_DRAFT_ITEMS]):
@@ -1049,6 +1100,9 @@ def build_question_frame(
         literal = _canonical_active_anchor(request.question, sub.request_quote)
         if literal != sub.request_quote:
             chosen[i] = sub.model_copy(update={"text": literal, "request_quote": literal})
+    molding_choice = _MOLDING_CHOICE_QUESTION.search(request.question)
+    if len(chosen) == 1 and molding_choice and "도배" not in molding_choice.group():
+        chosen[0] = chosen[0].model_copy(update={"subject": "molding", "intent": "choose"})
     deferred = []
     if len(chosen) > req.MAX_REQUIREMENTS:
         # 호출 상한을 유지하면서 모든 초과 요청을 원문과 의미 단위로 보존한다.
