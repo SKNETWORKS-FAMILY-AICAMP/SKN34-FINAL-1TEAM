@@ -484,6 +484,11 @@ def build_index(root: Path | str | None = None) -> MokgongIndex:
     private_data = specialist / "engine/data"
     for directory in (root / "data/processed", root / "data/consult"):
         for path in sorted(directory.glob("*_rag.csv")):
+            # 번호가 없는 별도 적재 CSV는 승인 목공 색인의 입력과 해시에 포함하지 않는다.
+            if directory.name == "processed" and not (
+                path.name[:2].isdigit() and path.name[2:3] == "_"
+            ):
+                continue
             if path.name == "16_mokgong_verified_rag.csv":
                 raise ValueError("목공 전용 보완 CSV가 공통 자료 경로에 있어요")
             raw = read(path)
