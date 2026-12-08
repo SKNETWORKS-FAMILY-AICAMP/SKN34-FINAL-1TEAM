@@ -1001,11 +1001,13 @@ export function ProjectFlow({ data }: { data: FlowData }) {
         {/* 업체마다 카드 하나: 상태 · 큰 채팅 단추 · 취소(정석 피드백 10: 채팅 단추가 작아 찾기 어려움) */}
         {both.map((v) => {
           const on = !!v.vendor_id && hi.includes(v.vendor_id);
+          const canNoShow = v.status === "booked" && visits?.board.some((r) => r.visit_id === v.id && r.can.visited);
           return (
           <div key={`c${v.id}`} data-hi={on ? "1" : undefined} className={on ? `${s.card} ${s.vrowHi}` : s.card}>
             <h4>{mokVendors || floorVendors || tileVendors ? `${TRADE_WORD[v.trade as Trade] ?? ""} ` : ""}{v.vendor_name}{on ? <span className={s.hiTag}>재재가 말한 업체</span> : null}</h4>
-            {!toPick.includes(v) ? <p className={s.note}>{VISIT_WORD[v.status] ?? "진행 중"}</p> : null}
+            {!toPick.includes(v) ? <p className={s.note}>{canNoShow ? "실측 시각 지남" : VISIT_WORD[v.status] ?? "진행 중"}</p> : null}
             <Button size="lg" block icon="chat" onClick={() => setWin({ kind: "chat", vendorName: v.vendor_name, visitId: v.id })}>{gwaWa(v.vendor_name)} 채팅하기</Button>
+            {canNoShow ? <Button size="sm" variant="secondary" block disabled={!!busy} busy={busy === `no-show-${v.id}`} onClick={() => act(`no-show-${v.id}`, () => send("POST", `/projects/${pid}/visits/${enc(v.id)}/visited`, { result: "no_show" }), `${v.vendor_name} 실측 불참을 기록했어요`)}>업체가 안 왔어요</Button> : null}
             {/* 답 전 요청은 '요청 취소', 잡힌 실측은 '실측 취소'(UC-VND-06). 실측을 다녀간 뒤에는 취소하지 않아요 */}
             {["requested", "offered", "picked", "proposed", "booked"].includes(v.status) ? (
               <button type="button" className={s.boardLink} onClick={() => setCancel({ id: v.id, name: v.vendor_name, request: v.status !== "booked" })}>{v.status === "booked" ? "실측 취소" : "요청 취소"}</button>
